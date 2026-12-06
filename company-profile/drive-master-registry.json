@@ -1,0 +1,33 @@
+{
+  "_meta": {
+    "positioning": "占位模板；登记清单不等于平台权限，版本比对不等于原子锁。当前未配置真实保护对象，也未验证任何云端保护效果。",
+    "purpose": "供同行登记只读母版与价目正本；默认不对占位标识执行操作，正式替换按批准流程和实际权限处理。",
+    "seed_rule": "本种子仅保留结构，全部标识是不可用占位；启用前由同行核实真实对象、权限、来源并批准。"
+  },
+  "masters": [
+    {
+      "fileId": "PLACEHOLDER_PI_REGISTER_DO_NOT_USE",
+      "kind": "file",
+      "name": "示例领号与跟单记录（虚构，未提供）",
+      "source": "同行自填并核验，当前不可用"
+    },
+    {
+      "fileId": "PLACEHOLDER_PI_FOLDER_DO_NOT_USE",
+      "kind": "folder",
+      "name": "示例 PI 母版夹（虚构，未提供）",
+      "source": "同行自填并核验，当前不可用"
+    },
+    {
+      "fileId": "PLACEHOLDER_PRICE_FOLDER_DO_NOT_USE",
+      "kind": "folder",
+      "name": "示例价目正本夹（虚构，未提供）",
+      "source": "同行自填并核验；零安装版不放价格"
+    },
+    {
+      "fileId": "PLACEHOLDER_PRICE_FILE_DO_NOT_USE",
+      "kind": "file",
+      "name": "示例受控价目（虚构，未提供）",
+      "source": "同行自填并核验，不得使用演示数字报价"
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "editions": {
+    "trade": [
+      "core",
+      "methods",
+      "trade"
+    ]
+  },
+  "packs": {
+    "core": [
+      "_skeleton",
+      "onboarding",
+      "self-maintenance",
+      "merge-updates",
+      "connect-ai",
+      "muse-platform",
+      "intake",
+      "chatgpt-bridge"
+    ],
+    "methods": [
+      "shang-zhuanjia",
+      "signal-capture",
+      "red-team",
+      "casebook",
+      "deep-reading",
+      "knowledge-distillation",
+      "visual-production",
+      "presentation-card"
+    ],
+    "trade": [
+      "ft-sales-router",
+      "ft-customer-development",
+      "ft-prospect-diligence",
+      "ft-market-research",
+      "ft-social-acquisition",
+      "ft-trade-show",
+      "ft-outreach-writing",
+      "ft-inquiry-conversion",
+      "ft-chat-reply",
+      "ft-quotation-pi",
+      "ft-negotiation",
+      "ft-business-english",
+      "ft-product-facts",
+      "ft-cert-quality",
+      "ft-legal-contract",
+      "ft-order-fulfillment",
+      "ft-claims-aftersales",
+      "ft-crm-system",
+      "ft-account-expand",
+      "ft-meeting",
+      "ft-team-training",
+      "ft-website-growth"
+    ]
+  },
+  "说明": "Sharon AI Sales OS · 外贸版。本仓为家族中 team-partner 登记位的实现，内容为外贸通用打法，不含任何真实公司数据。core 为安装与维护底盘，methods 为通用方法，trade 为外贸销售技能。"
+}

@@ -1,0 +1,136 @@
+{
+ "capability_probes": [
+  {
+   "degradation_card": {
+    "available": "纠正卡、自检、安装与合并脚本直接用工具跑，结果留回执。",
+    "cost": "慢且易漏；交付里必须明说这次是手工落盘，不许声称跑过脚本。",
+    "missing": "纠正卡按 correction-loop.md 的固定格式手工写成 Markdown 落盘；自检改逐项人工核对。"
+   },
+   "id": "local_script",
+   "name": "本地脚本执行",
+   "probe": "跑一条无害命令（例如打印当前目录）并回读结果，对得上才算有。"
+  },
+  {
+   "degradation_card": {
+    "available": "直接读写系统文件，写后回读验证。",
+    "cost": "每轮多一步人工；文件是不是最新版要靠主人确认，开工先问一句。",
+    "missing": "要写的内容整段发给主人代存；要读的文件请主人粘贴或上传进来。"
+   },
+   "id": "local_files",
+   "name": "本机文件读写",
+   "probe": "在 os/ 下写一个测试文件、回读核对、再删掉，三步都成才算有。"
+  },
+  {
+   "degradation_card": {
+    "available": "到期提醒、周期复盘由系统到点主动响。",
+    "cost": "不开工就不响；提醒能不能发生，取决于主人多久开一次会话。",
+    "missing": "把日期写进 os/未完结账.md，靠开工播报账一带出（见 engine-adapter.md 第一节开工播报、第二节定时降级）。"
+   },
+   "id": "schedule",
+   "name": "定时任务",
+   "probe": "建一个已禁用的测试任务再删掉，或列出现有任务能列全，才算有。"
+  },
+  {
+   "degradation_card": {
+    "available": "查资料、读公开页面全文（只读边界不变：不替主人点按、填表、登录、下单）。",
+    "cost": "时效差；查不到的事实如实标待核，不许凭印象补。",
+    "missing": "请主人代搜、截图或粘贴内容进来；或只用本地资料并把未核项标「待核」。"
+   },
+   "id": "browser",
+   "name": "浏览器（联网查资料）",
+   "probe": "搜一个公开页面并读回它的标题与正文首段，对得上才算有。"
+  },
+  {
+   "degradation_card": {
+    "available": "对抗审查与并行分工按 review-gates.md 走。",
+    "cost": "独立性弱一档；标注必须如实，不许把自审说成独立审查。",
+    "missing": "同引擎另开一个新会话自审，或交另一个引擎审；都没有时在交付里标「未经独立审查」。"
+   },
+   "id": "subagent",
+   "name": "子代理（多会话）",
+   "probe": "另开一个独立会话交一件小事，能拿回结果才算有。"
+  },
+  {
+   "degradation_card": {
+    "available": "按 visual-production 技能的真像素流程出图。",
+    "cost": "主人要自己操作工具，周期变长；不许写「已生成」。",
+    "missing": "只出提示词与照做步骤（用哪个工具、每步点哪里），按 engine-adapter.md 第二节的降级格式交付。"
+   },
+   "id": "image",
+   "name": "生图",
+   "probe": "生成一张极小的测试图，能拿到图文件才算有。"
+  },
+  {
+   "degradation_card": {
+    "available": "按 content-editing（产品视频制作）技能走生成或剪辑路线。",
+    "cost": "主人要自己操作工具；不许写「已剪好」。",
+    "missing": "出分镜脚本＋逐镜提示词＋照做步骤给主人。"
+   },
+   "id": "video",
+   "name": "视频（生成或剪辑）",
+   "probe": "把一张静帧做成几秒片段，或用本机工具剪一小段，能导出文件才算有。"
+  },
+  {
+   "degradation_card": {
+    "available": "在主人授权范围内直接读写对应服务，用前先查连接状态。",
+    "cost": "数据不实时，靠主人搬运；旧数据下结论时注明日期。",
+    "missing": "请主人从对应服务里导出或转发内容到系统里再处理。"
+   },
+   "id": "connectors",
+   "name": "连接器（邮件、网盘、GitHub 等）",
+   "probe": "对一个已接通的连接器做一次只读调用（例如读最新一条邮件的标题），能返回才算有。"
+  }
+ ],
+ "default_engines": ["claude"],
+ "default_note": "默认装 Muse＋Codex 两个引擎：一个主用、一个做异构审查。claude 等其余引擎保留为可选，主人点名才装，不删。",
+ "engines": [
+  {
+   "block": "engine-blocks/claude.md",
+   "id": "claude",
+   "name": "Claude Code",
+   "read_how": "Claude Code 通过 `CLAUDE.md` 里的 `@AGENTS.md` 读它",
+   "review_both": "- 异构审查（档 2）：交另一家引擎审（用你实际装的另一家，不点名默认搭档）：把冻结成品、主人原话和验收标准给它，只让它挑错、不让它改；调用命令用另一家引擎自己的无头调用方式（见该引擎条目），不许在这里写死别家的命令。另一家未装、未登录或暂时不可用时，按 `os/kernel/review-gates.md` 第二节的降级表办（必须档 2 的类别停住等它，一般重要件先用档 1 代替），并在交付里如实标「未经异构审查」。",
+   "review_solo": "- 异构审查（档 2）：主人只用 Claude，按 `os/kernel/review-gates.md` 第二节的单引擎做法执行（全新会话再审一次，并标「未经异构审查（单引擎）」）。",
+   "support": "full"
+  },
+  {
+   "block": "engine-blocks/codex.md",
+   "id": "codex",
+   "name": "Codex",
+   "read_how": "Codex 直接读它",
+   "review_both": "- 异构审查（档 2）：交另一家引擎审（用你实际装的另一家，不点名默认搭档）：把冻结成品、主人原话和验收标准给它，只让它挑错、不让它改；调用命令用另一家引擎自己的无头调用方式（见该引擎条目），不许在这里写死别家的命令。另一家未装、未登录或暂时不可用时，按 `os/kernel/review-gates.md` 第二节的降级表办（必须档 2 的类别停住等它，一般重要件先用档 1 代替），并在交付里如实标「未经异构审查」。",
+   "review_solo": "- 异构审查（档 2）：主人只用 Codex，按 `os/kernel/review-gates.md` 第二节的单引擎做法执行（全新会话再审一次，并标「未经异构审查（单引擎）」）。",
+   "support": "full"
+  },
+  {
+   "block": "engine-blocks/muse.md",
+   "id": "muse",
+   "name": "Muse",
+   "read_how": "Muse 从仓库里读它",
+   "review_both": "- 异构审查（档 2）：交另一家引擎审（用你实际装的另一家，不点名默认搭档）：把冻结成品、主人原话和验收标准给它，只让它挑错、不让它改；调用命令用另一家引擎自己的无头调用方式（见该引擎条目），不许在这里写死别家的命令。另一家未装、未登录或暂时不可用时，按 `os/kernel/review-gates.md` 第二节的降级表办（必须档 2 的类别停住等它，一般重要件先用档 1 代替），并在交付里如实标「未经异构审查」。",
+   "review_solo": "- 异构审查（档 2）：主人只用 Muse，按 `os/kernel/review-gates.md` 第二节的单引擎做法执行（全新会话再审一次，并标「未经异构审查（单引擎）」）。",
+   "support": "full"
+  },
+  {
+   "block": "engine-blocks/gemini.md",
+   "id": "gemini",
+   "name": "Gemini CLI",
+   "read_how": "Gemini CLI 经 `.gemini/settings.json` 读它",
+   "support": "experimental"
+  },
+  {
+   "block": "engine-blocks/cursor.md",
+   "id": "cursor",
+   "name": "Cursor",
+   "read_how": "Cursor 直接读它",
+   "support": "experimental"
+  }
+ ],
+ "not_supported": [
+  {
+   "id": "chatgpt",
+   "name": "ChatGPT（网页或 App）",
+   "reason": "ChatGPT 网页版读不到本机文件，所以不作为本地引擎；团队版自候选 #7 起 chatgpt-bridge 已移出装包，ChatGPT 接入事项转负责人安排。把 AGENTS.md 粘进项目说明或对话只算能力探测的一步、或临时协作，不算接入完成。"
+  }
+ ]
+}

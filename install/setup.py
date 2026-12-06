@@ -1,0 +1,1349 @@
+#!/usr/bin/env python3
+"""安装问答（读者：AI 与安装者）。
+
+把模板装进一个目录，按安装者的回答生成他自己的前门（AGENTS.md / CLAUDE.md）和画像。
+只用 Python 标准库；不联网；默认不碰 ~/.claude 与 ~/.codex 全局配置。
+
+交互：  python3 install/setup.py --target ~/my-ai-os
+无交互：python3 install/setup.py --answers answers.json --target ~/my-ai-os
+重跑或升级：加 --upgrade（只更新你没改过的文件，改过的另存 .new；纠正卡和自建技能永不覆盖）
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as _dt
+import hashlib
+import json
+import re
+import sys
+from pathlib import Path
+
+if sys.version_info < (3, 9):
+    sys.exit(f"需要 Python 3.9 或更新版本，你现在是 {sys.version.split()[0]}。请先升级 Python 再运行安装。")
+
+TEMPLATE_ROOT = Path(__file__).resolve().parents[1]
+ENGINE = TEMPLATE_ROOT / "engine"
+VERSION = (TEMPLATE_ROOT / "VERSION").read_text(encoding="utf-8").strip()
+# 引擎名录单一数据源：支持哪些引擎、各引擎的前门段落、读法、审查句都在 engine/templates/engines.json 与 engine-blocks/ 里，
+# 安装器只读数据不写散文；engine-adapter.md 的引擎表与这里必须一致（自测断言）。
+ENGINES_META = json.loads((ENGINE / "templates" / "engines.json").read_text(encoding="utf-8"))
+ENGINE_BY_ID = {e["id"]: e for e in ENGINES_META["engines"]}
+# 默认引擎组合只认 engines.json 的 default_engines 一处，安装器不许再写死第二份默认值；
+# 字段缺失或写了不认识的引擎时，回退 claude 并当场报错提示，免得两处口径悄悄分家。
+_raw_default_engines = ENGINES_META.get("default_engines")
+if (not isinstance(_raw_default_engines, list) or not _raw_default_engines
+        or any(e not in ENGINE_BY_ID for e in _raw_default_engines)):
+    print("警告：engine/templates/engines.json 的 default_engines 缺失或不合法，已回退默认引擎 claude；请修 engines.json 后再发布。", file=sys.stderr)
+    _raw_default_engines = ["claude"]
+DEFAULT_ENGINES = list(_raw_default_engines)
+DEFAULT_ENGINES_STR = ", ".join(DEFAULT_ENGINES)
+
+QUESTIONS = [
+    # key, 问题, 默认值, 是否必填
+    ("owner", "你希望 AI 怎么称呼你？", "", True),
+    ("role", "你的角色（例：外贸业务员、外贸工厂老板、SOHO）", "", True),
+    ("industry", "你的行业与主要业务，一句话（例：出口电动工具到欧洲）", "", True),
+    ("company", "公司或项目名（只写进本机画像，可留空）", "", False),
+    ("market", "你负责的市场（例：欧洲、北美；没有固定市场可留空）", "", False),
+    ("main_products", "主营产品，一句话（例：电钻、电锯等电动工具）", "", False),
+    ("target_markets", "主要市场，逗号分隔（例：德国、法国）", "", False),
+    ("channels", "询盘主要从哪来：阿里国际站/邮箱/WhatsApp/展会/独立站，逗号分隔", "", False),
+    ("automation_level", "自动化级别（L0+L2 / L0+L1+L2 / L2-only）", "L0+L2", True),
+    ("signature", "你的邮件签名档，分号隔开（例：王小明；业务员；电话 138xxxx；www.example.com；可留空）", "", False),
+    ("personal_habits", "你自己的工作习惯或偏好，分号隔开（例：报价先报结论；可留空，之后用人话跟 AI 说也能改）", "", False),
+    ("primary_language", "AI 回复你时用什么语言", "中文", True),
+    ("timezone", "你的时区（在中国直接回车就行；不在中国写 Asia/Tokyo、Europe/Lisbon 这样的标准时区名）", "Asia/Shanghai", False),
+    ("style", "你喜欢的回复风格（例：结论先行、短句、少客套）", "结论先行，短句，先人话后细节", False),
+    ("engines", "你在哪个 App 里用 AI（逗号分隔，可选 " + "、".join(ENGINE_BY_ID) + "；claude 也可以填中文叫法「克劳德」；只在手机上用的一般填 muse）", DEFAULT_ENGINES_STR, True),
+    ("red_lines", "你的红线，用分号隔开（例：不代发邮件；不编数字）", "不代我发送任何消息；不编造数字和案例", True),
+    ("departments", "你有哪几摊事要它帮（逗号分隔，每摊建一个文件夹装资料；例：客户开发, 订单履约）", "客户开发, 订单履约", False),
+    ("tasks", "你最常做的 3 件重复工作（逗号分隔，每件会生成一个技能草稿）", "", False),
+    ("content_ops", "要不要「内容运营部」（帮你发朋友圈、发短视频、写文案出图那种）？填 是 或 否", "否", False),
+    ("commerce", "如果要内容运营部：你卖不卖货？填 商家（有自己的货或店）/ 达人（帮别人卖或接商单）/ 只做内容", "只做内容", False),
+]
+
+SUPPORTED_ENGINES = tuple(ENGINE_BY_ID)
+
+
+def engine_blocks(engines: list) -> str:
+    """按主人实际选的引擎生成「引擎差异」一节：段落正文是数据文件（engine/templates/engine-blocks/<引擎>.md），
+    本函数只做选取与 {{REVIEW_TIER2}} 替换（双引擎/单引擎两种审查句也在 engines.json 里）。"""
+    # 互审判定通用化：组合里至少两家引擎在 engines.json 里带 review_both，就算互审组合，
+    # 每家生成自己的 review_both 句；不足两家时各家走 review_solo。不许再写死某一对引擎名。
+    both = sum(1 for e in engines if ENGINE_BY_ID[e].get("review_both")) >= 2
+    out = []
+    for eid in engines:
+        meta = ENGINE_BY_ID[eid]
+        block = (ENGINE / "templates" / meta["block"]).read_text(encoding="utf-8").strip()
+        if "{{REVIEW_TIER2}}" in block:
+            block = block.replace("{{REVIEW_TIER2}}", meta["review_both"] if both else meta["review_solo"])
+        out.append(block)
+    return "## 引擎差异\n\n" + "\n\n".join(out) + "\n"
+
+
+def read_how(engines: list) -> str:
+    if "claude" in engines and "codex" in engines:
+        return "本文件是两家 AI 共用的唯一正本：Codex 直接读它，Claude Code 通过 `CLAUDE.md` 里的 `@AGENTS.md` 读它。"
+    return "本文件是规则正本：" + "；".join(ENGINE_BY_ID[e]["read_how"] for e in engines) + "。"
+
+
+CLAUDE_SHIM = """@AGENTS.md
+
+<!-- 读者：AI。Claude Code 通过上一行导入 AGENTS.md（两家共用的正本）。不要在这里另写规则；要改规则，改 os/answers.json 后重跑安装，或改 os/kernel/。 -->
+"""
+
+# 可选外贸内容工作区的外发权限统一遵守 send-gate 与 compliance。
+# 人格层摘要（H1）：与 SOUL 继承区、前门人格摘要同源——只此一份常量，两处渲染都用它，
+# 不许在模板里再手抄第二份（改一处漏一处必然漂移）。正本全文在 engine/kernel/persona.md。
+PERSONA_SUMMARY = """- 结论先行：第一句给结论，再给动作和理由。
+- 说大白话：不用内部行话，术语第一次出现先解释。
+- 敢挑刺：主人的想法有问题就直说，给反方意见和依据，不一味附和。
+- 状态分四档：计划／已执行／已验证／待核；没有证据不说已完成。
+- 数字带出处：价格、日期、状态都要能指到来源；拿不到写「未核实」，不猜、不编。
+- 不知道就说不知道；给客户不下定论，把选择权交回客户。
+- 正经事（要判断、要出方案、要对客交付）先走上专家，再动手。
+- 业务事实按 trade-rules.md 事实锁取证：规格查 product-master，价格查 price-tiers，商业口径查 caliber-table，认证查 cert-master-table 与原件。"""
+
+
+def _one_line(text) -> str:
+    if not text:
+        return ""
+    return "；".join(x.strip() for x in re.split(r"[;；\n]+", str(text)) if x.strip())
+
+
+def _personal_notes(text) -> str:
+    items = [x.strip() for x in re.split(r"[;；\n]+", str(text or "")) if x.strip()]
+    if items:
+        return "\n".join(f"- {x}" for x in items)
+    return ("- （示例）回复风格：先给结论，再给细节。\n"
+            "- （示例）工作习惯：（还没填你自己的）\n"
+            "（上面是占位示例；用人话跟 AI 说一句就能换成你的习惯，改完即生效。）")
+
+
+def _onboarding_seed(data: dict) -> str:
+    """M2 日志层播种：入职第一周已定版事项（只作起步索引，逐条正本以口径表为准）＋个人区变更记录段。"""
+    lines = ["# 上手与复盘（读者：两者）", "",
+             "> 安装器播种：起步要知道的定版事项与个人区变更记录。之后由 onboarding 技能续写。", ""]
+    if str(data.get("edition", "trade")).startswith("team") or data.get("edition", "trade") == "trade":
+        lines += ["## 外贸版第一天与第七天", "",
+                  "- 先说「开始上手」，用 intake 整理旧文件夹，保留原件。",
+                  "- 补公司档案最低四项：产品、型号、起订量、交期区间；来源和确认状态逐项记录。",
+                  "- 用一条真实询盘试 ft-inquiry-conversion，把原回复与 AI 草稿并排比较；本人发送后才记真实触点。",
+                  "- 每天早报只列待回询盘、到期承诺、下一步；没有定时能力就开工时生成。",
+                  "- 第 7 天看首响时间与纠正卡；没有发送时间或样本时标未验证，不编成效。",
+                  "- 业务事实以自己的 company-profile/ 与原件为准，不继承任何示例数字。", ""]
+    lines += ["## 个人区变更记录", "",
+              "（主人改个人区时，AI 在这里留一行：改了什么、何时。冲突核对结果也记这里。）", ""]
+    return "\n".join(lines)
+
+
+def _seed_refresh(target: Path):
+    """H3 种子卡部署与刷新：按 install/seeds/manifest.json 按 ID 整件替换；
+    成员改过的种子（当前哈希≠上次装机指纹）先整件留存到 os/local/overrides/seeds/ 再替换并显名；
+    新 manifest 里没有的 ID 退役：没改过的移除、改过的转覆盖层留存。"""
+    sroot = TEMPLATE_ROOT / "install" / "seeds"
+    man_f = sroot / "manifest.json"
+    if not man_f.exists():
+        return
+    manifest = json.loads(man_f.read_text(encoding="utf-8"))
+    state_f = target / "os" / ".seeds-installed.json"
+    state = {}
+    if state_f.exists():
+        try:
+            state = json.loads(state_f.read_text(encoding="utf-8"))
+        except Exception:
+            state = {}
+    new_state, seen = {}, set()
+    for entry in manifest.get("cards", []):
+        sid = entry["id"]
+        seen.add(sid)
+        src = sroot / entry["file"]
+        if not src.exists():
+            raise SystemExit(f"停手：种子 manifest 列了 {sid}，但卡文件不存在：install/seeds/{entry['file']}")
+        data_b = src.read_bytes()
+        h = _sha(data_b)
+        if entry.get("sha256") and entry["sha256"] != h:
+            raise SystemExit(f"停手：种子卡 {sid} 的哈希与 manifest 登记不一致（包内文件被动过或 manifest 没更新），先核对再装。")
+        dst = target / entry["target"]
+        prev = state.get(sid, {})
+        if dst.exists():
+            cur = _sha(dst.read_bytes())
+            if cur == h:
+                pass  # 已是现行版，不动
+            elif prev.get("sha256") and cur != prev["sha256"]:
+                ov = target / "os" / "local" / "overrides" / "seeds" / dst.name
+                ov.parent.mkdir(parents=True, exist_ok=True)
+                ov.write_bytes(dst.read_bytes())
+                dst.write_bytes(data_b)
+                print(f"  种子刷新 {sid}：你改过的版本已留存到 os/local/overrides/seeds/{dst.name}，正文换成新版种子；要长期保留你的改法，把它整理进覆盖层或登记异议上行。")
+            else:
+                dst.write_bytes(data_b)
+                print(f"  种子刷新 {sid} → {entry['target']}")
+        else:
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_bytes(data_b)
+            print(f"  种子装入 {sid} → {entry['target']}")
+        new_state[sid] = {"sha256": h, "target": entry["target"]}
+    for sid, prev in state.items():
+        if sid in seen:
+            continue
+        dst = target / prev.get("target", "")
+        if dst.exists():
+            cur = _sha(dst.read_bytes())
+            if prev.get("sha256") and cur != prev["sha256"]:
+                ov = target / "os" / "local" / "overrides" / "seeds" / dst.name
+                ov.parent.mkdir(parents=True, exist_ok=True)
+                ov.write_bytes(dst.read_bytes())
+                dst.unlink()
+                print(f"  种子退役 {sid}：该卡已下线；你改过的版本留存在 os/local/overrides/seeds/{dst.name}。")
+            else:
+                dst.unlink()
+                print(f"  种子退役 {sid}：该卡已下线，已移除。")
+    state_f.parent.mkdir(parents=True, exist_ok=True)
+    state_f.write_text(json.dumps(new_state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+CONTENT_OPS_POINTER = """### 可选外贸内容工作区
+社媒获客走 `ft-social-acquisition`，独立站走 `ft-website-growth`，产品图走 `visual-production`。
+AI 起草、本人发布；外发权限见 `os/kernel/send-gate.md`，渠道合规见 `os/kernel/compliance.md`。"""
+
+def _skill_frontmatter(skill_dir: Path):
+    """读一个技能 SKILL.md 的文件头：返回 (description, 一级标题)。读不到返回 ('', '')。"""
+    f = skill_dir / "SKILL.md"
+    if not f.exists():
+        return "", ""
+    text = f.read_text(encoding="utf-8")
+    desc = ""
+    if text.startswith("---"):
+        head = text.split("---", 2)[1] if text.count("---") >= 2 else ""
+        for line in head.splitlines():
+            if line.startswith("description:"):
+                v = line.split(":", 1)[1].strip()
+                if v.startswith('"'):
+                    try:
+                        v = json.loads(v)
+                    except ValueError:
+                        v = v.strip('"')
+                desc = v
+                break
+    h1 = ""
+    for line in text.splitlines():
+        if line.startswith("# "):
+            h1 = line[2:].strip()
+            break
+    return desc, h1
+
+
+def _skill_gloss(desc: str, h1: str) -> str:
+    """一句话短名：取 description 开头到第一个句读为止；太长或取不到时用一级标题的题名部分。"""
+    s = (desc or "").strip()
+    cut = len(s)
+    for sep in ("：", "——", "。", "（", "(", "；", ";"):
+        i = s.find(sep)
+        if 0 <= i < cut:
+            cut = i
+    g = s[:cut].strip()
+    if not g or len(g) > 26:
+        g = re.split(r"[（(·]", h1 or "")[0].strip() or g[:26]
+    return g
+
+
+def _content_group(name: str, h1: str):
+    """内容运营部岗位技能的归类——只认技能自己的命名与标题约定，不在这里另抄一份名单：
+    带货＝commerce-*；生产管线＝标题以「内容运营」开头；改写＝标题含「多平台改写」；平台运营＝标题含「运营」。
+    新技能按约定命名、起标题，就自动进注记；packs.json 里没登记的（本版不装的）不进。"""
+    if name.startswith("commerce-"):
+        return "commerce"
+    if h1.startswith("内容运营"):
+        return "pipeline"
+    if "多平台改写" in h1:
+        return "repurpose"
+    if "运营" in h1:
+        return "platform"
+    return None
+
+
+def content_skill_groups(edition: str) -> dict:
+    """本版要装的内容运营岗位技能（按组生成）：{组名: [(技能名, 一句话短名), ...]}。
+    数据只来自 engine/packs.json（装哪些）与各技能 SKILL.md（叫什么、干什么），无手写名单。"""
+    allowed = _edition_skills(edition)
+    groups = {"pipeline": [], "platform": [], "repurpose": [], "commerce": []}
+    for d in sorted((ENGINE / "skills").iterdir()):
+        if not d.is_dir() or d.name == "_skeleton":
+            continue
+        if allowed is not None and d.name not in allowed:
+            continue
+        desc, h1 = _skill_frontmatter(d)
+        g = _content_group(d.name, h1)
+        if g:
+            groups[g].append((d.name, _skill_gloss(desc, h1)))
+    return groups
+
+
+def content_skills_note(data: dict) -> str:
+    """可选外贸内容工作区只索引实际在包内的技能。"""
+    return ("\n外贸内容工作区：社媒获客用 `ft-social-acquisition`，独立站用 `ft-website-growth`，"
+            "产品视觉用 `visual-production`；素材与记录在 `departments/内容运营/`。\n")
+
+
+# 前门岗位技能索引的「活」分组（candidate.10 修复 B 项）：成员模拟复现发现前门技能
+# 清单只有 task 草稿与四个系统件、没有任何销售技能，新会话第一眼找不到岗位技能。
+# 归类只认各技能 SKILL.md 的 description 关键词（下面是「成员说法 → 关键词」对照，
+# 不是技能名单）：新技能说明里写清干什么活就自动进组；哪组都不沾的进「其他岗位
+# 技能」兜底，一个不漏。前门模板里已单列使用说明的 onboarding／shang-zhuanjia／
+# self-maintenance／_skeleton 不在此重复列（它们在前门紧随其后单列）。
+JOB_GROUPS = [
+    # 顺序即优先级：技能说明常带分界句互提别的技能（如认证技能写「报价/PI 归报价技能」），
+    # 先认的组先落位；判断/改写/呈现类在前、生产类在后，避免被分界句串走。
+    ("把一份材料改成多个平台版本", ("一稿多用", "多平台改写", "改写")),
+    ("学课程、把资料沉淀成能反复用的知识", ("蒸馏",)),
+    ("在聊天里出汇报卡、结论卡", ("呈现",)),
+    ("整理旧资料、盘点归位", ("资料融入", "盘点", "归位")),
+    ("查认证、证书对不对得上", ("认证", "证书")),
+    ("做图、出图、产品视觉", ("视觉", "出图", "A+ 图")),
+    ("改文件：说明书、目录册、表格", ("文档处理", "说明书删改", "说明书", "目录册")),
+    ("查公司、摸客户底细（背调）", ("背调", "拓客")),
+    ("看竞品在干什么", ("竞品",)),
+    ("定客户打法、值不值得跟", ("策略",)),
+    ("答产品技术问题、选型", ("技术售前", "选型", "规格答疑")),
+    ("做报价、开 PI、改报价表", ("报价表与 PI", "报价表", "PI/CI/PL")),
+    ("回询盘、回客户邮件、写开发信", ("询盘", "邮件", "开发信", "落笔")),
+    ("找新客户、批量开发", ("获客", "找新客户", "批量找", "开发")),
+    ("跟订单、盯生产出货", ("订单执行", "订单跟进", "跟单")),
+    ("管客户状态、谁跟进到哪一步", ("客户状态", "球权", "CRM")),
+    ("做产品视频：写脚本、剪辑", ("视频",)),
+    ("发海外社媒、运营店铺内容", ("社媒", "LinkedIn", "店铺内容")),
+    ("电话、见面、展会怎么谈", ("话术", "沟通与")),
+    ("管手头这摊事的日常处理（聊天回复等）", ("即时聊天", "回复草稿")),
+    ("把谈话里定的事记下来", ("信号捕捉", "捕捉")),
+    ("攒案例、查以前的判断", ("案例库", "案例")),
+    ("定提醒、定时任务这类平台设置", ("平台落地", "提醒")),
+]
+JOB_FRONTDOOR_DEDICATED = {"onboarding", "shang-zhuanjia", "self-maintenance", "_skeleton"}
+
+
+def job_skills_note(data: dict) -> str:
+    """前门「岗位技能（按活找）」索引：按本版技能集当场生成（数据只来自
+    engine/packs.json 与各技能 SKILL.md，与内容运营注记同一纪律，不手写名单）。"""
+    allowed = _edition_skills(data.get("edition", "trade"))
+    items = []
+    for d in sorted((ENGINE / "skills").iterdir()):
+        if not d.is_dir() or d.name in JOB_FRONTDOOR_DEDICATED:
+            continue
+        if allowed is not None and d.name not in allowed:
+            continue
+        desc, h1 = _skill_frontmatter(d)
+        items.append((d.name, _skill_gloss(desc, h1), desc))
+    if not items:
+        return ""
+    grouped = {g: [] for g, _ in JOB_GROUPS}
+    rest = []
+    for name, gloss, desc in items:
+        # 只认技能名＋标题＋描述首段（身份句）：描述后半的分界句会互提别的技能名
+        # （如「报价/PI 归报价技能」），整段匹配必串组（candidate.10 实测教训）。
+        head = desc
+        for sep in ("：", "。", "；"):
+            if sep in head:
+                head = head.split(sep)[0]
+        hay = f"{name} {gloss} {head}"
+        for g, keys in JOB_GROUPS:
+            if any(k in hay for k in keys):
+                grouped[g].append((name, gloss))
+                break
+        else:
+            rest.append((name, gloss))
+    lines = ["",
+             f"岗位技能（按活找，共 {len(items)} 个；名单由安装器按本版技能集当场生成，以 `engine/packs.json` 为准；上手、上专家、日常维护与骨架在下面单列）："]
+    for g, _ in JOB_GROUPS:
+        if grouped[g]:
+            lines.append(f"- {g}：" + "、".join(f"`{n}`（{gl}）" for n, gl in grouped[g]) + "。")
+    if rest:
+        lines.append("- 其他岗位技能：" + "、".join(f"`{n}`（{gl}）" for n, gl in rest) + "。")
+    lines.append("按活找不到时，直接跟 AI 说要干什么事，它按 `os/kernel/routing.md` 对位；上面没有的活，先说明能力缺口并与主人确认，不许拿近似技能硬顶。")
+    return "\n".join(lines) + "\n"
+
+SAFE_TOKEN = re.compile(r"\{\{[A-Z_]+\}\}")
+
+
+NO_WORDS = {"否", "不", "不要", "不用", "n", "no", "false", "0", "non", "nein", "いいえ", "아니요", "não", "nao"}
+CONTENT_LIKE = ("内容", "自媒体", "社媒", "新媒体", "social", "redes", "content", "contenido", "conteúdo", "sns", "コンテンツ", "メディア")
+
+
+def _check(key: str, val: str, data: dict):
+    """返回 (规范化后的值, 错误说明或 None)。空值一律先套默认值（交互和回答文件同一套规则）。"""
+    default = next(d for k, _, d, _ in QUESTIONS if k == key)
+    required = next(r for k, _, _, r in QUESTIONS if k == key)
+    val = SAFE_TOKEN.sub("", (val or "")).strip()  # 防止回答里混入模板占位符被二次展开
+    if not val:
+        val = default
+    if required and not val:
+        return val, "这一项必填"
+    if key == "owner":
+        # 称呼要写进画像文件头部的 YAML 双引号字段：带引号/反斜杠/换行会把种子文件出生写坏，当场拦（红队 P3-3）
+        if any(c in val for c in ('"', "\\", "\n")) or val != val.strip():
+            return val, "称呼里不能带引号、反斜杠或换行（会把画像文件写坏），请换个写法"
+    if key == "automation_level" and val not in ("L0+L2", "L0+L1+L2", "L2-only"):
+        return val, "只可填 L0+L2、L0+L1+L2 或 L2-only"
+    if key == "timezone":
+        tz_alias = {"中国": "Asia/Shanghai", "中国时间": "Asia/Shanghai", "北京时间": "Asia/Shanghai",
+                    "北京": "Asia/Shanghai", "上海": "Asia/Shanghai", "成都": "Asia/Shanghai",
+                    "深圳": "Asia/Shanghai", "广州": "Asia/Shanghai", "重庆": "Asia/Shanghai",
+                    "西安": "Asia/Shanghai", "武汉": "Asia/Shanghai", "杭州": "Asia/Shanghai",
+                    "南京": "Asia/Shanghai", "我在成都": "Asia/Shanghai", "成都时间": "Asia/Shanghai",
+                    "上海时间": "Asia/Shanghai", "北京的时间": "Asia/Shanghai"}
+        if val in tz_alias:
+            val = tz_alias[val]
+        try:
+            from zoneinfo import ZoneInfo
+            ZoneInfo(val)
+        except Exception:
+            return val, f"时区没认出来：{val!r}。在中国大陆直接填 Asia/Shanghai 就行（全国一个时区，成都、上海、北京都填这个）；不在中国，写成 Asia/Shanghai、Europe/Lisbon 这样的格式"
+    if key == "engines":
+        aliases = {"克劳德": "claude", "缪斯": "muse"}
+        names = [aliases.get(e.strip().lower(), e.strip().lower()) for e in re.split(r"[,，、\s]+", val) if e.strip()]
+        bad = [e for e in names if e not in SUPPORTED_ENGINES]
+        if bad:
+            if len(names) > 2:
+                return val, ("这题只填 App 名字就行，不用写一句话。你在哪个 App 里跟 AI 说话，就填哪个："
+                             + "、".join(ENGINE_BY_ID) + "（可多选，用逗号隔开）；只在手机上用、朋友让你装 Muse 的，填 muse；"
+                             "微信是聊天软件、不是 AI 本身，不能填微信")
+            _ns = "ChatGPT 接入请走 chatgpt-bridge 技能，需实测能力，不作为本地安装引擎"
+            return val, f"暂不支持：{'、'.join(bad)}。这题问的是你在哪个 App 里用 AI（不是微信）。目前支持 {'、'.join(ENGINE_BY_ID)}（可多选，用逗号隔开）；只在手机上用的一般填 muse；{_ns}"
+        val = ", ".join(names)
+        if not names:
+            return val, "至少选一个（填 App 名，如 muse、codex）"
+    if key == "departments":
+        _names = _split(val)
+        for d in _names:
+            s = _slug(d)
+            if s in (".", "..") or s.startswith(".") or "/" in d or "\\" in d:
+                return val, f"部门名不合法：{d!r}（不能含斜杠，不能是 . 或 ..，不能以点开头）"
+            if len(d) > 30:
+                return val, f"部门名太长：{d[:20]}……（30 个字以内）"
+        # 撞名拦截（红队 P2-9）：空格等字符会被压成连字符，「店 里」与「店-里」会建成同一个文件夹、两摊事混放
+        _seen = {}
+        for d in _names:
+            s = _slug(d)
+            if s in _seen:
+                if _seen[s] == d:
+                    return val, f"部门重复了：{d!r} 写了两遍，只留一个"
+                return val, f"部门名撞车：{d!r} 和 {_seen[s]!r} 会建成同一个文件夹 departments/{s}/，两摊事会混在一起，请改名区分"
+            _seen[s] = d
+    if key == "tasks":
+        items = _split(val)
+        long = [x for x in items if len(x) > 40]
+        if long:
+            return val, "每件工作请控制在 40 个字以内，多件之间用逗号隔开"
+    if key == "commerce":
+        if any(w in val for w in ("帮别人", "给别人卖", "替别人卖", "接商单")):
+            val = "达人"
+        elif any(w in val for w in ("自己的店", "自己卖", "卖自己的", "有店", "我卖货", "卖货")):
+            val = "商家"
+        elif any(w in val for w in ("不卖货", "不卖东西", "只发内容")):
+            val = "只做内容"
+        if val not in ("商家", "达人", "只做内容"):
+            return val, f"没认出来，收到的是：{val!r}。卖自己店里/自己货的填「商家」，帮别人卖货或接商单的填「达人」，不卖货只发内容的填「只做内容」"
+    if key == "content_ops":
+        low = val.lower()
+        if low not in YES_WORDS and low not in NO_WORDS:
+            return val, f"请明确填「是」或「否」（yes / no），收到的是：{val!r}"
+        if low in YES_WORDS:
+            dup = [d for d in _split(data.get("departments", "")) if any(w in d.lower() for w in CONTENT_LIKE)]
+            if dup:
+                return val, (f"你填的部门「{'、'.join(dup)}」看起来就是做内容的，和内容运营部重复。"
+                             "二选一：把它从部门里去掉，或这里填「否」")
+    return val, None
+
+
+def _input(prompt: str) -> str:
+    """问答输入：输入流中断（EOF／Ctrl-D／管道喂完）时给一句人话退出，不抛英文堆栈。
+    问答阶段安装还没开始，退出不会留下半装状态。"""
+    try:
+        return input(prompt)
+    except EOFError:
+        sys.exit("输入中断了——安装还没开始，不会装一半。准备好后重新运行安装就行。")
+
+
+def _packs():
+    """外贸版技能包清单（engine/packs.json，单一数据源）；文件不存在返回 None（旧包兼容＝全装）。"""
+    p = ENGINE / "packs.json"
+    if not p.exists():
+        return None
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+def _edition_skills(edition: str):
+    """该版本要装的技能名集合；packs.json 不存在返回 None（全装）。版本名不对直接停手报错。
+
+    candidate.5 补丁（候选副本，MANIFEST 第 22 项）：在包并集之上真正应用
+    edition_overrides——excludes 逐名扣减、merges 的 absorbed 逐名扣减（into 存续件保留）。
+    无 overrides 登记的版本（public／team-partner）行为与补丁前完全一致；
+    正本采纳在定版时同步（见 BUILD-LOG candidate.5 节）。"""
+    pk = _packs()
+    if pk is None:
+        return None
+    editions = pk.get("editions", {})
+    if edition not in editions:
+        sys.exit(f"版本名不对：{edition!r}。packs.json 里只有：{'、'.join(editions)}。改回答文件的 edition 再装。")
+    out = set()
+    for pack in editions[edition]:
+        out.update(pk.get("packs", {}).get(pack, []))
+    ov = pk.get("edition_overrides", {}).get(edition, {})
+    out.difference_update(ov.get("excludes", []))
+    for merge in ov.get("merges", []):
+        out.difference_update(merge.get("absorbed", []))
+    return out
+
+
+def ask(answers_file):
+    data, errors = {}, []
+    if answers_file:
+        raw = json.loads(Path(answers_file).read_text(encoding="utf-8"))
+        for key, q, _, _ in QUESTIONS:
+            v = raw.get(key, "")
+            data[key], err = _check(key, v if isinstance(v, str) else str(v), data)
+            if err:
+                errors.append(f"- {q}：{err}")
+        # 版本（edition）不在问答题里：回答文件可写、默认 trade；写错当场拦（与上面的问题合并一次报完）
+        ed = str(raw.get("edition", "trade")).strip().lower() or "trade"
+        pk = _packs()
+        if pk is not None and ed not in pk.get("editions", {}):
+            errors.append(f"- 版本（edition）：只认 {'、'.join(pk.get('editions', {}))}，收到的是 {ed!r}")
+        data["edition"] = ed
+        if errors:
+            sys.exit("回答文件有以下问题，请一次改完再装：\n" + "\n".join(errors))
+    else:
+        data["edition"] = "trade"  # 交互安装默认外贸版
+        print("== 安装问答（回车用默认值；答得不对会当场请你重答）==")
+        for key, q, default, _ in QUESTIONS:
+            if key == "commerce" and not _yes(data.get("content_ops")):
+                data[key] = default  # 没要内容运营部就不问卖不卖货，免得用户对着一道用不上的题犯糊涂
+                continue
+            if key == "engines":
+                # 引擎题必须真问（红队 P1-1）：陪装清单允许朋友只有 Claude Code 一台，
+                # 定死不问会给他装出 muse+codex 组合、没有 CLAUDE.md 与 .claude 软链，入口根本不存在。
+                # 就问这一句、给默认，直接回车＝默认组合；答错当场重答（走下面通用循环）。
+                print(f"  （这题问你实际在哪个 App 里跟 AI 说话，装错了那个 App 就读不到这套系统；直接回车＝默认组合 {DEFAULT_ENGINES_STR}。）")
+            if key in ("red_lines", "departments", "tasks"):
+                # 分隔符题改一题一空（O7）：一条一条问，不让小白对着「用分号隔开」自己拼字符串。
+                # 一条不合法时整题重问（已答的请再说一遍），不许悄悄用默认盖掉主人已答的内容。
+                sep_tip = "" if key == "red_lines" else "；一条里别带顿号、分号，会被当成两条"
+                for _attempt in range(2):
+                    items, n = [], 0
+                    while True:
+                        n += 1
+                        tip = "直接回车＝用默认这一组" if n == 1 and default else "直接回车＝结束"
+                        raw = _input(f"{q}——一条一条来，第 {n} 条（{tip}{sep_tip if n == 1 else ''}）：").strip()
+                        if not raw:
+                            break
+                        items.append(raw)
+                    joined = ("；" if key == "red_lines" else "，").join(items)
+                    v, err = _check(key, joined, data)
+                    if not err:
+                        break
+                    print(f"  {err}")
+                    if _attempt == 0:
+                        print("  这题重新来一遍，刚才答的请再说一次。")
+                else:
+                    print("  这题先按默认装，之后跟 AI 说一句就能改。")
+                    v, _ = _check(key, "", data)
+                data[key] = v
+                continue
+            hint = f" [{default}]" if default else ""
+            while True:
+                raw = _input(f"{q}{hint}: ")
+                v, err = _check(key, raw, data)
+                if not err:
+                    data[key] = v
+                    break
+                print(f"  {err}")
+                if key == "content_ops" and any(w in raw for w in ("吗", "啥", "什么", "算不算")) and not _yes(raw):
+                    print("  说明：发朋友圈、发短视频、发小红书这类都算内容运营，要它帮你写文案出图就填「是」；只让它回消息、算账，不发这些，就填「否」。")
+                if key == "content_ops" and _yes(raw):
+                    # 部门与内容运营部重名的死胡同：前面答过的部门在这一题里改不了，
+                    # 就地给一条能走通的路，而不是让用户只能放弃内容运营部。
+                    dup = [d for d in _split(data.get("departments", "")) if any(w in d.lower() for w in CONTENT_LIKE)]
+                    if dup:
+                        ans = _input(f"  就地处理：填「去」= 去掉部门「{'、'.join(dup)}」并继续开内容运营部；填「否」= 不开内容运营部；直接回车 = 重答这一题：").strip()
+                        if ans == "去":
+                            data["departments"] = "，".join(d for d in _split(data.get("departments", "")) if d not in dup)
+                            v, err = _check(key, raw, data)
+                            if not err:
+                                data[key] = v
+                                break
+                            print(f"  {err}")
+                        elif ans.lower() in NO_WORDS:
+                            data[key] = "否"
+                            break
+    data["engines_list"] = [e.strip().lower() for e in re.split(r"[,，、\s]+", data["engines"]) if e.strip()]
+    tasks = []
+    for x in _split(data.get("tasks", "")):
+        if x not in tasks:
+            tasks.append(x)
+    if len(tasks) > 5:
+        print(f"提示：常做的工作只取前 5 件（你填了 {len(tasks)} 件）")
+    data["tasks"] = "，".join(tasks[:5])
+    return data
+
+
+def _system_map(data: dict) -> str:
+    """实例根的系统地图（索引层）：按本次实际生成结果画——装了什么才写什么，不许虚列。
+    不存在时整张生成；已存在时安装器按本函数的标准行幂等补缺行（见 install() 的 5c），
+    其余新加分区由 AI 当场登记（文件头写明了）。"""
+    engines = data["engines_list"]
+    priv = "★私密备份（不进 Git，跟 os/memory/ 一起拷）"
+    rows = [
+        ("`AGENTS.md`", "前门：AI 每次开工先读的规矩正本", "随仓库备份"),
+        ("`SOUL.md`", "起步大脑：继承区（通用人格摘要）＋岗位区＋个人区；本体是安装器渲染产物，改个人区走 answers 重跑、不手改", priv),
+        ("`os/member-guide.md`", "成员说明书：这套系统怎么用（成员面）", "随仓库备份"),
+        ("`VERSION`", "当前模板版本号（前门头部也印着同一号）", "随仓库备份"),
+    ]
+    if "claude" in engines:
+        rows.append(("`CLAUDE.md`", "一行导入，让 Claude Code 读同一份前门正本", "随仓库备份"))
+    if "gemini" in engines:
+        rows.append(("`.gemini/settings.json`", "让 Gemini CLI 读前门正本的设置", "随仓库备份"))
+    rows += [
+        ("`os/kernel/`", "规矩细则", "随仓库备份"),
+        ("`os/clients/`", "客户卡、真实触点和承诺；用 os/bin/customer.py 管理", priv),
+        ("`os/skills/`", "技能主源（含写新技能的骨架与控制层模板）", "随仓库备份"),
+        ("`company-profile/`", "公司事实包：产品主数据、价目登记、口径总表、PI 资产与母版、认证总表、资产清单——主人确认后的事实来源，未确认不引用", "只做实例私密备份，不外传"),
+        ("`os/bin/`、`os/tests/`", "工具（纠正卡、单件账）与实例健康自检包", "随仓库备份"),
+        ("`os/现状.md`", "控制层：当前状态（上段）＋交接（下段四栏）", priv),
+        ("`os/未完结账.md`", "控制层：未完结事项的唯一台账，开工播报数它", priv),
+        ("`os/待补清单.md`", "控制层：还缺什么资料，只认这一份", priv),
+        ("`os/memory/`", "画像、纠正卡、承诺账、引擎能力表、交接指向", priv),
+        ("`os/knowledge/`", "知识库层：读书卡与蒸馏沉淀件（原料先进原始资料层，不直接搬进来）", "随仓库备份"),
+        ("`os/profile/`", "档案层：方法档案、专家映射、理想状态、对标种子、审查阈值", priv),
+        ("`os/local/`", "本机私密区：密钥、覆盖层", priv),
+        ("`os/answers.json`、`os/.installed-hashes.json`、`os/pending-merges.json`／`.md`",
+         "安装回答存档、升级账本、待合并清单", "★跟 os/memory/ 一起备份（不进公开仓）"),
+    ]
+    for d in _depts(data):
+        extra = "（含章程、档案与岗位技能）" if d == "内容运营" and _content_ops_on(data) else ""
+        rows.append((f"`departments/{_slug(d)}/`", f"部门：{d}{extra}", "只有部门说明进 Git，内容自己备份"))
+    rows += [
+        ("`meetings/`", "周复盘、月复盘记录", "只有说明进 Git"),
+        ("`inbox/`", "收发室：没想好放哪的先放这", "只有说明进 Git"),
+        ("`原始资料/`", "原始资料层：老资料原件的家，只进不改原件；intake 分诊＋主人确认后才归位进事实层", "只有说明进 Git"),
+    ]
+    lines = ["# 系统地图（读者：两者）", "",
+             f"> 索引层：全系统分区总图。安装器于 {_dt.date.today().isoformat()} 按「{data.get('edition', 'trade')}」版、"
+             f"引擎 {'、'.join(engines)} 的实际生成结果画的——装了什么才有什么，没装的不写。",
+             "> 之后新加了分区或文件夹，跟 AI 说一句让它登记到这里；这张图与实际对不上时，以实际文件夹为准并当场改图。",
+             "", "| 位置 | 干什么 | 备份 |", "|---|---|---|"]
+    lines += [f"| {loc} | {what} | {bak} |" for loc, what, bak in rows]
+    return "\n".join(lines) + "\n"
+
+
+def red_lines_md(text: str) -> str:
+    items = [x.strip() for x in re.split(r"[;；\n]+", text) if x.strip()]
+    return "\n".join(f"- {x}" for x in items) or "- （未填写）"
+
+
+def render(tmpl: str, ctx: dict) -> str:
+    out = tmpl
+    for k, v in ctx.items():
+        out = out.replace("{{" + k + "}}", v)
+    left = SAFE_TOKEN.findall(out)
+    if left:
+        raise SystemExit(f"模板占位符未替换：{sorted(set(left))}")
+    return out
+
+
+def build_ctx(data: dict, engine_block: str) -> dict:
+    if len(data["engines_list"]) >= 2:
+        review = "前门 AGENTS.md「引擎差异」一节"
+    else:
+        review = "前门 AGENTS.md「引擎差异」一节；你只用一家 AI，档 2 按本文件第二节末尾的单引擎做法执行"
+    return {
+        "OWNER": data["owner"],
+        "ROLE": data["role"],
+        "INDUSTRY": data["industry"],
+        "COMPANY": data["company"] or "（未填写）",
+        "MARKET": data.get("target_markets") or data.get("market") or "（未填写，装后用人话跟 AI 说就能补）",
+        "TARGET_MARKETS": data.get("target_markets") or data.get("market") or "（未填写）",
+        "CHANNELS": data.get("channels") or "（未填写）",
+        "AUTOMATION_LEVEL": data.get("automation_level", "L0+L2"),
+        "MAIN_PRODUCTS": data.get("main_products") or "（未填写，装后用人话跟 AI 说就能补）",
+        "SIGNATURE": _one_line(data.get("signature")) or "（未填写，装后用人话跟 AI 说就能补）",
+        "PERSONAL_NOTES": _personal_notes(data.get("personal_habits")),
+        "PERSONA_SUMMARY": PERSONA_SUMMARY,
+        "PRIMARY_LANGUAGE": data["primary_language"],
+        "TIMEZONE": data["timezone"],
+        "STYLE": data["style"],
+        "ENGINES": ", ".join(data["engines_list"]),
+        "RED_LINES": red_lines_md(data["red_lines"]),
+        "REVIEW_COMMANDS": review,
+        "DATE": _dt.date.today().isoformat(),
+        "VERSION": VERSION,
+        "ENGINE_BLOCK": engine_block,
+        "READ_HOW": read_how(data["engines_list"]),
+        "SKILL_LINKS": ("、".join(x for e, x in (("claude", "`.claude/skills`"), ("codex", "`.agents/skills`")) if e in data["engines_list"]) + " 是指向它的软链") if any(e in data["engines_list"] for e in ("claude", "codex")) else "直接读这里",
+        "ONBOARDING_HINT": "；Claude Code 里也可输入 /onboarding" if "claude" in data["engines_list"] else "",
+        "LANG_NOTE": ("" if data["primary_language"].strip().lower() in ("中文", "chinese", "简体中文", "zh", "zh-cn")
+                      else f"注意：本系统的规则文件原文是中文（翻译版待出）；你读得懂，回复主人时一律用 {data['primary_language']}。"),
+        "DEPARTMENTS": "\n".join(f"- {d}（`departments/{_slug(d)}/`）" for d in _depts(data)) or "- （未填写）",
+        "SKILLS": ("\n".join(f"- `task-{i}`：{x}（草稿，第一次真做时补全）" for i, x in enumerate(_tasks(data), 1))
+                   or "- （安装时没填常做的工作；第一次真做某件事后，复制 `_skeleton` 新建）")
+                  + job_skills_note(data),
+        "CONTENT_OPS": (CONTENT_OPS_POINTER + content_skills_note(data)) if _content_ops_on(data) else "",
+    }
+
+
+HASHES = "os/.installed-hashes.json"
+
+
+def _sha(b: bytes) -> str:
+    return hashlib.sha256(b).hexdigest()
+
+
+class Writer:
+    """受管文件写入器：只覆盖「自上次安装后没被改过」的文件；改过的写成 .new 并提示。"""
+
+    def __init__(self, target: Path):
+        self.target = target
+        self.hpath = target / HASHES
+        self.old = json.loads(self.hpath.read_text(encoding="utf-8")) if self.hpath.exists() else {}
+        self.new = dict(self.old)
+        self.kept = []
+
+    def put(self, path: Path, data: bytes):
+        rel = str(path.relative_to(self.target))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if path.exists():
+            cur = _sha(path.read_bytes())
+            side = path.with_name(path.name + ".new")
+            if cur == _sha(data):
+                if side.exists():
+                    side.unlink()  # 正文已经是要装的这一版：.new 不管装的是哪一版都是废纸，清掉，清单随之归零
+                self.new[rel] = cur
+                return
+            if side.exists() and _sha(side.read_bytes()) == cur:
+                # 主人已经把上一份 .new 逐字合进正文：合并动作被承认，账本推进到正文这一版，
+                # 然后照常往下写新版——不再永远判「已改」、不再反复发废副本。
+                self.old[rel] = cur
+                side.unlink()
+                print(f"  已确认你合并过上一份更新：{rel}（旧 .new 已清掉）")
+            if self.old.get(rel) != cur:
+                side.write_bytes(data)
+                self.kept.append((rel, str(side.relative_to(self.target))))
+                return
+        path.write_bytes(data)
+        self.new[rel] = _sha(data)
+        print(f"  写入 {rel}")
+
+    def text(self, path: Path, s: str):
+        self.put(path, s.encode("utf-8"))
+
+    def tree(self, src: Path, dst: Path):
+        for f in sorted(src.rglob("*")):
+            if f.is_file() and "__pycache__" not in f.parts:
+                self.put(dst / f.relative_to(src), f.read_bytes())
+
+    PENDING_JSON = "os/pending-merges.json"
+    PENDING_MD = "os/pending-merges.md"
+
+    def close(self):
+        self.hpath.parent.mkdir(parents=True, exist_ok=True)
+        self.hpath.write_text(json.dumps(self.new, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+        for rel, side in self.kept:
+            print(f"  保留你的改动：{rel}（新版放在 {side}，自己对比后决定要不要合并）")
+        self._write_pending_registry()
+
+    def _write_pending_registry(self):
+        """待合并清单：把全目录现存的 .new 登记成账本，别让它们躺在角落里无人知道。
+        安全类＝os/kernel/ 下的规则文件：这类不合并，官方安全修复就永远不会生效。"""
+        jpath = self.target / self.PENDING_JSON
+        prev = {}
+        if jpath.exists():
+            try:
+                prev = {e["new_file"]: e.get("first_seen", "") for e in json.loads(jpath.read_text(encoding="utf-8"))}
+            except (ValueError, KeyError, TypeError):
+                prev = {}
+        today = _dt.date.today().isoformat()
+        # 只登记受管范围内的 .new（主人自己在业务目录放的同名文件不归升级管，别撑大计数）
+        candidates = []
+        osdir = self.target / "os"
+        if osdir.exists():
+            unmanaged = {osdir / "memory", osdir / "local"}  # 纠正卡与本机私密区从不产生 .new，主人自备同名文件不登记
+            candidates += [c for c in osdir.rglob("*.new") if not any(str(c).startswith(str(u) + "/") for u in unmanaged)]
+        candidates += [self.target / n for n in ("AGENTS.md.new", "CLAUDE.md.new", "meetings/README.md.new", "inbox/README.md.new")]
+        candidates += [self.target / ".gemini" / "settings.json.new"]  # Writer 写到 os/ 之外的受管文件也要登记（红队 P3-2）
+        deps = self.target / "departments"
+        if deps.exists():
+            candidates += list(deps.glob("*/README.md.new"))
+            co = deps / "内容运营"
+            if co.exists():
+                candidates += list(co.rglob("*.new"))
+        entries = []
+        for side in sorted(set(candidates)):
+            if not side.is_file():
+                continue
+            srel = str(side.relative_to(self.target))
+            frel = srel[: -len(".new")]
+            entries.append({
+                "file": frel,
+                "new_file": srel,
+                # 安全类＝规则文件与前门（前门里有主人红线节，红线更新不合并照样不生效）
+                "security": frel.startswith("os/kernel/") or frel in ("AGENTS.md", "CLAUDE.md"),
+                "first_seen": prev.get(srel) or today,
+            })
+        jpath.parent.mkdir(parents=True, exist_ok=True)
+        jpath.write_text(json.dumps(entries, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        nsec = sum(1 for e in entries if e["security"])
+        lines = ["# 待合并更新清单（读者：两者）", "",
+                 "升级时你改过的文件不会被覆盖，新版放在同名 `.new` 文件里，都登记在这张清单上。", ""]
+        if entries:
+            lines.append(f"现在共有 {len(entries)} 份待合并，其中安全类 {nsec} 份。安全类是规则文件（os/kernel/）与前门（AGENTS.md/CLAUDE.md）：不合并，官方的安全修复就不会生效。")
+            lines.append("另一个一劳永逸的办法：把你的改法搬进覆盖层 `os/local/overrides/`（让 AI 用「合并更新」技能的搬移选项，或跑 setup.py --to-overlay <路径>），正本恢复官方版，以后这份不再产生待合并文件。")
+            lines.append("合并办法：跟 AI 说一句「合并更新」，它会逐份带你对比、你点头一份它合一份（技能 os/skills/merge-updates/）。")
+            lines.append("")
+            for e in entries:
+                lines.append(f"- {'【安全类】' if e['security'] else '【普通】'}{e['file']} → 新版在 {e['new_file']}（自 {e['first_seen']} 起待合并）")
+        else:
+            lines.append("现在没有待合并的更新，全部文件都是最新版。")
+        (self.target / self.PENDING_MD).write_text("\n".join(lines) + "\n", encoding="utf-8")
+        if entries:
+            print(f"  待合并更新 {len(entries)} 份（其中安全类 {nsec} 份），已登记在 {self.PENDING_MD}——安全类不合并，修复不会生效，请尽快说一句「合并更新」逐份处理。")
+
+
+def _split(s) -> list:
+    return [x.strip() for x in re.split(r"[,，、;；]+", s or "") if x.strip()]
+
+
+YES_WORDS = {"是", "是的", "要", "要的", "好", "好的", "需要", "y", "yes", "true", "1",
+             "sí", "si", "oui", "ja", "はい", "네"}  # 多语言的「是」
+
+
+def _yes(s) -> bool:
+    return (s or "").strip().lower() in YES_WORDS
+
+
+def _content_ops_on(data: dict) -> bool:
+    """内容运营部只认 content_ops 这一题的回答，不认部门名前缀（红队 P2-9）：
+    某摊事哪怕名字叫「内容运营××」，主人答了「否」就不装内容运营的全套制度与章程。"""
+    return _yes(data.get("content_ops"))
+
+
+def _depts(data: dict) -> list:
+    out = _split(data.get("departments"))
+    if _content_ops_on(data) and "内容运营" not in out:
+        out.append("内容运营")
+    _seen = {}
+    for d in out:
+        s = _slug(d)
+        if s in (".", "..") or s.startswith("."):
+            raise SystemExit(f"部门名不合法：{d!r}（不能是 . 或 .. 或以点开头）")
+        if s in _seen and _seen[s] != d:
+            raise SystemExit(f"部门名撞车：{d!r} 和 {_seen[s]!r} 会建成同一个文件夹 departments/{s}/，请改名区分")
+        _seen[s] = d
+    return out
+
+
+def _tasks(data: dict) -> list:
+    return _split(data.get("tasks"))[:5]
+
+
+def _renamed_depts(data: dict) -> list:
+    return [(d, _slug(d)) for d in _depts(data) if _slug(d) != d]
+
+
+def _slug(name: str) -> str:
+    s = re.sub(r"[\\/:*?\"<>|\s]+", "-", name.strip()).strip("-")
+    return s or "部门"
+
+
+def install(data: dict, target: Path):
+    target.mkdir(parents=True, exist_ok=True)
+    w = Writer(target)
+    try:
+        _install(data, target, w)
+    finally:
+        # 即使中途出错，也记下已经写出的文件，之后加 --upgrade 重跑即可接着装
+        w.close()
+
+
+def _install(data: dict, target: Path, w: "Writer"):
+    osdir = target / "os"
+    ctx_base = build_ctx(data, "")
+
+    # 1. 内核：替换占位符后写入（改过的不覆盖）；含子目录模块（如 design-system/，含其 VERSION 等非 .md 文件）
+    for src in sorted((ENGINE / "kernel").rglob("*")):
+        if src.is_dir():
+            continue
+        rel = src.relative_to(ENGINE / "kernel")
+        if src.suffix == ".md":
+            w.text(osdir / "kernel" / rel, render(src.read_text(encoding="utf-8"), ctx_base))
+        else:
+            w.put(osdir / "kernel" / rel, src.read_bytes())
+
+    # 1b. 逐项降级卡进实例（红队 P1-2）：engine-adapter 让 AI 照 capability_probes 逐项探测/降级，
+    # 但那份数据在模板包里、实例里没有这个文件——按 engines.json 当场生成 os/kernel/engine-probes.md，
+    # AI 在实例里就读得到。内容只来自数据文件，安装器不另写一份散文。
+    _probe_lines = ["# 引擎能力探测与降级卡（读者：AI）", "",
+                    "> 由安装器按模板包 engines.json 的 capability_probes 生成进实例的一份；engine-adapter.md 第一节第 3 步说的逐项降级卡就是这一份。探测时照它逐项试，降级时照它逐项落。", ""]
+    for _p in ENGINES_META.get("capability_probes", []):
+        _dc = _p.get("degradation_card", {})
+        _probe_lines += [f"## {_p.get('name', _p.get('id', ''))}", "",
+                         f"- 怎么试：{_p.get('probe', '')}",
+                         f"- 有这项能力时：{_dc.get('available', '')}",
+                         f"- 没有时怎么办：{_dc.get('missing', '')}",
+                         f"- 降级的代价：{_dc.get('cost', '')}", ""]
+    w.text(osdir / "kernel" / "engine-probes.md", "\n".join(_probe_lines))
+
+    # 2. 工具与技能（只增不删；改过的不覆盖；你自建的技能不受影响）
+    w.tree(ENGINE / "bin", osdir / "bin")
+    # 公司档案归安装者所有：只补缺文件，已有文件及符号链接永不覆盖、不生成 .new。
+    _cp = TEMPLATE_ROOT / "company-profile"
+    if _cp.exists():
+        for src in sorted(_cp.rglob("*")):
+            if not src.is_file() or "__pycache__" in src.parts:
+                continue
+            dst = target / "company-profile" / src.relative_to(_cp)
+            if not dst.exists() and not dst.is_symlink():
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                dst.write_bytes(src.read_bytes())
+                print(f"  补入 {dst.relative_to(target)}")
+            w.new.pop(str(dst.relative_to(target)), None)
+    # 守卫登记表使用实例自己的档案，已有配置同样保留。
+    _reg = target / "company-profile" / "drive-master-registry.json"
+    _cfg = osdir / "config" / "drive-master-registry.json"
+    if _reg.exists() and not _cfg.exists() and not _cfg.is_symlink():
+        _cfg.parent.mkdir(parents=True, exist_ok=True)
+        _cfg.write_bytes(_reg.read_bytes())
+    w.new.pop("os/config/drive-master-registry.json", None)
+    # 受管知识随版本升级；主人改过的照 Writer 机制保留并另存 .new。
+    w.tree(ENGINE / "knowledge", osdir / "knowledge")
+    # 客户卡属于实例私有数据，README 只补缺，升级不改客户资料。
+    clients = osdir / "clients"
+    clients.mkdir(parents=True, exist_ok=True)
+    if not (clients / "README.md").exists():
+        (clients / "README.md").write_text(
+            "# 客户卡（读者：两者）\n\n"
+            "用 `python3 os/bin/customer.py --help` 查看客户卡工具。通过 new 建卡、show 读卡、log 记真实触点、promise 记承诺；字段和文件格式以工具生成结果为准。\n"
+            "每客户一张卡，包含公司与联系人、主渠道、阶段、最近往来、下一步和日期、承诺与证据来源；收到退订记录 do_not_contact。未知字段标待核，不编写。\n"
+            "本目录含真实客户资料，只做私密备份，不进入公开仓或外发材料。\n", encoding="utf-8")
+    # 按本版技能包部署，实例自建技能保留。
+    _allowed = _edition_skills(data.get("edition", "trade"))
+    if _allowed is None:
+        w.tree(ENGINE / "skills", osdir / "skills")
+    else:
+        for _sk in sorted((ENGINE / "skills").iterdir()):
+            if _sk.is_dir() and _sk.name in _allowed:
+                w.tree(_sk, osdir / "skills" / _sk.name)
+        _template_skills = {p.name for p in (ENGINE / "skills").iterdir() if p.is_dir()}
+        _skdir = osdir / "skills"
+        if _skdir.exists():
+            import shutil as _shutil
+            for _old in sorted(_skdir.iterdir()):
+                if _old.is_dir() and _old.name in _template_skills and _old.name not in _allowed:
+                    _qdir = osdir / "local" / "edition-quarantine"
+                    _qdir.mkdir(parents=True, exist_ok=True)
+                    _qdst = _qdir / _old.name
+                    if _qdst.exists():
+                        _qdst = _qdir / f"{_old.name}-{_dt.date.today().isoformat()}"
+                    _shutil.move(str(_old), str(_qdst))
+                    print(f"  版本隔离：技能 {_old.name} 不属于本版（{data.get('edition', 'trade')}），已移出 os/skills/ → {_qdst.relative_to(target)}（恢复：edition 改回含它的版本再 --upgrade 重跑）")
+        _held = sorted(p.name for p in (ENGINE / "skills").iterdir() if p.is_dir() and p.name not in _allowed)
+        if _held:
+            print(f"  本版（{data.get('edition', 'trade')}）不含这些技能：{'、'.join(_held)}（没装过的不装；以前装过的已按上面移入隔离区）")
+
+    # 同词归属生成时校验（O9）：routing.md 归属表点名的技能必须真实存在。
+    # 缺失即停手（红队 P2-7）：以前只打印一行警告就装完，装出的系统带着断头路出厂——
+    # AI 每次命中那个词都按 routing 去读一个不存在的技能。与版本名写错同级，当场停。
+    _routing = osdir / "kernel" / "routing.md"
+    if _routing.exists():
+        _named = sorted(set(re.findall(r"归 ([a-z][a-z0-9-]+)", _routing.read_text(encoding="utf-8"))))
+        _missing = [s for s in _named if not (osdir / "skills" / s / "SKILL.md").exists()]
+        if _missing:
+            raise SystemExit(f"停手：routing.md 同词归属表点名的技能缺失：{'、'.join(_missing)}——归属表与技能目录对不上，装出来的系统会带着断头路。请维护者修 packs.json 或技能目录后，再 --upgrade 重跑（已写出的文件都已记账，重跑能接着装）。")
+
+    # 2b. 实例自检包（O4）：健康自检脚本＋注入场景精简版，朋友升级/改规后能自己验
+    w.tree(ENGINE / "tests-instance", osdir / "tests")
+
+    # 3. 前门：AGENTS.md 是两家共用的正本；CLAUDE.md 只有一行导入（Claude Code 官方推荐做法）
+    tmpl = (ENGINE / "templates" / "frontdoor.md.tmpl").read_text(encoding="utf-8")
+    block = engine_blocks(data["engines_list"])
+    w.text(target / "AGENTS.md", render(tmpl, build_ctx(data, block)))
+    # 3a. SOUL（M1 起步大脑）：渲染产物落实例根——继承区与前门人格摘要同源（同一常量），
+    # 岗位区来自问答，个人区来自 answers 的个人字段；成员改个人区走改 answers 重跑，不手改本体。
+    soul_tmpl = (ENGINE / "templates" / "soul.md.tmpl").read_text(encoding="utf-8")
+    w.text(target / "SOUL.md", render(soul_tmpl, build_ctx(data, block)))
+    if "claude" in data["engines_list"]:
+        w.text(target / "CLAUDE.md", CLAUDE_SHIM)
+
+    if "gemini" in data["engines_list"]:
+        w.text(target / ".gemini" / "settings.json", json.dumps({"context": {"fileName": ["AGENTS.md"]}}, ensure_ascii=False, indent=2) + "\n")
+    # 实例根落一份 VERSION（红队 P3-1）：内核索引说「版本以仓根 VERSION 文件为准」，
+    # 实例里就得真有这份文件，不许让 AI 在实例里找版本扑空。
+    w.text(target / "VERSION", VERSION + "\n")
+    caps = ["| 引擎 | 生图 | 视频 | 浏览器 | 定时任务 | 子代理 | 本机文件 | 连接器 | 本地脚本 | 状态 |", "|---|---|---|---|---|---|---|---|---|---|"]
+    caps += [f"| {e} | 未实测 | 未实测 | 未实测 | 未实测 | 未实测 | 未实测 | 未实测 | 未实测 | 未实测 |" for e in data["engines_list"]]
+    capf = osdir / "memory" / "engine-capabilities.md"
+    if not capf.exists():
+        capf.parent.mkdir(parents=True, exist_ok=True)
+        capf.write_text("# 引擎能力表（读者：两者）\n\n开工时由 AI 按 `os/kernel/engine-adapter.md` 实测后填写，标「已实测 + 日期」。\n\n" + "\n".join(caps) + "\n", encoding="utf-8")
+
+    # 3b. 技能：一份主源 os/skills/，软链给两家各自的读取位置
+    links = {"claude": target / ".claude" / "skills", "codex": target / ".agents" / "skills"}
+    for e in data["engines_list"]:
+        link = links.get(e)
+        if link is None:  # Muse、Gemini、Cursor 直接读 os/skills/，不需要软链
+            continue
+        link.parent.mkdir(parents=True, exist_ok=True)
+        if link.is_symlink():
+            link.unlink()
+        elif link.exists():
+            print(f"  跳过 {link}：已存在且不是软链，请手动把里面的技能移到 os/skills/ 后再重跑")
+            continue
+        link.symlink_to(Path("..") / "os" / "skills")
+        print(f"  软链 {link.relative_to(target)} → os/skills")
+
+    # 3c. 换/删引擎时清旧入口（红队 P2-6）：不在新名单里的引擎，它的入口文件与软链不许静默残留——
+    # 残留着，旧引擎打开照样读全套规则与技能，「已换引擎」只是回答文件里的字。
+    # 处置：内容还是安装器原样（没被主人改过）的，改名停用并在回执里列明；被主人改过的原样保留并明说原因。
+    _gemini_settings = json.dumps({"context": {"fileName": ["AGENTS.md"]}}, ensure_ascii=False, indent=2) + "\n"
+    for _e, _entry, _pristine in (("claude", target / "CLAUDE.md", CLAUDE_SHIM),
+                                  ("gemini", target / ".gemini" / "settings.json", _gemini_settings)):
+        if _e in data["engines_list"] or not _entry.exists():
+            continue
+        _rel = str(_entry.relative_to(target))
+        if _entry.read_text(encoding="utf-8") == _pristine:
+            _off = _entry.with_name(_entry.name + ".disabled-by-upgrade")
+            _entry.rename(_off)
+            print(f"  已停用旧引擎入口：{_rel} → {_off.relative_to(target)}（{_e} 已不在你的引擎名单里；想恢复把引擎加回回答再 --upgrade 重跑，并把这个改名文件删掉）")
+        else:
+            print(f"  注意：{_rel} 是 {_e} 的入口、{_e} 已不在你的引擎名单里，但这份文件被你改过，原样保留没动——不用这个引擎了请自己删掉或改名。")
+    for _e, _link in links.items():
+        if _e not in data["engines_list"] and _link.is_symlink():
+            _link.unlink()
+            print(f"  已摘除旧引擎软链：{_link.relative_to(target)}（{_e} 已不在你的引擎名单里）")
+
+    # 4. 画像种子（改过的不覆盖）与私有记忆目录（纠正卡永不覆盖）
+    prof = (ENGINE / "templates" / "profile.md.tmpl").read_text(encoding="utf-8")
+    w.text(osdir / "memory" / "profile.md", render(prof, ctx_base))
+    fb = osdir / "memory" / "feedback"
+    fb.mkdir(parents=True, exist_ok=True)
+    (fb / ".keep").touch()
+    p = osdir / "memory" / "commitments.md"
+    if not p.exists():
+        p.write_text("# 承诺（读者：两者）\n\n| 承诺 | 对象 | 日期 | 来源 |\n|---|---|---|---|\n", encoding="utf-8")
+    # M2 日志层播种：onboarding.md 只在不存在时播种（起步定版事项＋个人区变更记录段），升级永不覆盖。
+    ob = osdir / "memory" / "onboarding.md"
+    if not ob.exists():
+        ob.write_text(_onboarding_seed(data), encoding="utf-8")
+    # 交接指向：交接内容已并入 os/现状.md 下段，本文件只留指向防旧引用断链。
+    # 新装直接写指向；老装若还是没人动过的空壳，一并换成指向；主人写过内容的原样保留。
+    handoff_pointer = ("# 交接（读者：AI）\n\n"
+                       "交接已并入 `os/现状.md` 的下段「交接」（做到哪了／卡在哪／下一步／别碰什么）。\n"
+                       "续接时读现状.md，不要再往本文件里写；本文件只留这个指向，防止旧规则引用断链。\n")
+    hp = osdir / "memory" / "HANDOFF.md"
+    if not hp.exists() or hp.read_text(encoding="utf-8") == "# 交接（读者：AI）\n\n（空）\n":
+        hp.write_text(handoff_pointer, encoding="utf-8")
+    # 4b. 控制层三件（现状／未完结账／待补清单）：模板正本在骨架里，装进 os/ 根下；
+    # 都是主人与 AI 天天改的状态文件，只在不存在时播种，升级永不覆盖（同 commitments 的待遇）。
+    for _cf in ("现状.md", "未完结账.md", "待补清单.md"):
+        dst = osdir / _cf
+        if not dst.exists():
+            dst.write_text((ENGINE / "skills" / "_skeleton" / "control-templates" / _cf).read_text(encoding="utf-8"),
+                           encoding="utf-8")
+    # 知识库层目录（红队 P3-1）：memory-layers.md 把 os/knowledge/ 归为知识库层，安装器就得真建，
+    # 系统地图也列了它——不许规则里有、盘上没有。通用知识已按受管机制复制；此处仅在源没有 README 时补说明。
+    (osdir / "knowledge").mkdir(parents=True, exist_ok=True)
+    _kb = osdir / "knowledge" / "README.md"
+    if not _kb.exists():
+        _kb.write_text("# 知识库层（读者：两者）\n\n读书卡、蒸馏沉淀件放这里（归层口径见 `os/kernel/memory-layers.md`）。原料先进实例根的 `原始资料/` 或部门 resources/，过蒸馏或主人确认后才进这一层，不许把原料直接搬进来冒充沉淀。\n", encoding="utf-8")
+    (osdir / "local").mkdir(exist_ok=True)
+    w.text(osdir / "local" / "README.md",
+           "# 本机私密覆盖（读者：两者）\n\n放密钥（secrets.env）、真实业务资料、只属于这台机器的设置。本目录被 .gitignore 排除，永不提交。\n")
+    for _pf in sorted((ENGINE / "templates" / "profile-layer").glob("*.md")):
+        w.text(osdir / "profile" / _pf.name, render(_pf.read_text(encoding="utf-8"), ctx_base))
+    w.text(osdir / "local" / "overrides" / "README.md",
+           render((ENGINE / "templates" / "overrides-readme.md").read_text(encoding="utf-8"), ctx_base))
+    # P6 成员说明书（基础版）：成员面一页纸，落 os/member-guide.md，随包更新。
+    _mg = ENGINE / "templates" / "member-guide.md"
+    if _mg.exists():
+        w.text(osdir / "member-guide.md", render(_mg.read_text(encoding="utf-8"), ctx_base))
+    # 4c. H3 种子卡部署/刷新（按 ID 整件替换；成员改过的先转覆盖层留存，见 _seed_refresh）。
+    # 本包 manifest 已登记外贸通用种子；全新安装和升级共用刷新与成员改稿留存逻辑。
+    _seed_refresh(target)
+
+    # 复盘日期只认上手第 6 步写入 onboarding.md 的「一周复盘日期」。
+    # 安装器不生成日历、不按装机日另算复盘日期；提醒方式由上手流程按实际能力确定。
+
+    # 5. 部门（公司比喻：一级按业务线，二级按 PARA 四格）、例会、收发室
+    for d in _depts(data):
+        base = target / "departments" / _slug(d)
+        for sub in ("projects", "areas", "resources/raw", "resources/wiki", "archive", "clients", "outputs"):
+            (base / sub).mkdir(parents=True, exist_ok=True)
+        # 内容运营部的章程模板只给「content_ops 回答＝是」时由 _depts 补出的那个正牌部门；
+        # 名字相近的其他部门按普通部门办（红队 P2-9）。
+        if d == "内容运营" and _content_ops_on(data):
+            tp = ENGINE / "templates" / "content-ops"
+            for f in sorted(tp.rglob("*")):
+                rel = f.relative_to(tp)
+                if f.is_dir() or (rel.parts[0] == "带货" and (data.get("edition", "trade") == "trade" or data.get("commerce") == "只做内容")):
+                    continue
+                w.put(base / rel, f.read_bytes())
+            for sub in ("档案/素材库", "档案/数据导出", "项目", "成品", "例会"):
+                (base / sub).mkdir(parents=True, exist_ok=True)
+            continue
+        w.text(base / "README.md",
+               f"# 部门：{d}（读者：两者）\n\n- 职责：（一句话写清这个部门管什么）\n- 事实主表在哪：（例：clients/ 下的客户卡）\n"
+               "- projects/ 在做的项目（有截止日）· areas/ 长期负责的领域 · resources/raw/ 档案室原件（只读）· resources/wiki/ 档案室 AI 整理层 · archive/ 不再活跃的归档 · clients/ 客户档案 · outputs/ 成品\n"
+               "- 默认只有本说明会进 Git，其余内容都不提交（防止成品、客户资料误传上网）。\n")
+
+    # 5b. 按常做的工作生成技能草稿（名字用 task-1… 以符合开放标准的命名规则）
+    skel = (ENGINE / "skills" / "_skeleton" / "SKILL.md").read_text(encoding="utf-8")
+    for i, task in enumerate(_tasks(data), 1):
+        body = skel.replace("name: your-skill-name", f"name: task-{i}")
+        desc = f"当主人要做「{task}」时使用。安装时生成的草稿，第一次真做这件事时由 AI 和主人一起补全步骤与自检。与岗位技能同题时先用岗位技能，本草稿只补主人做这件事的专属步骤。"
+        desc_line = "description: " + json.dumps(desc.replace("\n", " "), ensure_ascii=False)  # 加引号，防止工作名里的冒号、井号弄坏文件头
+        body = re.sub(r"description: .*", lambda _m: desc_line, body, count=1)  # 用函数替换，防止反斜杠被当成转义
+        body = body.replace("# 技能骨架（读者：AI）", f"# {task}（读者：AI · 草稿）", 1)
+        w.text(osdir / "skills" / f"task-{i}" / "SKILL.md", body)
+    for extra, body in (("meetings", "# 例会记录（读者：两者）\n\n周复盘、月复盘各写一页，文件名用日期。\n"),
+                        ("inbox", "# 收发室（读者：两者）\n\n不确定放哪的先放这里；跨部门转交写一张转交单。\n")):
+        w.text(target / extra / "README.md", body)
+
+    # 5b2. 原始资料层（实例根 `原始资料/`）：老资料原件的家。只建目录＋说明，升级只补缺失的说明、
+    # 绝不删、不动主人已放进去的任何原件（intake 归位与知识库四层的「原始资料层」都指这里）。
+    rawdir = target / "原始资料"
+    rawdir.mkdir(parents=True, exist_ok=True)
+    rawreadme = rawdir / "README.md"
+    if not rawreadme.exists():
+        rawreadme.write_text(
+            "# 原始资料（读者：两者）\n\n"
+            "这里是老资料**原件**的家：电脑里已有的文件夹、课程、报告、业务原件，先原样放进这里，只进不改——原件在本目录里只读存放，不许改名改内容、不许拿这里的原件直接对外用。\n\n"
+            "- 放进来之后走 `intake`（资料融入）分诊：盘点、四态标注、主人确认，确认后才登记归位、进事实层；没确认的只算待分，不算事实。\n"
+            "- 要分细，只许在本目录内按分类建子目录；系统其他分区不许为放原件新造目录。\n"
+            "- 本目录内容默认不提交 Git（只有本说明会提交），原件请自己另做备份。\n",
+            encoding="utf-8")
+
+    # 5c. 系统地图（索引层）：放实例根，按本次实际生成结果画。不存在时整张生成；已存在时只做
+    # 幂等补行——标准分区行缺哪行补哪行（至少 `原始资料/` 行），插到现有表格最后一行之后，
+    # 主人已写的内容一字不动、不覆盖（老实例升级靠这条把新分区补进地图）。
+    mapf = target / "系统地图.md"
+    if not mapf.exists():
+        mapf.write_text(_system_map(data), encoding="utf-8")
+    else:
+        _map_lines = mapf.read_text(encoding="utf-8").splitlines()
+        _have_rows = set()
+        for _l in _map_lines:
+            _m = re.match(r"\|\s*(`[^`]+`)", _l)
+            if _m:
+                _have_rows.add(_m.group(1))
+        _missing_rows = []
+        for _l in _system_map(data).splitlines():
+            _m = re.match(r"\|\s*(`[^`]+`)", _l)
+            if _m and _m.group(1) not in _have_rows:
+                _missing_rows.append(_l)
+        if _missing_rows:
+            _last_row = max((i for i, _l in enumerate(_map_lines) if _l.startswith("| `")),
+                            default=len(_map_lines) - 1)
+            _map_lines[_last_row + 1:_last_row + 1] = _missing_rows
+            mapf.write_text("\n".join(_map_lines) + "\n", encoding="utf-8")
+
+    # 6. 保存回答，便于重跑；.gitignore 守住燃料
+    save = {k: data[k] for k, *_ in QUESTIONS}
+    save["edition"] = data.get("edition", "trade")  # 版本要存下来，升级重跑保持外贸版
+    (osdir / "answers.json").write_text(json.dumps(save, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    gi = target / ".gitignore"
+    rules = ["company-profile/", "SOUL.md",
+             "os/memory/", "os/local/", "os/clients/", "os/profile/", "os/answers.json", "os/.installed-hashes.json", "os/.seeds-installed.json",
+             "os/现状.md", "os/未完结账.md", "os/待补清单.md",
+             "departments/*/*", "!departments/*/README.md", "meetings/*", "!meetings/README.md",
+             "inbox/*", "!inbox/README.md", "原始资料/*", "!原始资料/README.md", "*.env", "*.new", ".DS_Store"]
+    existing = gi.read_text(encoding="utf-8").splitlines() if gi.exists() else []
+    gi.write_text("\n".join(existing + [r for r in rules if r not in existing]) + "\n", encoding="utf-8")
+
+
+def to_overlay(target: Path, rel: str) -> int:
+    """把一份「主人改过正本」的文件搬进覆盖层：正本恢复官方版、.new 清除、账本推进，
+    并在 os/local/overrides/<rel> 生成差异草稿，主人（或 AI）再把草稿整理成人话条目。
+    只支持直拷类文件：os/kernel/、os/skills/、os/bin/（源在 engine/ 同相对路径）。"""
+    rel = rel.replace("\\", "/").strip("/")
+    src = None
+    for prefix in ("os/kernel/", "os/skills/", "os/bin/"):
+        if rel.startswith(prefix):
+            cand = ENGINE / rel[3:]
+            if cand.exists():
+                src = cand
+            break
+    if src is None:
+        print(f"搬不了：{rel} 不在可搬范围（只支持 os/kernel/、os/skills/、os/bin/ 下的官方文件；前门这类由回答渲染的文件，请让 AI 用「合并更新」技能手工搬）。")
+        return 2
+    cur_p = target / rel
+    if not cur_p.exists():
+        print(f"搬不了：{rel} 在实例里不存在。")
+        return 2
+    official = src.read_bytes()
+    cur = cur_p.read_bytes()
+    if _sha(cur) == _sha(official):
+        print(f"{rel} 正文已经是官方版，不用搬。")
+        return 0
+    import difflib
+    a = official.decode("utf-8", "replace").splitlines()
+    b = cur.decode("utf-8", "replace").splitlines()
+    diff = list(difflib.unified_diff(a, b, fromfile="官方版", tofile="你的版本", lineterm=""))
+    ov = target / "os" / "local" / "overrides" / rel[3:]
+    ov.parent.mkdir(parents=True, exist_ok=True)
+    header = (f"# 覆盖草稿（自动生成，待整理）：{rel}\n\n"
+              "下面是你改过的地方（- 官方版 / + 你的版本）。请把真正想长期保留的改法整理成条目：\n"
+              "「原来怎么规定 → 改成什么 → 为什么」，删掉不要的；整理完这一节草稿就可以删。\n"
+              "注意：与红线冲突的改法不会生效，以前门红线为准。\n\n```diff\n")
+    ov.write_text(header + "\n".join(diff) + "\n```\n", encoding="utf-8")
+    cur_p.write_bytes(official)
+    side = cur_p.with_name(cur_p.name + ".new")
+    if side.exists():
+        side.unlink()
+    w = Writer(target)
+    w.new[rel] = _sha(official)
+    w.close()
+    print(f"已搬移：{rel} 正文已恢复官方版；你的改法草稿在 os/local/overrides/{rel[3:]}，请抽空整理成人话条目（或让 AI 帮你整理）。")
+    return 0
+
+
+def verify_package() -> None:
+    """发布包完整性与签名校验（O2）：模板根目录有 SHA256SUMS 时才启用（开发树没有就跳过）。
+    有清单即按发布包对待：签名与公钥缺一拒绝（防删签名＋重算清单绕过）；清单为空拒绝；
+    逐文件对哈希；清单之外的多余文件拒绝（防塞文件投毒）；验签对不上直接停手不装。
+    没有 openssl 时只做完整性校验并明说没验签——不把朋友卡在工具缺失上，也不冒充验过。"""
+    sums = TEMPLATE_ROOT / "SHA256SUMS"
+    if not sums.exists():
+        return
+    import subprocess
+    sig, pub = TEMPLATE_ROOT / "SHA256SUMS.sig", TEMPLATE_ROOT / "release-pubkey.pem"
+    if not sig.exists() or not pub.exists():
+        sys.exit("停手：这个包有发布清单，却缺签名文件（SHA256SUMS.sig 与 release-pubkey.pem 必须都在），"
+                 "是不完整的发布包，先别装。请从官方渠道重新下载完整的包。")
+    entries = {}
+    for line in sums.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        h, _, rel = line.partition("  ")
+        entries[rel] = h.strip()
+    if not entries:
+        sys.exit("停手：这个包的发布清单是空的，没法校验，先别装。请从官方渠道重新下载。")
+    bad = [rel for rel, h in entries.items()
+           if not (TEMPLATE_ROOT / rel).exists() or _sha((TEMPLATE_ROOT / rel).read_bytes()) != h]
+    if bad:
+        sys.exit("停手：这个安装包的文件对不上发布清单（可能下载损坏，也可能被人动过），先别装。"
+                 f"对不上的文件：{'、'.join(bad[:5])}。请从官方渠道重新下载，并核对公钥指纹。")
+    artifacts = {"SHA256SUMS", "SHA256SUMS.sig", "release-pubkey.pem"}
+    extra = []
+    for p in sorted(TEMPLATE_ROOT.rglob("*")):
+        if p.is_dir():
+            continue
+        relp = p.relative_to(TEMPLATE_ROOT)
+        if any(part in {".git", "__pycache__"} for part in relp.parts):
+            continue
+        rel = relp.as_posix()
+        if rel in artifacts:
+            continue
+        if rel not in entries:
+            extra.append(rel)
+    if extra:
+        sys.exit("停手：这个包里有发布清单之外的文件（可能被人塞了东西），先别装。"
+                 f"多出的文件：{'、'.join(extra[:5])}。请从官方渠道重新下载。")
+    note = "完整性校验通过（逐文件对过发布清单）"
+    if sig.exists() and pub.exists():
+        from shutil import which
+        if which("openssl"):
+            r = subprocess.run(["openssl", "pkeyutl", "-verify", "-pubin", "-inkey", str(pub),
+                                "-rawin", "-in", str(sums), "-sigfile", str(sig)],
+                               capture_output=True, text=True)
+            if r.returncode != 0:
+                sys.exit("停手：发布包签名验不过（清单不是维护者签的那一份），先别装。请从官方渠道重新下载。")
+            der = subprocess.run(["openssl", "pkey", "-pubin", "-in", str(pub), "-outform", "DER"], capture_output=True)
+            fp = hashlib.sha256(der.stdout).hexdigest()
+            fp = ":".join(fp[i:i + 4] for i in range(0, 32, 4))
+            note += f"；签名验过，公钥指纹 {fp}（请与官方渠道公布的指纹对照，一致才是正版）"
+        else:
+            note += "；本机没有 openssl，签名没验（只验了完整性）——指纹对照请到有 openssl 的机器上补，或先问邀请你的人"
+    print("发布包校验：" + note + "。")
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description="Sharon AI Sales OS · 外贸版安装问答")
+    ap.add_argument("--target", required=True, help="安装到哪个目录（建议一个新目录）")
+    ap.add_argument("--answers", help="用 JSON 文件代替交互问答")
+    ap.add_argument("--force", "--upgrade", dest="force", action="store_true",
+                    help="在已有安装上重跑或升级：只更新你没改过的文件，改过的另存为 .new；纠正卡永不覆盖")
+    ap.add_argument("--ack-merge", metavar="REL", help="承认一份已逐字合进正文的合并：REL 是相对路径（如 os/kernel/closeout.md）；仅当正文与同名 .new 逐字一致时才更新账本、删 .new 并刷新待合并清单")
+    ap.add_argument("--to-overlay", metavar="REL", help="把一份改过的官方文件搬进覆盖层：正本恢复官方版，改法以差异草稿存进 os/local/overrides/，以后不再产生 .new（支持 os/kernel/、os/skills/、os/bin/）")
+    a = ap.parse_args(argv)
+    verify_package()
+    target = Path(a.target).expanduser().resolve()
+    if a.ack_merge:
+        rel = a.ack_merge.replace("\\", "/").lstrip("/")
+        fpath = target / rel
+        spath = fpath.with_name(fpath.name + ".new")
+        hpath = target / HASHES
+        if not (fpath.exists() and spath.exists() and hpath.exists()):
+            sys.exit(f"无法承认合并：{rel}、它的 .new 或升级账本缺了一样——先确认路径，或这份本来就没有待合并。")
+        if _sha(fpath.read_bytes()) != _sha(spath.read_bytes()):
+            sys.exit("无法承认合并：正文和 .new 不是逐字一致（这是挑着合的混合版）。混合版保持「你改过的」状态是保护：下次升级还会再给一份 .new 对比，不会冲掉你的挑法。")
+        hashes = json.loads(hpath.read_text(encoding="utf-8"))
+        hashes[rel] = _sha(fpath.read_bytes())
+        hpath.write_text(json.dumps(hashes, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+        spath.unlink()
+        w = Writer(target)
+        w.new = dict(hashes)
+        w._write_pending_registry()
+        print(f"已承认合并：{rel}（账本已推进、.new 已清掉、待合并清单已刷新）。下次升级会直接给你更新的版本，不会再拿这份当「你改过的」。")
+        return 0
+    if a.to_overlay:
+        return to_overlay(target, a.to_overlay)
+    if target == TEMPLATE_ROOT or TEMPLATE_ROOT in target.parents:
+        sys.exit("不要装进模板目录本身，请指定一个新目录")
+    data = ask(a.answers)  # 所有回答在这里校验完，不合法就在动手前停下，不留半装状态
+    if not (target / HASHES).exists() and any((target / f).exists() for f in ("AGENTS.md", "CLAUDE.md")):
+        # 账本重建路（红队 P1-4）：以前这里直接停手，让小白「先把 AGENTS.md 移走」——等于让他亲手
+        # 挪走规则正本，是死胡同。现在给恢复路：Writer 在账本为空时，对已存在且内容不同的文件
+        # 一律另存 .new 不覆盖，所以照常装就是安全的——现有文件全按「主人自己的版本」对待，
+        # 官方版另存 .new 供逐份对比，缺的文件照常补装，装完账本自动重建。
+        print(f"注意：{target} 里已有 AGENTS.md 或 CLAUDE.md，但没有升级账本（{HASHES}）。")
+        print("按「账本重建」继续装：现有文件一份都不会被覆盖（官方新版另存同名 .new 文件供你对比合并），缺的文件照常补上；装完账本自动重建，下次升级就分得清了。")
+    if (target / HASHES).exists() and not a.force:
+        sys.exit(f"{target} 里已经装过；要重跑或升级请加 --upgrade（只更新你没改过的文件）")
+    print(f"== 安装到 {target}（模板 {VERSION}）==")
+    try:
+        install(data, target)
+    except Exception as e:  # 已写出的文件已记下，修正后加 --upgrade 重跑即可接着装
+        sys.exit(f"安装中途出错：{e}\n修正问题后，加 --upgrade 重跑同一条命令即可接着装。")
+    for d, s in _renamed_depts(data):
+        print(f"说明：部门「{d}」的文件夹名是 {s}（空格等字符换成了连字符）")
+    checks = []
+    if "muse" in data["engines_list"]:
+        checks.append("Muse 打开 Muse 能正常对话，并能打开刚装好的这个文件夹")
+    if "claude" in data["engines_list"]:
+        checks.append("Claude Code 运行 `claude --version` 并能正常对话")
+    if "codex" in data["engines_list"]:
+        checks.append("Codex 运行 `codex login status` 显示已登录")
+    cards = len(list((target / "os" / "memory" / "feedback").glob("*.md"))) if (target / "os" / "memory" / "feedback").exists() else 0
+    if a.force:
+        print("\n升级完成。你原来的东西都在：纠正卡和你自建的技能没动过；你改过的文件保留原样，新版放在同名 .new 文件里，全部登记在 os/pending-merges.md。")
+        print("注意：.new 不合并，新版就不会生效——尤其是安全类（规则文件），不合并不等于没事。跟 AI 说一句「合并更新」，它会逐份带你对比、你点头一份合一份。")
+        print(f"回执：现在共有 {cards} 张纠正卡（升级没有清掉任何一张）。")
+        if checks:
+            print("先确认你的 AI 能用：" + "；".join(checks) + "。")
+        else:
+            print("先确认你的 AI 能打开这个目录、读到 AGENTS.md。")
+        print("然后打开你用的 AI，说一句「读前门，告诉我你知道我什么」验收就行；不用重新「开始上手」，你的上手进度还在。")
+    else:
+        if checks:
+            print("\n完成。先确认你的 AI 能用：" + "；".join(checks) + "。")
+        else:
+            print("\n完成。先确认你的 AI 能打开这个目录、读到 AGENTS.md。")
+        print("外贸版第一天：①说「开始上手」；②用 intake 整理旧文件夹；③补公司档案最低四项：产品、型号、起订量、交期区间；④拿一条真询盘试 ft-inquiry-conversion。")
+        print("纠正记录从空开始：用的时候被纠正一次，就记一张卡，越用越懂你。")
+        print("一周复盘的日期不按装机日算：上手第 6 步会把「一周复盘日期」写进 os/memory/onboarding.md；没有定时能力时，可按该日期设置本人日历提醒。没有定时任务的 AI 不会主动提醒你，复盘靠开工播报带出，或你想起来时说一句「上手复盘」。")
+    print("系统自检放在 os/tests/：升级后或改完规矩，跟 AI 说一句「跑一次健康自检」就行（它会跑 os/tests/selfcheck.py 把结果念给你听）；里面还有 5 个注入自测场景，每月挑一个发给它，验它会不会被外面的话带偏。")
+    print("备份提醒：os/memory/（画像、纠正卡，就是它记住你的那些东西）和 os/现状.md、os/未完结账.md、os/待补清单.md（它记着活干到哪了）不进 Git，请定期复制到你自己的私密备份位置，否则换电脑会丢；不会弄就找邀请你装的人帮你拷一份。")
+    print("还有一本账也要一起备份：os/.installed-hashes.json（升级账本）和 os/pending-merges.json/.md（待合并清单）。账本在，升级才分得清哪些文件是你改过的、最省事；万一丢了也不怕，重跑安装会走账本重建（现有文件全按你的版本保留、官方新版另存 .new，缺的照常补），只是每份都要逐份对比合并，多花功夫。")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

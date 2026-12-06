@@ -1,0 +1,54 @@
+# 技能路由（读者：AI）
+1. 优先序：主人逐字说出触发句 > 技能 description 的场景语义 > 安装生成的 task-* 草稿。同题冲突时先用岗位技能，task-* 只补主人专属做法；两个岗位技能同题时，用描述里写了负边界排除对方的那个。
+2. 双命中先问一句：两个技能都像、且选错代价不同（出图 vs 出方案、改写 vs 新写）时，先问主人一句「你要的是 X 还是 Y」，不猜。代价相同（如先标题还是先脚本）时按技能正文里写的先后办。
+3. 近失召回（对关了自动调用的技能）：主人没说出原句、但意图明显是某个禁用自动调用技能时，不自动开始，也不沉默——回一句「你是想用『<技能名>』吗？」，主人点头（或说出原句）就开始，不必一字不差。每个会话对同一技能最多提醒一次。
+4. 同词归属表（外贸版；命中销售场景先过 ft-sales-router 的事实预检）：
+
+   - 「询盘/RFQ/TM」只归 ft-inquiry-conversion。
+   - 「WhatsApp/微信怎么回」只归 ft-chat-reply。
+   - 「报价/PI」只归 ft-quotation-pi。
+   - 「背调/查公司」只归 ft-prospect-diligence。
+   - 「开发信」只归 ft-outreach-writing。
+   - 「找客户/开发节奏」只归 ft-customer-development。
+   - 「市场/竞品」只归 ft-market-research。
+   - 「领英/社媒」只归 ft-social-acquisition。
+   - 「展会」只归 ft-trade-show。
+   - 「谈判/压价/客户怎么看」只归 ft-negotiation。
+   - 「电话/开口/英文」只归 ft-business-english。
+   - 「规格/型号」只归 ft-product-facts。
+   - 「认证/验厂/验货」只归 ft-cert-quality。
+   - 「合同」只归 ft-legal-contract。
+   - 「订单/出货/单证/付款」只归 ft-order-fulfillment。
+   - 「索赔/售后」只归 ft-claims-aftersales。
+   - 「今天跟谁/客户卡/台账」只归 ft-crm-system。
+   - 「复购/第二单」只归 ft-account-expand。
+   - 「开会/会后」只归 ft-meeting。
+   - 「带新人」只归 ft-team-training。
+   - 「独立站/SEO」只归 ft-website-growth。
+   - 「不确定属于哪段的销售请求」只归 ft-sales-router。
+   - 「上专家/对标/找专家/把关/出方案」只归 shang-zhuanjia。
+   - 「红队/对抗审查」只归 red-team。
+   - 「整理文件夹/整理旧文件/资料放哪」只归 intake。
+   - 「蒸馏课程/资料」只归 knowledge-distillation。
+   - 「生图/产品图」只归 visual-production。
+   - 「开始上手/继续上手/上手复盘」只归 onboarding。
+   - 「陪我读/深读」只归 deep-reading。
+   - 「案例库/挖案例」只归 casebook。
+   - 「信号捕捉」只归 signal-capture。
+   - 「接另一个 AI」只归 connect-ai。
+   - 「ChatGPT 接入」只归 chatgpt-bridge。
+
+## 上专家触发总表（H10，写死；命中任一先上专家再出结果）
+1. 两份资料口径冲突。
+2. 关键字段缺数据、又不属于停手条件。
+3. 要落判断性结论（客户定性／型号推荐／价格带判断）。
+4. 客户提出包外新情况（独家／低于起订量／新口径／索赔）。
+5. 同一问题第二次出现。
+6. 认证、交期、金额要对客户落字，但依据不齐。
+调用框架：按域走 os/profile/expert-map.md 对应席（背调／报价／认证／物流／视觉五表）＋专家第一性原理清单；无对应域时走 expert-method.md 的通用专家法。各相关技能开工/停手节已写同一清单（短表），以本总表为准。交付说明必须附**留痕三行**：匹配了谁／用了哪条判据／因此改了哪一处；写不出第三行＝没真上专家，自标待核。
+
+## 开工对位与加载记录（指令级）
+每件任务在任务记录中留一行，写明实际读取的文件，不把未读内容记成已加载：
+`【开工帧】任务：<一句话>｜命中技能：<技能名>｜加载：<实际读取的规则、客户卡、公司档案与纠正卡路径>｜专家：<席位或未触发>｜时间：<当轮时间>`
+销售任务必读 `os/kernel/trade-rules.md`、`os/kernel/send-gate.md`、`os/kernel/compliance.md`；公司数字按事实锁查来源。
+画像读 `os/memory/profile.md`；人格与 SOUL 只在实例确有对应文件时读，不因缺少旧版专属文件阻塞任务。

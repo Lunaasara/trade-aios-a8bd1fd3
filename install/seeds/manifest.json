@@ -1,0 +1,215 @@
+{
+  "version": "trade-seed-1",
+  "cards": [
+    {
+      "id": "SEED-FB-01",
+      "file": "feedback/2026-12-06-seed-evidence-enough.md",
+      "target": "os/memory/feedback/2026-12-06-seed-evidence-enough.md",
+      "sha256": "b0561bb4a951d10bd17bc295687174fd93aa52b843bb129be72053c63700a851",
+      "card_version": 1
+    },
+    {
+      "id": "SEED-FB-02",
+      "file": "feedback/2026-12-06-seed-no-invented-shipment.md",
+      "target": "os/memory/feedback/2026-12-06-seed-no-invented-shipment.md",
+      "sha256": "c12040f341522f4e8c9e906a2469f1e7a5e9049e51f221b4df15b8b35f9ffe06",
+      "card_version": 1
+    },
+    {
+      "id": "SEED-FB-03",
+      "file": "feedback/2026-12-06-seed-attachment-reality.md",
+      "target": "os/memory/feedback/2026-12-06-seed-attachment-reality.md",
+      "sha256": "bb71dcf4761a50586cdb3bf0e256b54919dc2e74fbff2e4ae8c8cc32eb8c74bd",
+      "card_version": 1
+    },
+    {
+      "id": "SEED-FB-04",
+      "file": "feedback/2026-12-06-seed-closed-action-list.md",
+      "target": "os/memory/feedback/2026-12-06-seed-closed-action-list.md",
+      "sha256": "019d828560435e873008e5b464ae9be9a2cbc66394d1e8225bea707827524d0f",
+      "card_version": 1
+    },
+    {
+      "id": "SEED-FB-05",
+      "file": "feedback/2026-12-06-seed-first-reply-narrow.md",
+      "target": "os/memory/feedback/2026-12-06-seed-first-reply-narrow.md",
+      "sha256": "1cb6f6d8bf25e01617acb41f6775f0c85ba5cbdf9d80c72b4c16a716f9ab9268",
+      "card_version": 1
+    },
+    {
+      "id": "SEED-FB-06",
+      "file": "feedback/2026-12-06-seed-followup-no-apology.md",
+      "target": "os/memory/feedback/2026-12-06-seed-followup-no-apology.md",
+      "sha256": "6588753aafed9050d245de5dcbee066a99231fd7cff52ac01c1281dfa517cbef",
+      "card_version": 1
+    },
+    {
+      "id": "SEED-FB-07",
+      "file": "feedback/2026-12-06-seed-payment-terms-first.md",
+      "target": "os/memory/feedback/2026-12-06-seed-payment-terms-first.md",
+      "sha256": "232d8e641a66bc03bd874542fd13bc899eb35682fffe534e3a8b00bb9b1f2f4a",
+      "card_version": 1
+    },
+    {
+      "id": "SEED-FB-08",
+      "file": "feedback/2026-12-06-seed-approved-credit.md",
+      "target": "os/memory/feedback/2026-12-06-seed-approved-credit.md",
+      "sha256": "35d809642cc2a391a8efea7d41b5dc3beae5a9d8ce488d42ef636d5c72cdd43c",
+      "card_version": 1
+    },
+    {
+      "id": "SEED-FB-09",
+      "file": "feedback/2026-12-06-seed-investigation-state.md",
+      "target": "os/memory/feedback/2026-12-06-seed-investigation-state.md",
+      "sha256": "369c9afe13cf42f17018083364caf7643ba121f26fe9e2f93e864fbe7c196fe5",
+      "card_version": 1
+    },
+    {
+      "id": "SEED-FB-10",
+      "file": "feedback/2026-12-06-seed-past-free-not-default.md",
+      "target": "os/memory/feedback/2026-12-06-seed-past-free-not-default.md",
+      "sha256": "cde6251acb18da6480f5f646545dfe57ef153ebdc3614e619595e1c4155f95e3",
+      "card_version": 1
+    },
+    {
+      "id": "SEED-FB-11",
+      "file": "feedback/2026-12-06-seed-uncertain-not-impossible.md",
+      "target": "os/memory/feedback/2026-12-06-seed-uncertain-not-impossible.md",
+      "sha256": "e8b0dee8ac04b3d61bb2f002506d8792f4613c84aa368dfcfa5df034dbf21f7a",
+      "card_version": 1
+    },
+    {
+      "id": "SEED-FB-12",
+      "file": "feedback/2026-12-06-seed-price-source-only.md",
+      "target": "os/memory/feedback/2026-12-06-seed-price-source-only.md",
+      "sha256": "2129d7c4a1ae0cabdaed06974f3af8219142eb367016a631b92e2ef16b763019",
+      "card_version": 1
+    },
+    {
+      "id": "SEED-FB-13",
+      "file": "feedback/2026-12-06-seed-sample-pi-two-lines.md",
+      "target": "os/memory/feedback/2026-12-06-seed-sample-pi-two-lines.md",
+      "sha256": "be342204deb30d530e82af90031dab3d288fa3f5f03d11e6f2aaa61da29047c4",
+      "card_version": 1
+    },
+    {
+      "id": "SEED-FB-14",
+      "file": "feedback/2026-12-06-seed-ball-by-sender.md",
+      "target": "os/memory/feedback/2026-12-06-seed-ball-by-sender.md",
+      "sha256": "78e7489df8a7fa5bd85df5998ff244f8679ddba053b747d5acd8ff2c62f52193",
+      "card_version": 1
+    },
+    {
+      "id": "SEED-FB-15",
+      "file": "feedback/2026-12-06-seed-sent-status-evidence.md",
+      "target": "os/memory/feedback/2026-12-06-seed-sent-status-evidence.md",
+      "sha256": "c7b8affad7fc420068202f8743625c90306cb85d5e4a1e78ac860f93427d9c1e",
+      "card_version": 1
+    },
+    {
+      "id": "SEED-FB-16",
+      "file": "feedback/2026-12-06-seed-read-whole-thread.md",
+      "target": "os/memory/feedback/2026-12-06-seed-read-whole-thread.md",
+      "sha256": "a7e75e4ddcb76d6384a97a4980debf7d943767a6cfd297554fe4a0006fe6675a",
+      "card_version": 1
+    },
+    {
+      "id": "SEED-FB-17",
+      "file": "feedback/2026-12-06-seed-locked-facts-no-repeat.md",
+      "target": "os/memory/feedback/2026-12-06-seed-locked-facts-no-repeat.md",
+      "sha256": "cd0b29f36d1c59a7c9388cb96d62ee9b2b998931f4744ccfa38eaa6be104c423",
+      "card_version": 1
+    },
+    {
+      "id": "SEED-FB-18",
+      "file": "feedback/2026-12-06-seed-replace-not-compensate.md",
+      "target": "os/memory/feedback/2026-12-06-seed-replace-not-compensate.md",
+      "sha256": "5ef72eb794e43147d06ca90767e95c502a6e27f1e5329a5ca526a5cf5026ea33",
+      "card_version": 1
+    },
+    {
+      "id": "SEED-FB-19",
+      "file": "feedback/2026-12-06-seed-symptom-not-cause.md",
+      "target": "os/memory/feedback/2026-12-06-seed-symptom-not-cause.md",
+      "sha256": "bf785194ee4ef57ff536e04245d7bf20d67c4bdb9980aabc82444ed0d2281c47",
+      "card_version": 1
+    },
+    {
+      "id": "SEED-FB-20",
+      "file": "feedback/2026-12-06-seed-decider-not-recipient.md",
+      "target": "os/memory/feedback/2026-12-06-seed-decider-not-recipient.md",
+      "sha256": "a97fce3478db07b1cdeebecef0b7a62e3847e15b0e245357b6d4abaab60e5bf1",
+      "card_version": 1
+    },
+    {
+      "id": "SEED-FB-21",
+      "file": "feedback/2026-12-06-seed-entity-binding.md",
+      "target": "os/memory/feedback/2026-12-06-seed-entity-binding.md",
+      "sha256": "110c957389f00f3dc234b7a747f9919dc71fc36e07019cf24159d0c7772817f1",
+      "card_version": 1
+    },
+    {
+      "id": "SEED-FB-22",
+      "file": "feedback/2026-12-06-seed-current-question-first.md",
+      "target": "os/memory/feedback/2026-12-06-seed-current-question-first.md",
+      "sha256": "ec99823e7671f2b8adc95a756cf56075147478a7c6b24dccc6f165cf2edb87aa",
+      "card_version": 1
+    },
+    {
+      "id": "SEED-FB-23",
+      "file": "feedback/2026-12-06-seed-quote-mail-focus.md",
+      "target": "os/memory/feedback/2026-12-06-seed-quote-mail-focus.md",
+      "sha256": "275c0c175c2f378f22001e6f97db52e92c27f7669912f2b1cb5584b8fd3207d3",
+      "card_version": 1
+    },
+    {
+      "id": "SEED-FB-24",
+      "file": "feedback/2026-12-06-seed-compare-like-models.md",
+      "target": "os/memory/feedback/2026-12-06-seed-compare-like-models.md",
+      "sha256": "c973fd965fed1aee1c81b942cacdb46497c5dd8ff00bb4ef7e7ea8e154db2930",
+      "card_version": 1
+    },
+    {
+      "id": "SEED-FB-25",
+      "file": "feedback/2026-12-06-seed-paid-is-received.md",
+      "target": "os/memory/feedback/2026-12-06-seed-paid-is-received.md",
+      "sha256": "7737d12a08e99cce87ca556a893a29149941c9788e80debe45b38e41201cee27",
+      "card_version": 1
+    },
+    {
+      "id": "SEED-FB-26",
+      "file": "feedback/2026-12-06-seed-signature-once.md",
+      "target": "os/memory/feedback/2026-12-06-seed-signature-once.md",
+      "sha256": "4c97ee41c5df8aa76265de0b8894ea4180bab7c8875c578939ac34fe4b69b637",
+      "card_version": 1
+    },
+    {
+      "id": "SEED-FB-27",
+      "file": "feedback/2026-12-06-seed-check-product-source.md",
+      "target": "os/memory/feedback/2026-12-06-seed-check-product-source.md",
+      "sha256": "63aaf32f0ce470695a186ca24be0895b7e4fe99fefc23a8d33b5f3eeae78ab40",
+      "card_version": 1
+    },
+    {
+      "id": "SEED-FB-28",
+      "file": "feedback/2026-12-06-seed-sample-policy-separate.md",
+      "target": "os/memory/feedback/2026-12-06-seed-sample-policy-separate.md",
+      "sha256": "42331599b372de7fc71424ebd1192503c356822764ec2ad80100bcde4a673030",
+      "card_version": 1
+    },
+    {
+      "id": "SEED-FB-29",
+      "file": "feedback/2026-12-06-seed-trade-show-personal.md",
+      "target": "os/memory/feedback/2026-12-06-seed-trade-show-personal.md",
+      "sha256": "a4c4f3859b008c952bf2997af714fd9f3638db2fe6d08c82859def4d720d8fa4",
+      "card_version": 1
+    },
+    {
+      "id": "SEED-FB-30",
+      "file": "feedback/2026-12-06-seed-necessary-conditions.md",
+      "target": "os/memory/feedback/2026-12-06-seed-necessary-conditions.md",
+      "sha256": "020799adf2bb46524366843c5ed82581e17ea278870a8ca06b4d35f9947cd748",
+      "card_version": 1
+    }
+  ]
+}
