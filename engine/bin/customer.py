@@ -279,6 +279,9 @@ def main(argv=None):
     log.add_argument('--stage', choices=STAGES)
     log.add_argument('--next', dest='next_action', type=single_line)
     log.add_argument('--due', type=date_value)
+    note = sub.add_parser('note', help='仅追加内部工作记录，不更新真实触点')
+    note.add_argument('name', type=single_line)
+    note.add_argument('text', type=single_line)
     promise = sub.add_parser('promise', help='记录承诺及截止日')
     promise.add_argument('name', type=single_line)
     promise.add_argument('text', type=single_line)
@@ -319,6 +322,15 @@ def main(argv=None):
                     if getattr(a, arg) is not None:
                         data[key] = getattr(a, arg)
                 body = add_touch(body, a.ch, a.text)
+            elif a.cmd == 'note':
+                lines = body.rstrip().splitlines()
+                heading = '## 工作记录'
+                if heading not in lines:
+                    lines.extend(['', heading])
+                start = lines.index(heading) + 1
+                end = next((i for i in range(start, len(lines)) if lines[i].startswith('## ')), len(lines))
+                lines.insert(end, '- {}｜{}'.format(dt.date.today().isoformat(), a.text))
+                body = '\n'.join(lines) + '\n'
             elif a.cmd == 'promise':
                 save_promise(path, data, body, a.text, a.due)
                 print('已记录承诺并更新客户卡：' + data['name'])

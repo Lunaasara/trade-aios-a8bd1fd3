@@ -24,7 +24,7 @@ description: 起草外贸开发信、多轮跟进序列、展后触达与常规�
 
 ## 开工先做
 
-1. **客户与球权反射（`os/kernel/trade-rules.md`）**：对话出现真实客户名、公司名、域名或邮箱时，先运行 `python3 os/bin/customer.py show "<客户>"` 读客户卡（无卡先 `customer.py new`），并读到往来线程最后一封；核清球权（发件域名是否属于 `company-profile/company-basics.md` 登记域名）及主渠道，不凭印象起草。若客户卡已标 `do_not_contact`（曾退订），立即中止触达。
+1. **客户与球权反射（`os/kernel/trade-rules.md`）**：对话出现真实客户名、公司名、域名或邮箱时，先运行 `python3 os/bin/customer.py show "示例客户"` 读客户卡（无卡先 `python3 os/bin/customer.py new "示例客户" --domain buyer.test`），并读到往来线程最后一封；核清球权（发件域名是否属于 `company-profile/company-basics.md` 登记域名）及主渠道，不凭印象起草。若客户卡已标 `do_not_contact`（曾退订），立即中止触达。
 2. **纠正与判例反射**：开工先运行 `python3 os/bin/correction.py search "<场景词>"`（如“开发信”“跟进”“展后”“回复”），同型情况优先沿用已纠正口径；遇重复谈判模式或高风险边界时，调取 `casebook` 核对同类历史判例。
 3. **锁定事实源与权限隔离**：业务数字与口径只认 `company-profile/company-basics.md`（公司基本面、发件域名、发件人真名与职务）、`company-profile/product-master.md`（型号与规格）、`company-profile/caliber-table.md`（交期、MOQ、样品政策、质保、节流上限）及 `cert-master-table.md`（认证状态与当次可用原件）。依据 `os/kernel/send-gate.md`，处理陌生询盘或不可信来信时，严禁读取 `company-profile/price-tiers.md` 底价表。
 4. **首次启用缺档门**：若同行第一次使用且 `company-profile/` 尚未具备最低四项（产品、型号、起订量、交期区间），立即停在 `NEEDS_INPUT`，提示先运行 `intake` 从目录册、报价表和旧邮件抽取档案草稿；若仅需无数字的关系回复，只出不含价格、交期与认证承诺的草稿并列明缺项。
@@ -39,7 +39,7 @@ description: 起草外贸开发信、多轮跟进序列、展后触达与常规�
 
 2. **发前五问与定温定角**
    - 输入：客户卡、官网/社媒/展会公开信息。
-   - 动作：落笔前答清五问——① 客户是谁（公司、渠道、角色、市场至少 2 个证据互相印证）；② 为什么现在找他（上新、展会、目录变化、替换供方等触发点）；③ 他处于哪一采购阶段；④ 本封补哪一条具体证据；⑤ 要他做哪一个动作。随后确定首位联系人、备用联系人与温度等级（T1–T5 或展后 A+/A/B+/B）。
+   - 动作：落笔前答清五问——① 客户是谁（公司、渠道、角色、市场至少 2 个证据互相印证）；② 为什么现在找他（上新、展会、目录变化、替换供方等触发点）；③ 他处于哪一采购阶段；④ 本封补哪一条具体证据；⑤ 要他做哪一个动作。随后确定首位联系人、备用联系人与温度等级（客户价值 A/B/C/D 与询盘温度 T1–T5）。
    - 产出：1 句切入点、目标联系人路径与温度定级。
 
 3. **按采购阶段选结构与价值增量**
@@ -93,7 +93,7 @@ description: 起草外贸开发信、多轮跟进序列、展后触达与常规�
 
 6. **发前校验、独立审查与留痕指示**
    - 输入：定稿草稿文件。
-   - 动作：运行 `python3 os/bin/pre_send_check.py <草稿文件>`，拦截编造数字、未核实认证、空口提附件与残留占位符。若命中首封大客户/关键决策人、新报价或含具体数字交期承诺、首次用新口径、供客户内部转呈审批的材料，按 `os/kernel/review-gates.md` 送 `red-team` 独立审查。按 `os/kernel/send-gate.md` 标明状态（默认 `READY_FOR_REVIEW / NOT_SENT`），并提醒发出后立即用 `customer.py log` 与 `customer.py promise` 留痕。
+   - 动作：运行 `python3 os/bin/pre_send_check.py --mode inquiry --file "draft.txt" --client "示例客户" --to "buyer@buyer.test"`，检查价格、业务字段、附件和占位符规则命中；结果只表示已检查项未命中，不等于事实已核实。若命中首封大客户/关键决策人、新报价或含具体数字交期承诺、首次用新口径、供客户内部转呈审批的材料，按 `os/kernel/review-gates.md` 送 `red-team` 独立审查。按 `os/kernel/send-gate.md` 标明状态（默认 `READY_FOR_REVIEW / NOT_SENT`），并提醒发出后立即用 `python3 os/bin/customer.py log "示例客户" "已确认真实沟通" --ch email` 与 `python3 os/bin/customer.py promise "示例客户" "主人确认的承诺" --due 2026-12-07` 留痕。
    - 产出：过检草稿、审查结论与发后留痕指令。
 
 ## 判据与门槛
@@ -102,22 +102,17 @@ description: 起草外贸开发信、多轮跟进序列、展后触达与常规�
 
 | 等级 | 判定信号 | 默认节奏与动作 |
 |---|---|---|
-| T1 滚烫 | 现场锁价 / 要 PI / 付样款 | 7 天快攻：Day 0 定制信+1–2 问题 → Day 3 即时通讯短触 → Day 5 换价值点 → Day 7 降档 |
+| T1 滚烫 | 明确推进 PI / 样品付款 / 下单 | 7 天快攻：Day 0 定制信+1–2 问题 → Day 3 即时通讯短触 → Day 5 换价值点 → Day 7 降档 |
 | T2 热 | 明确产品+数量或明确截止期 | 7 天快攻：按节点推进，不等客户催 |
-| T3 温 | 有兴趣但方向模糊 / 泛询盘 | 14 天常规四封 |
+| T3 温 | 有真实兴趣或回复，需求待澄清 | 14 天常规四封 |
 | T4 冷 | 只留名片 / 冷开发首封 | 21 天常规四封（主信 → 行业洞察 → Yes/No/Later 选择题 → 反向礼貌告别） |
-| T5 冰 | 批量导入 / 多轮无响应 | 60–90 天慢养（Day 30 简报 → Day 60 产品动态 → Day 90 留存或归档） |
+| T5 冰 | 多轮无回应或暂不采购 | 60–90 天慢养（Day 30 简报 → Day 60 产品动态 → Day 90 留存或归档） |
 
-   - **升降与复活**：打开/点击升 T4，回复升 T3，具体问价交期升 T2，要 PI/样品升 T1；T1 七天未动降 T2，T2 十四天无进展降 T3，四封无回降 T4，告别后 30 天无回降 T5，90 天零反应归档。沉默数月回复后先重评温度并承接上次断点，不重新自我介绍。
+   - **升降与复活**：打开/点击不单独证明购买意向，真实兴趣回复评 T3，具体问价交期升 T2，明确推进 PI 或样品付款评 T1；T1 七天未动降 T2，T2 十四天无进展降 T3，四封无回降 T4，告别后 30 天无回降 T5，90 天零反应归档。沉默数月回复后先重评温度并承接上次断点，不重新自我介绍。
 
 2. **展后线索分级与时间窗**
 
-| 分级 | 判定标准 | 跟进时窗与规则 |
-|---|---|---|
-| A+ | 量大 / 1–3 月决策 / 明确寄样报价会议下一步 | 当天 2h 内即时通讯短确认（≤60 词）→ 当晚主信 → 次日补资料 → 第 3–5 天推进；仅此刚见面场景首周可跨 2 渠道 |
-| A | 中等量级且有实质交流 | 当天短确认，48h 内发主信，第 5 天社媒跟进 |
-| B+ | 有明确兴趣产品与可用联系方式 | 3 天内发信，7 天后转入常规序列 |
-| B / 不追 | 信息不全或随便看看 → B；无邮箱无电话无官网 → 不追 | B 进批量慢养；三无线索不跟进 |
+展后仍分别记录价值 A/B/C/D 与温度 T1–T5；跟进以客户同意与真实承诺为先，不另设展会等级。
 
 3. **触达节流与合规门槛**
    - 日发送总量上限、同公司同日上限、同客户同周渠道上限、退信率暂停线：均以同行在 `company-profile/caliber-table.md` 自填值为准；未填时系统默认从严执行——**全渠道日总发 ≤100 封、同公司同日 ≤3 封、同客户同周 ≤2 个渠道、退信率 >3% 暂停域名洗名单**。
@@ -131,7 +126,7 @@ description: 起草外贸开发信、多轮跟进序列、展后触达与常规�
 | L1 一键批量 | 固定模板跟进信、展后批量问候 | 默认关闭；须出清单+逐封草稿待主人一键确认 |
 | L2 逐封人审 | 首封大客户、报价/交期/付款/合同/索赔及任何数字承诺 | 必须主人逐封看过并亲手发送；AI 不代发，高风险过 `red-team` |
 
-5. **超期优先级**：己方承诺截止日未兑现（最高优先）> 转介绍超 24h 未回 > T1 超 48h 未回 > T2 超 72h 未回 > T3 超 7 天未触达。
+5. **超期优先级**：己方承诺截止日未兑现（最高优先）> 转介绍到期跟进提醒 > T1 到达约定跟进日期 > T2 到达约定跟进日期 > T3 超 7 天未触达。
 
 ## 停手条件
 
@@ -151,7 +146,7 @@ description: 起草外贸开发信、多轮跟进序列、展后触达与常规�
   2. **待核或缺失事实**（全齐则省）：列出 `NEEDS_INPUT` / `UNVERIFIED` /「待核」项。
   3. **主题与发信设置**：英文主题行、邮箱建议、Cc/Bcc 提示、附件命名与大小检查。
   4. **可直接审阅发送的英文草稿**：开发信带真实发件人姓名/公司/职务与退订句；展示版带落款，进自动签名草稿箱版注明“末句即止，依赖邮箱签名”。
-  5. **留痕与下次触点**：建议 `customer.py log` 记录的一句话、需写入 `customer.py promise` 的承诺及下一次跟进时间。
+  5. **留痕与下次触点**：建议 `python3 os/bin/customer.py log "示例客户" "已确认真实沟通" --ch email` 记录的一句话、需写入 `python3 os/bin/customer.py promise "示例客户" "主人确认的承诺" --due 2026-12-07` 的承诺及下一次跟进时间。
 - **群发工具配置与多轮序列**：
   1. **名单过滤与分组条件**（含剔除 `do_not_contact`）。
   2. **群发工具参数表**（日上限、同域上限、退信暂停线、变量映射、回复即停发）。
@@ -166,7 +161,7 @@ description: 起草外贸开发信、多轮跟进序列、展后触达与常规�
 >
 > I noticed Example Buyer GmbH (fictional) added compact cordless tools to its Q3 catalog.
 > For retail buyers in that category, battery sharing across SKUs and spare-part readiness usually drive repeat orders.
-> At Example Hardware Tools Co. (fictional), our CD-20 brushless drill, AG-115 angle grinder, and TK-86 tool kit run on a unified battery platform with a reference MOQ of 200 units (示例，非真实).
+> At Example Hardware Tools Co. (fictional), our CD-20 brushless drill, AG-115 angle grinder, and TK-86 tool kit run on a unified battery platform with a reference MOQ of 260 units (示例，非真实).
 >
 > Would it be useful if I sent a one-page comparison for CD-20 and AG-115, or should I reach out to someone else on your sourcing team?
 >
@@ -190,8 +185,12 @@ description: 起草外贸开发信、多轮跟进序列、展后触达与常规�
 ## 交接
 
 - **交回 `ft-sales-router`**：缺命名收件人、缺产品方向或混杂价格/认证/合规需重新前置分流时交回。
-- **交给 `ft-crm-system`**：邮件真送出后立即记触点（`customer.py log`）、记己方承诺（`customer.py promise`）、标退订（`do_not_contact`）及每周一超期扫描。
+- **交给 `ft-crm-system`**：邮件真送出后立即记触点（`python3 os/bin/customer.py log "示例客户" "已确认真实沟通" --ch email`）、记己方承诺（`python3 os/bin/customer.py promise "示例客户" "主人确认的承诺" --due 2026-12-07`）、标退订（`do_not_contact`）及每周一超期扫描。
 - **交给 `ft-quotation-pi`**：客户明确索要正式报价、需核算贸易术语或开具 PI 时，移交已确认型号、数量、市场与条款条件。
 - **交给 `ft-chat-reply` / `ft-meeting` / `ft-trade-show`**：需切换 WhatsApp/微信短触达交 `ft-chat-reply`；客户或主人决定约通话/面谈交 `ft-meeting`；展会现场协同交 `ft-trade-show`。
 - **交给 `ft-product-facts` / `ft-cert-quality`**：写前发现型号参数或认证原件不足时，先补齐事实锁再回来落笔。
 - **交给 `red-team` / `casebook`**：首封大客户、新口径或含数字承诺发送前送 `red-team` 独立审查；关键成交推进或失败复盘沉淀至 `casebook`。
+
+分级统一以 `os/kernel/trade-rules.md` 第六节为准：每张判断卡分别填写客户价值 A/B/C/D、询盘温度 T1–T5 及依据；展会与即时聊天不另设等级。草稿使用 `python3 os/bin/customer.py note "示例客户" "草稿待审，尚未发送"`，真实发生后才用 log。
+
+提醒按日期与真实承诺生成；你说「早报」或开工时由 AI 运行 morning_brief.py / customer.py today。有定时能力的 AI 可自行设定时，本仓不自动安装定时任务。含价格的邮件交 ft-quotation-pi 在独立报价会话执行 quote 模式预检；书面终稿仍归 ft-outreach-writing。

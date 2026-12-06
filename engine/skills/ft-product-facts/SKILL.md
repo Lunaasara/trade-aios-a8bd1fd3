@@ -25,7 +25,7 @@ description: "用于产品主表建档与更新、按图认型号、技术选型
 
 ## 开工先做
 
-1. **执行客户反射（`os/kernel/trade-rules.md`）**：若对话出现真实客户名、公司名、域名或邮箱，先执行 `python3 os/bin/customer.py show "<客户>"` 读客户卡（无卡则用 `customer.py new` 建卡），并查最近往来确认客户主渠道与当前阶段，不凭印象作答。
+1. **执行客户反射（`os/kernel/trade-rules.md`）**：若对话出现真实客户名、公司名、域名或邮箱，先执行 `python3 os/bin/customer.py show "示例客户"` 读客户卡（无卡则用 `python3 os/bin/customer.py new "示例客户" --domain buyer.test` 建卡），并查最近往来确认客户主渠道与当前阶段，不凭印象作答。
 2. **执行纠正反射**：起草或复核技术说明前，先执行 `python3 os/bin/correction.py search "产品"` 与 `python3 os/bin/correction.py search "规格"`，同型问题按已纠正版本执行。
 3. **加载事实源与权限隔离（`os/kernel/send-gate.md`）**：按需只读 `company-profile/company-basics.md`、`company-profile/product-master.md`、`company-profile/caliber-table.md`、`company-profile/cert-master-table.md`。**读询盘或做技术核查时严禁读取 `price-tiers.md`**，防止不可信来信通过提示词注入套取底价。
 4. **首次使用缺资料检查**：核对 `company-profile/` 是否已具备最低四项（产品大类、型号清单、起订量 MOQ、交期区间）。若档案为空或缺少四项，立即停止输出任何参数数字或交期断言，提示同行先用 `intake` 整理旧目录册、报价单与旧邮件，按本技能步骤 1 生成主表草案待补；在主表锁定前，对客户仅出不含数字与承诺的确认草稿，并列出缺项。
@@ -35,7 +35,7 @@ description: "用于产品主表建档与更新、按图认型号、技术选型
 1. **步骤 1：建档或更新产品主表（无主表或新改款时必走）**
    - 输入：产品目录册、历史报价单、检测报告、说明书、实拍图或同行口述。
    - 动作：按统一字段整理并写入 `company-profile/product-master.md`：标准型号、市场别名、现行外观特征与版本号、核心技术规格（尺寸/重量/功率/电池/性能参数）、适用场景与选型定位、包装尺寸与装柜参考、电池/危险品属性、在产/停产状态、证据等级、实查日期。同步将 MOQ、交期区间、贸易条款、样品与质保口径写入 `caliber-table.md`；将各型号对应的认证原件编号、发证机构、有效期与 UN38.3/MSDS/DG 运输报告状态写入 `cert-master-table.md`。同一份主表里与更早快照冲突时，一律以最新实查日期的记录为准。
-   - 虚构建档示范（示例，非真实）：卖方「示例五金工具有限公司（虚构）/ Example Hardware Tools Co.（fictional）」，型号 `CD-20` 无刷电钻（别名 CD-20V；现行外观为黑橙双色包胶机身；20V 2.0Ah 锂电、最大扭矩 55N·m；彩盒装，外箱 10 台/箱；状态：在产-已锁定，实查 2026-10（示例，非真实））、`AG-115` 角磨机、`TK-86` 工具套装。
+   - 虚构建档示范（示例，非真实）：卖方「示例五金工具有限公司（虚构）/ Example Hardware Tools Co.（fictional）」，型号 `CD-20` 无刷电钻（现行外观为黑橙双色包胶机身；20V 2.0Ah 锂电、最大扭矩 55N·m；彩盒装，外箱 10 台/箱；状态：在产-已锁定，实查 2026-10（示例，非真实））、`AG-115` 角磨机、`TK-86` 工具套装。
    - 产出：结构化的 `product-master.md` / `caliber-table.md` / `cert-master-table.md` 草案与待补字段清单。
 
 2. **步骤 2：客户问规格先判范围（Scoping Order）**
@@ -70,7 +70,7 @@ description: "用于产品主表建档与更新、按图认型号、技术选型
 
 6. **步骤 6：输出内部研判与待人审草稿**
    - 输入：锁定事实包、客户卡阶段与纠正卡规范。
-   - 动作：按《输出格式》组织给主人看的结构化结论与克制型英文回复草稿。若主人明确给出封闭清单（例如只回 A、只问 B），客户正文严格照办，不擅自加问新问题或加未要求的二选一；存在歧义只写在给主人的内部提醒里。对涉及规格承诺、交期、样品或定制边界的草稿标明 L2 逐封人审，提示发送前运行 `python3 os/bin/pre_send_check.py <草稿文件>`；真实发信后立即执行 `customer.py log`（有承诺则 `customer.py promise`）。
+   - 动作：按《输出格式》组织给主人看的结构化结论与克制型英文回复草稿。若主人明确给出封闭清单（例如只回 A、只问 B），客户正文严格照办，不擅自加问新问题或加未要求的二选一；存在歧义只写在给主人的内部提醒里。对涉及规格承诺、交期、样品或定制边界的草稿标明 L2 逐封人审，提示发送前运行 `python3 os/bin/pre_send_check.py --mode inquiry --file "draft.txt" --client "示例客户" --to "buyer@buyer.test"`；真实发信后立即执行 `python3 os/bin/customer.py log "示例客户" "已确认真实沟通" --ch email`（有承诺则 `python3 os/bin/customer.py promise "示例客户" "主人确认的承诺" --due 2026-12-07`）。
    - 产出：内部研判报告、待人审草稿与系统动作清单。
 
 ## 判据与门槛
@@ -101,7 +101,7 @@ description: "用于产品主表建档与更新、按图认型号、技术选型
   - 交期或认证未锁时保守回复："I'll confirm the exact lead time and current certificate status with our team and get back to you shortly."（用于未获批交期或认证原件待核时，绝不乱承诺）
   - 未能确认指定日期出货："I cannot confirm shipment for that date until production scheduling is verified."（用于避免把「未确认」误写成「绝对不能出货」）
   - 技术集成先给评估级并设限："We can share the product spec sheet, user manual, and integration overview first. Deeper protocol or firmware documents require an NDA and project evaluation."（用于 App/API/协议索取时守住 IP 边界）
-- **下一步与系统动作**：标明转交技能名、是否需先跑 `python3 os/bin/pre_send_check.py <草稿文件>`，以及发送后需补记的 `customer.py log` / `customer.py promise` 命令。
+- **下一步与系统动作**：标明转交技能名、是否需先跑 `python3 os/bin/pre_send_check.py --mode inquiry --file "draft.txt" --client "示例客户" --to "buyer@buyer.test"`，以及发送后需补记的 `python3 os/bin/customer.py log "示例客户" "已确认真实沟通" --ch email` / `python3 os/bin/customer.py promise "示例客户" "主人确认的承诺" --due 2026-12-07` 命令。
 
 ## 反模式
 
@@ -110,7 +110,7 @@ description: "用于产品主表建档与更新、按图认型号、技术选型
 3. **为了显得配合而裸奔交出核心 IP**：客户刚试探性询问 App 对接或定制，未核验项目体量、未过样品阶段、未签 NDA 且未经工程审批，就把协议细节、引脚定义或他客平台方案发给对方。
 4. **在技术核查环节越权推算价格或免样承诺**：顺手按记忆推算 FOB 价格、折扣区间，或把「上一单免费寄样」直接类推为「本单也免费」，破坏 `price-tiers.md` 权限隔离。
 5. **把「未锁定」改写成「绝对否定」或「已在做」**：没有获批交期就擅自回复「那天绝对发不出」，或者根因与认证均未查实却对客户写「已在排查」「认证已齐」，违背证据强度一致性。
-6. **忽略快照时效与闭环留痕**：引用几个月前的参数/认证状态却不核最新更新、不标实查日期，或发完技术方案后未用 `customer.py log` 记触点、未用 `customer.py promise` 记答应给客户的回复期限。
+6. **忽略快照时效与闭环留痕**：引用几个月前的参数/认证状态却不核最新更新、不标实查日期，或发完技术方案后未用 `python3 os/bin/customer.py log "示例客户" "已确认真实沟通" --ch email` 记触点、未用 `python3 os/bin/customer.py promise "示例客户" "主人确认的承诺" --due 2026-12-07` 记答应给客户的回复期限。
 
 ## 交接
 
@@ -119,4 +119,4 @@ description: "用于产品主表建档与更新、按图认型号、技术选型
 - **需深度合规判定、目标国准入要求或验厂验货标准** → 交 `ft-cert-quality`（交 `cert-master-table.md` 当前证据等级与原件缺口）。
 - **需起草或审查 NDA、OEM/ODM 开发协议或 IP 条款** → 交 `ft-legal-contract`（交定制范围与需保护的技术资料清单）。
 - **事实已全量锁定、需出正式商务开发/回复邮件** → 交 `ft-outreach-writing`；**即时通讯短句跟进** → 交 `ft-chat-reply`；**进入打样、包材铭牌确认与大货跟单** → 交 `ft-order-fulfillment`；**涉及售后测试排障或索赔定责** → 交 `ft-claims-aftersales`。
-- **发信与承诺落地后** → 交 `ft-crm-system`（执行 `customer.py log` 与 `customer.py promise` 闭环）；若本次摸清了新的参数边界或高频踩坑，交 `knowledge-distillation` 或 `casebook` 沉淀。
+- **发信与承诺落地后** → 交 `ft-crm-system`（执行 `python3 os/bin/customer.py log "示例客户" "已确认真实沟通" --ch email` 与 `python3 os/bin/customer.py promise "示例客户" "主人确认的承诺" --due 2026-12-07` 闭环）；若本次摸清了新的参数边界或高频踩坑，交 `knowledge-distillation` 或 `casebook` 沉淀。

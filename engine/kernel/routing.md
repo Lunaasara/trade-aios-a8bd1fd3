@@ -14,7 +14,7 @@
    - 「领英/社媒」只归 ft-social-acquisition。
    - 「展会」只归 ft-trade-show。
    - 「谈判/压价/客户怎么看」只归 ft-negotiation。
-   - 「电话/开口/英文」只归 ft-business-english。
+   - 「电话/开口/口语英文/跨文化」只归 ft-business-english。
    - 「规格/型号」只归 ft-product-facts。
    - 「认证/验厂/验货」只归 ft-cert-quality。
    - 「合同」只归 ft-legal-contract。

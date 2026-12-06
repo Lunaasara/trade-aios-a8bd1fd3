@@ -17,7 +17,7 @@ description: 用于外贸团队招聘面试、新人 30/90 天证据型带教、
    - 检查 `company-profile/` 下的 `company-basics.md`、`product-master.md`、`caliber-table.md`、`cert-master-table.md`。**注意权限隔离**：带教与新人训练环节默认不读取 `price-tiers.md`，需要报价训练时一律使用虚构示例价格并标注「示例，非真实」。
 2. **查纠正卡与客户/团队基线**：
    - 执行 `python3 os/bin/correction.py search "团队培训"` 与 `python3 os/bin/correction.py search "标准话术"`，优先沿用主人已纠正过的带教口径、评分标准与禁用模板。
-   - 若复盘涉及具体客户样本，先用 `python3 os/bin/customer.py show "<客户>"` 调取记录并在输出给团队的训练材料中做客户名称、联系人、真实价格与邮箱脱敏。
+   - 若复盘涉及具体客户样本，先用 `python3 os/bin/customer.py show "示例客户"` 调取记录并在输出给团队的训练材料中做客户名称、联系人、真实价格与邮箱脱敏。
 3. **同行首次落地缺资料怎么停**：
    - 若 `company-profile/` 尚未建齐最低四项（公司基本面、产品与型号主表 `product-master.md`、起订量与交期口径 `caliber-table.md`、基础认证清单 `cert-master-table.md`），**立即停在“建库前准备”**：停止生成产品考题与标准话术库，输出缺项清单，提示同行先用 `intake` 整理历史目录、报价表与旧邮件补齐四项基线后再启动带教；若仅缺培训制度与提成口径，可先用虚构卖方「示例五金工具有限公司（虚构）/ Example Hardware Tools Co.（fictional）」、虚构产品 `CD-20 无刷电钻`、`AG-115 角磨机`、`TK-86 工具套装` 及虚构买方 `Example Buyer GmbH（虚构）`、`Demo Trading LLC（虚构）` 搭建带教框架，并在缺项处标 `NEEDS_INPUT`。
 
@@ -58,7 +58,7 @@ description: 用于外贸团队招聘面试、新人 30/90 天证据型带教、
   - 中级业务录用底线：开放式两难情景题须至少过半体现权衡结构与风控路径，圈套题必须识别连锁影响；门槛与定薪系数由同行在内部人资与 `caliber-table.md` 口径中自填。
 - **新人留用与客户面放行门禁**：
   - Day 30 评估只认「工作证据」不认「态度勤奋」；只有“已学习/已联系”，没有产品 FAQ、客户 fit 理由、RFQ 追问逻辑与复盘卡，判定不通过或进入限期整改。
-  - 客户面发信分级严格对齐 `os/kernel/send-gate.md`：新人首封开发、报价、交期、付款、索赔与认证答复一律为 **L2（逐封人审）**，必须经过主管/主人复核并跑通 `python3 os/bin/pre_send_check.py <草稿文件>` 后由真人发出；未通过能力门禁者禁止独立对外承诺。
+  - 客户面发信分级严格对齐 `os/kernel/send-gate.md`：新人首封开发、报价、交期、付款、索赔与认证答复一律为 **L2（逐封人审）**，必须经过主管/主人复核并跑通 `python3 os/bin/pre_send_check.py --mode inquiry --file "draft.txt" --client "示例客户" --to "buyer@buyer.test"` 后由真人发出；未通过能力门禁者禁止独立对外承诺。
 - **团队客户池健康七信号（季度审计判据）**：
   - ① 多渠道活水（不依赖单一平台或展会）；② ABC 分层清晰（联系人数量≠有效客户资产）；③ A 类当季有真实下单或试单节奏；④ 有双向有效互动（连续数月无回应的纯索价者降级）；⑤ 具备成长性（小试单能向复购扩展）；⑥ 有替补客户（防止少数大客户占用过高产能造成断供风险）；⑦ 季度定期清洗与升降级。
 - **跨岗 AIS（主动信息流）验收判据**：

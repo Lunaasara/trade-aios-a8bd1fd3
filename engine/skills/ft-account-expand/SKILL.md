@@ -1,6 +1,6 @@
 ---
 name: ft-account-expand
-description: 已成交外贸老客户的留存与做大：复购节奏、试单转返单、老客户压价谈判、交叉销售、客户池季度审计、QBR 季度复盘与战略账户规划（retention, repeat order, second order, cross-sell, up-sell, QBR, strategic account）。新线索开发走 ft-customer-development；单封开发信走 ft-outreach-writing；英文正文润色走 ft-business-english；正式报价与 PI 走 ft-quotation-pi；客诉理赔走 ft-claims-aftersales。
+description: 已成交外贸老客户的留存与做大：复购节奏、试单转返单、老客户压价谈判、交叉销售、客户池季度审计、QBR 季度复盘与战略账户规划（retention, repeat order, second order, cross-sell, up-sell, QBR, strategic account）。新线索开发走 ft-customer-development；单封开发信走 ft-outreach-writing；英文正文润色走 ft-outreach-writing；正式报价与 PI 走 ft-quotation-pi；客诉理赔走 ft-claims-aftersales。
 ---
 
 读者：AI。
@@ -12,7 +12,7 @@ description: 已成交外贸老客户的留存与做大：复购节奏、试单�
 - **何时用**：已成交或已出货客户的复购跟进、试单转大货、第二单与跨品类扩单、老客户续单压价应对、客户池季度健康审计、QBR 季度业务复盘、年度合作总结（Recap）及战略大客户深做。
 - **何时不用（直接分流）**：
   - 未成交新客户开发或找买家 → `ft-customer-development`；冷开发群发与多轮开发序列 → `ft-outreach-writing`。
-  - WhatsApp/微信短消息日常回复 → `ft-chat-reply`；单封客户英文措辞精修 → `ft-business-english`。
+  - WhatsApp/微信短消息日常回复 → `ft-chat-reply`；单封客户英文措辞精修 → `ft-outreach-writing`。
   - 正式核算价格与出 PI → `ft-quotation-pi`；生产排期、船期与单证履约 → `ft-order-fulfillment`。
   - 质量异议、退换货与索赔 → `ft-claims-aftersales`；独家、赔偿上限或账期协议审阅 → `ft-legal-contract`。
 
@@ -20,7 +20,7 @@ description: 已成交外贸老客户的留存与做大：复购节奏、试单�
 
 严格遵守 `os/kernel/trade-rules.md`（三反射与事实锁）、`os/kernel/send-gate.md`（L2 逐封人审与防注入）、`os/kernel/compliance.md` 与 `os/kernel/review-gates.md`。
 
-1. **客户反射**：运行 `python3 os/bin/customer.py show "<客户名>"` 读取 `os/clients/<客户名>.md`（历史订单、主渠道、客诉、合作级别、锚点、三分类），并查看邮箱或主渠道聊天记录至最后一封以确认球权与「发没发」状态；无卡先 `customer.py new` 建卡。
+1. **客户反射**：运行 `python3 os/bin/customer.py show "示例客户"` 读取 `os/clients/<客户名>.md`（历史订单、主渠道、客诉、合作级别、锚点、三分类），并查看邮箱或主渠道聊天记录至最后一封以确认球权与「发没发」状态；无卡先 `python3 os/bin/customer.py new "示例客户" --domain buyer.test` 建卡。
 2. **纠正反射**：运行 `python3 os/bin/correction.py search "复购"` 与 `"扩户"`、`"QBR"`，同型按已纠正口径执行。
 3. **事实底账核验**：读取 `company-profile/company-basics.md`、`product-master.md`、`caliber-table.md`（MOQ、交期、复购周期、沉默窗口阈值、让利与账期边界）及 `cert-master-table.md`。底价 `price-tiers.md` 仅在主人授权核价时交 `ft-quotation-pi` 读取，本技能不向外部或未核实场景透出底价。
 4. **缺资料停手**：若 `company-profile/` 缺最低四项（产品、型号、MOQ、交期区间）或 `caliber-table.md` 未填客户复购周期与沉默阈值，**停在诊断清单并提示先运行 `intake` 整理历史资料补齐**，不编数字、不出含具体交期或价格的跟进稿。
@@ -44,7 +44,7 @@ description: 已成交外贸老客户的留存与做大：复购节奏、试单�
 
 输入：已确认的 PO/PI 或已出货记录。动作：按节点推进，严禁将已成交或正在跟进的老客户误拉入冷开发群发序列：
 
-1. **A1 埋下次触达日**：PO/PI 确认当场（非发完货后）用 `customer.py promise` 埋下次复购触达日。高频消耗品与强季节设备按 `caliber-table.md` 分品类设定周期。
+1. **A1 埋下次触达日**：PO/PI 确认当场（非发完货后）用 `python3 os/bin/customer.py promise "示例客户" "主人确认的承诺" --due 2026-12-07` 埋下次复购触达日。高频消耗品与强季节设备按 `caliber-table.md` 分品类设定周期。
 2. **A2 入仓后满意度三段沟通**（空运/海运入仓窗口见 `caliber-table.md`，参考基准约空运 5-10 天、海运 25-30 天）：
    - 第一段确认安全送达仓库；
    - 第二段引导细节反馈（不问 "How are you"，问包装、标签、规格是否符合预期及下批可优化点，种下复购种子）；
@@ -75,7 +75,7 @@ description: 已成交外贸老客户的留存与做大：复购节奏、试单�
 
 1. **跨品类嵌入轨迹**：用引流款带利润款，把新品类放进客户当前采购轨迹（如虚构示例：Example Buyer GmbH 已稳购 CD-20 无刷电钻，逐步将 AG-115 角磨机、TK-86 工具套装纳入其季度选品清单，标注：示例，非真实）。
 2. **深入客户内部（内部 C / 外部 C）**：不止跟采购谈 FOB，主动替客户的销售、市场与仓检部门解决痛点——提供去除了敏感信息的标准卖点手册、话术与产品演示短视频，让客户终端好卖、售后省心，将粘性从价格层升至生意伙伴层。
-3. **高价值跟进 Report（四维）**：交付前须涵盖①市场需求与渠道变化、②客户主要对手动态、③供应链新技术/新方案、④客户自身产品线痛点与补缺建议。情报交 `ft-market-research` 核实，成稿交 `doc-processing`。
+3. **高价值跟进 Report（四维）**：交付前须涵盖①市场需求与渠道变化、②客户主要对手动态、③供应链新技术/新方案、④客户自身产品线痛点与补缺建议。情报交 `ft-market-research` 核实，成稿交 `ft-order-fulfillment`。
 4. **拜访与 QBR 三张表（可视化扩户炮弹）**：①历年销售合作表（标出停滞年份作突破靶点）；②投诉成长表（将历史客诉原因、闭环时效与改善结果包装成「客户推动我方工艺升级」的共同资产）；③目标市场全产品线 vs 客户已购清单对比表（未打勾格子即为交叉销售与挖竞品份额的直接目标）。
 
 产出：跨品类选品切口、客户销售端物料包、四维 Report 与三张表数据底稿。
@@ -94,7 +94,7 @@ description: 已成交外贸老客户的留存与做大：复购节奏、试单�
 
 ### 步骤 6：草稿合规审查与 CRM 写回
 
-输入：拟发给客户的跟进稿或方案。动作：所有含价格、交期、排产、让利或合作升级承诺的正文均属 **L2 逐封人审**；英文正文交 `ft-business-english` 润色，随后运行 `python3 os/bin/pre_send_check.py <草稿文件>` 检查占位符、未核数字与附件提及；重大让利、大额或首次高规格战略方案加过 `red-team`。每次真实送达后立即运行 `customer.py log` 与 `promise`。
+输入：拟发给客户的跟进稿或方案。动作：所有含价格、交期、排产、让利或合作升级承诺的正文均属 **L2 逐封人审**；英文正文交 `ft-outreach-writing` 润色，随后运行 `python3 os/bin/pre_send_check.py --mode inquiry --file "draft.txt" --client "示例客户" --to "buyer@buyer.test"` 检查占位符、未核数字与附件提及；重大让利、大额或首次高规格战略方案加过 `red-team`。每次真实送达后立即运行 `python3 os/bin/customer.py log "示例客户" "已确认真实沟通" --ch email` 与 `promise`。
 
 产出：通过检查的待审草稿与已落账的客户卡记录。
 
@@ -120,7 +120,7 @@ description: 已成交外贸老客户的留存与做大：复购节奏、试单�
 2. **12 个月机会矩阵**：复购放量 / 跨品类（Cross-sell）/ 合作升级（Up-sell）/ 标杆案例与转介绍。
 3. **本周动作与时间链**：具体动作、Owner、截止日及「算到客户赚钱那天」的倒推节点。
 4. **高价值弹药清单**：本期可送出的非催单内容（入仓优化询问、四维 Report、三张表或内部 C 销售物料）。
-5. **CRM 更新指令**：可直接执行的 `customer.py log` 与 `customer.py promise` 建议命令。
+5. **CRM 更新指令**：可直接执行的 `python3 os/bin/customer.py log "示例客户" "已确认真实沟通" --ch email` 与 `python3 os/bin/customer.py promise "示例客户" "主人确认的承诺" --due 2026-12-07` 建议命令。
 6. **风险雷达**：交期、动销、售后、关键人变动、单客依赖与沉默风险。
 7. **对客草稿（严禁代发）**：正文首行标明 `【发送级别：L2 逐封人审｜请主人核对事实、跑 pre_send_check.py 后亲手发送】`（非数字固定问候模板亦须标明对应 L 级与人工核验提醒）。
 
@@ -141,8 +141,8 @@ description: 已成交外贸老客户的留存与做大：复购节奏、试单�
 - **满意度回访发现质量或包装问题** → 交 `ft-claims-aftersales`（交出订单批号、客户原话与硬性需求点判定）。
 - **进入排产、装柜与单证跟进** → 交 `ft-order-fulfillment`（交出客户已认领的配色/包装决定与目标交期）。
 - **探讨 L3/L4 独家、赔偿或长期协议** → 交 `ft-legal-contract`（交出合作诉求与风险红线）。
-- **准备四维 Report 需核查市场与竞品** → 交 `ft-market-research`（交出目标市场与竞品清单）；需排版成 PDF/演示稿 → 交 `doc-processing`。
+- **准备四维 Report 需核查市场与竞品** → 交 `ft-market-research`（交出目标市场与竞品清单）；需排版成 PDF/演示稿 → 交 `ft-order-fulfillment`。
 - **组织 QBR 或高层线上/线下拜访** → 交 `ft-meeting`（交出不同 Title 调温方案与联合计划议题）。
-- **英文草稿最终润色 / 即时聊天回复** → 分别交 `ft-business-english` 或 `ft-chat-reply`（交出已锁定的事实与骨架）。
+- **英文草稿最终润色 / 即时聊天回复** → 分别交 `ft-outreach-writing` 或 `ft-chat-reply`（交出已锁定的事实与骨架）。
 - **真实触点与承诺日落账** → 交 `ft-crm-system`（交出渠道、摘要与承诺日期）。
 - **重大让利、战略方案或高风险承诺把关** → 交 `red-team` 或 `shang-zhuanjia`。

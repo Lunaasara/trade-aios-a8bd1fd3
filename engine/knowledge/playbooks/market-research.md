@@ -82,7 +82,7 @@
 - 提出反证：出现什么情况会推翻结论。
 - 研究收口到一个真实验证动作，不能只增长报告页数。
 - 需要审查的事项按 `os/kernel/review-gates.md` 执行，不能把作者自查写成独立审查。
-- 客户草稿使用 `python3 os/bin/pre_send_check.py <草稿文件>` 检查；检查通过仍不等于获准发送。
+- 客户草稿使用 `python3 os/bin/pre_send_check.py --mode inquiry --file "draft.txt" --client "示例客户" --to "buyer@buyer.test"` 检查；检查通过仍不等于获准发送。
 - 记录与发送分开，发送、送达、接受和商业结果也分开。
 
 ## 反模式

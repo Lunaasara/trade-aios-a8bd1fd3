@@ -1,6 +1,6 @@
 ---
 name: ft-claims-aftersales
-description: 处理 B2B 外贸售后技术咨询、终端转述排查、批量客诉、退换货与索赔争议，执行证据充分性闸、两跳引导确认与责任边界隔离；触发词：售后、客诉、索赔、退款、补件、fault rate、claim、after-sales、warranty、defect、replacement、chargeback。仅核对产品基础规格去 ft-product-facts，涉认证合规风险去 ft-cert-quality，涉合同法务条款去 ft-legal-contract，终稿润色与语气调温交 ft-business-english 或 ft-chat-reply。
+description: 处理 B2B 外贸售后技术咨询、终端转述排查、批量客诉、退换货与索赔争议，执行证据充分性闸、两跳引导确认与责任边界隔离；触发词：售后、客诉、索赔、退款、补件、fault rate、claim、after-sales、warranty、defect、replacement、chargeback。仅核对产品基础规格去 ft-product-facts，涉认证合规风险去 ft-cert-quality，涉合同法务条款去 ft-legal-contract，终稿润色与语气调温交 ft-outreach-writing 或 ft-chat-reply。
 ---
 
 读者：AI。
@@ -20,7 +20,7 @@ description: 处理 B2B 外贸售后技术咨询、终端转述排查、批量�
 ## 开工先做
 
 1. **三反射启动（先于分析与起草，依 `os/kernel/trade-rules.md`）**：
-   - 客户反射：运行 `python3 os/bin/customer.py show "<客户>"` 读 `os/clients/<客户名>.md` 与最近往来线程（若无客户卡先 `customer.py new` 建卡），先看球权在谁、主渠道为何、历史是否已有售后约定或账期条件。
+   - 客户反射：运行 `python3 os/bin/customer.py show "示例客户"` 读 `os/clients/<客户名>.md` 与最近往来线程（若无客户卡先 `python3 os/bin/customer.py new "示例客户" --domain buyer.test` 建卡），先看球权在谁、主渠道为何、历史是否已有售后约定或账期条件。
    - 纠正反射：运行 `python3 os/bin/correction.py search "售后"` 与 `python3 os/bin/correction.py search "索赔"`，同型场景按已纠正口径执行。
    - 技能反射：已过 `ft-sales-router` 事实预检后才进入本技能。
 2. **加载事实基线与首次落地检查**：
@@ -70,9 +70,9 @@ description: 处理 B2B 外贸售后技术咨询、终端转述排查、批量�
 6. **步骤 6：发送前校验、分级审查与系统回写**
    - 输入：客户面草稿、涉事凭证。
    - 动作：
-     - 按 `os/kernel/send-gate.md` 与 `os/kernel/review-gates.md` 校验：含补件、赔付、交期或责任界定的草稿须跑 `python3 os/bin/pre_send_check.py <草稿文件>`；重大索赔、批量质量争议或高风险口径先经 `red-team` 独立审查（必要时先过 `shang-zhuanjia` 多方研判）。
+     - 按 `os/kernel/send-gate.md` 与 `os/kernel/review-gates.md` 校验：含补件、赔付、交期或责任界定的草稿须跑 `python3 os/bin/pre_send_check.py --mode inquiry --file "draft.txt" --client "示例客户" --to "buyer@buyer.test"`；重大索赔、批量质量争议或高风险口径先经 `red-team` 独立审查（必要时先过 `shang-zhuanjia` 多方研判）。
      - 遵守 `os/kernel/compliance.md`：不收集与存储终端个人家庭住址等非必要隐私，仅在客户卡记录业务字段。
-     - 主人亲手发出后，立即执行 `python3 os/bin/customer.py log "<客户>" "<一句话售后结论与渠道>" --ch <渠道>`；有明确待办承诺时执行 `python3 os/bin/customer.py promise "<客户>" "<承诺动作>" --due <日期>`。
+     - 主人亲手发出后，立即执行 `python3 os/bin/customer.py log "示例客户" "已确认真实沟通" --ch email`；有明确待办承诺时执行 `python3 os/bin/customer.py promise "示例客户" "确认资料后回复" --due 2026-12-07`。
    - 产出：通过校验的待发终稿、审查结论及更新后的客户卡记录。
 
 ## 判据与门槛
@@ -147,7 +147,7 @@ description: 处理 B2B 外贸售后技术咨询、终端转述排查、批量�
 
 ## 交接
 
-- **需要按客户类型调整邮件语气与终稿润色**：交 `ft-business-english`（邮件渠道）或 `ft-chat-reply`（WhatsApp/微信短消息渠道），附带本技能产出的内部决策卡与要点约束。
+- **需要按客户类型调整邮件语气与终稿润色**：交 `ft-outreach-writing`（邮件渠道）或 `ft-chat-reply`（WhatsApp/微信短消息渠道），附带本技能产出的内部决策卡与要点约束。
 - **客户已提出压价、抵扣货款或要求超出阈值的补偿**：交 `ft-negotiation` 制定让步阶梯与谈判条件；若确定需要开立有偿备件报价单或补发 PI，在独立会话交 `ft-quotation-pi` 读取 `price-tiers.md` 核算。
 - **涉及安全、电气、认证、危险品运输或召回风险**：交 `ft-cert-quality` 核验合规处置；涉及合同质保条款与法律追索权交 `ft-legal-contract`。
 - **获批免费补件或换货进入生产与发运阶段**：交 `ft-order-fulfillment` 跟踪备货、标签与单证；同时通过 `ft-crm-system` 留存长期跟进任务，若属重大客诉/高额索赔，发送前必须交 `red-team` 审验（复杂争议可先经 `shang-zhuanjia` 多视角研判），结案后典型判例交 `casebook` 沉淀。

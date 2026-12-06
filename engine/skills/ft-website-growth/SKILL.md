@@ -90,7 +90,7 @@ description: 指导 B2B 外贸独立站的站点规划、页面架构、产品�
      > 英文模板（用于表单提交后自动确认已收件）：`Thank you for contacting Example Hardware Tools Co. (fictional). We have received your inquiry regarding CD-20 Brushless Drill / AG-115 Angle Grinder / TK-86 Tool Kit and our sales team will reply within your stated business-hour SLA (示例，非真实，响应时效由同行在 caliber-table.md 自填).`
    - **独立站 About 首屏定位示例（需经主人审定上线，对外页面文案参考，非报价承诺）**：
      > 英文示范（用于 B2B 买家 5 秒看懂定位）：`Example Hardware Tools Co. (fictional) — OEM/ODM Manufacturing Partner for Cordless Power Tools (CD-20, AG-115, TK-86) Serving Importers & Distributors such as Example Buyer GmbH (fictional) and Demo Trading LLC (fictional) with Documented Process Control & Compliance Support (示例，非真实).`
-   - 若需针对单个买家回复其通过网站发来的具体询盘（含规格、交期或报价），转交对应技能起草 `L2` 邮件草稿并经 `python3 os/bin/pre_send_check.py <草稿文件>` 检查。
+   - 若需针对单个买家回复其通过网站发来的具体询盘（含规格、交期或报价），转交对应技能起草 `L2` 邮件草稿并经 `python3 os/bin/pre_send_check.py --mode inquiry --file "draft.txt" --client "示例客户" --to "buyer@buyer.test"` 检查。
 
 ## 反模式
 
@@ -109,6 +109,6 @@ description: 指导 B2B 外贸独立站的站点规划、页面架构、产品�
 - **缺产品/质量/认证事实**：交 `ft-product-facts` 或 `ft-cert-quality` 补齐规格与有效证书清单后回流填页。
 - **需竞品调研与买方词库**：交 `ft-market-research` 输出竞品网站拆解与行业词表，用于内容集群与定位。
 - **需产品主图与场景视觉**：交 `visual-production` 按页面位置输出真实保真图后再嵌入页面。
-- **需英文长文案与重点页润色**：交 `ft-business-english` 或 `ft-outreach-writing`（仅取口吻与语言打磨），重要改版与上线前交 `red-team` 做独立对抗审查，重大方案选型可交 `shang-zhuanjia`。
+- **需英文长文案与重点页润色**：交 `ft-outreach-writing`（仅取口吻与语言打磨），重要改版与上线前交 `red-team` 做独立对抗审查，重大方案选型可交 `shang-zhuanjia`。
 - **网站表单进来的商机与客户卡**：实时交 `ft-crm-system` 建档并触发 `ft-sales-router` 分流至 `ft-inquiry-conversion` 或 `ft-quotation-pi` 跟进转化。
 - **项目复盘与经验沉淀**：上线后复盘发现可复用规律，交 `casebook` 或 `knowledge-distillation` 沉淀为规则。

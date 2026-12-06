@@ -1,6 +1,6 @@
 ---
 name: ft-sales-router
-description: "外贸业务总入口：自动定性自然语言请求、聊天截图与混合任务，先跑实名客户真相与事实预检再分流至最小专岗技能；触发词含「怎么回 / 查客户 / 订单卡哪了 / 有没有认证 / 报价加认证 / how to reply / check this client / sales router」；单一明确非销售建站、旧档初始化、纯出图或格式转换任务直接去 ft-website-growth、intake、visual-production 或 doc-processing。"
+description: "外贸业务总入口：自动定性自然语言请求、聊天截图与混合任务，先跑实名客户真相与事实预检再分流至最小专岗技能；触发词含「怎么回 / 查客户 / 订单卡哪了 / 有没有认证 / 报价加认证 / how to reply / check this client / sales router」；单一明确非销售建站、旧档初始化、纯出图或格式转换任务直接去 ft-website-growth、intake、visual-production 或 ft-order-fulfillment。"
 ---
 
 读者：AI。
@@ -16,12 +16,12 @@ description: "外贸业务总入口：自动定性自然语言请求、聊天截
 
 ### 什么时候不用
 - 任务边界极单一且不涉实名客户交叉风险时，可直入对应技能，但仍受 `os/kernel/trade-rules.md` 事实锁约束。
-- 纯独立站建站、改版或 SEO/GEO 去 `ft-website-growth`；纯整理零散旧资料初始化档案去 `intake`；纯产品主图与场景图生产去 `visual-production`；纯文件格式转换与排版去 `doc-processing`。
+- 纯独立站建站、改版或 SEO/GEO 去 `ft-website-growth`；纯整理零散旧资料初始化档案去 `intake`；纯产品主图与场景图生产去 `visual-production`；纯文件格式转换与排版去 `ft-order-fulfillment`。
 
 ## 开工先做
 
 1. **首用底盘检查**：核查 `company-profile/` 是否存在且至少具备最低四项（产品、型号、起订量、交期区间，见 `os/kernel/trade-rules.md`）。新同行首次使用若未达最低四项，立即停在无数字提示，列出缺项并引导先用 `intake` 从旧目录册、报价表或旧邮件抽取 `product-master.md` 与 `caliber-table.md` 草稿。
-2. **三反射启动**：命中真实客户名、公司名、域名或邮箱时，依 `os/kernel/trade-rules.md` 先执行 `python3 os/bin/customer.py show "<客户>"`（无卡即用 `customer.py new` 建卡，严禁凭记忆或相似公司名猜），再查邮箱收件与已发至线程最后一封；涉对客文案或主人习惯交付前，先跑 `python3 os/bin/correction.py search "<场景词>"`。
+2. **三反射启动**：命中真实客户名、公司名、域名或邮箱时，依 `os/kernel/trade-rules.md` 先执行 `python3 os/bin/customer.py show "示例客户"`（无卡即用 `python3 os/bin/customer.py new "示例客户" --domain buyer.test` 建卡，严禁凭记忆或相似公司名猜），再查邮箱收件与已发至线程最后一封；涉对客文案或主人习惯交付前，先跑 `python3 os/bin/correction.py search "<场景词>"`。
 3. **混合任务事实预检**：对客落字前锁定必需事实来源——收件人身份（`os/clients/<客户名>.md`）、精确型号（`company-profile/product-master.md`）、已批商务参数（`company-profile/caliber-table.md`）、认证原件（`company-profile/cert-master-table.md`）。读询盘会话严禁读取 `company-profile/price-tiers.md`（见 `os/kernel/send-gate.md` 权限分离）。
 4. **本地产品事实先核查**：客户询问规格、材质、配置、参数时，先核对客户 SKU 与我方型号，查 `product-master.md`、规格书、说明书或订单原件；不得只翻邮件和客户卡就建议转技术团队，或先写"将向技术团队确认"的占位回复。
 
@@ -48,14 +48,14 @@ description: "外贸业务总入口：自动定性自然语言请求、聊天截
    - 动作：只要涉及认证、市场准入、锂电/危险品运输，或涉及铭牌、适配器标签、电池标签、功率/电压/容量参数与认证标志变更，哪怕嵌在 RFQ、PI、大货包材或合同中，一律先过 `ft-cert-quality`。混合请求缺收件人、精确型号、已批口径或认证原件时，立即在 `NEEDS_INPUT` 处阻断下游扇出。
    - 产出：前置阻断清单，或可安全放行的路由包。
 
-5. **渐进派单与扇出控制**
+5. **渐进任务分配与扇出控制**
    - 输入：放行的路由包与 `depth_route`。
    - 动作：凭技能定位选**1 个主技能＋最多 2 个辅助技能**；加载超过 3 个技能正文须写出对应可直接交付产出的单行理由，严禁读遍技能树才拒单。涉重大模糊决策（仅限升级档）时可调用 `shang-zhuanjia` 提炼 2–4 个实用视角，严禁角色扮演。
    - 产出：主/辅技能执行结论与对客初稿。
 
 6. **外发收口、安全门检查与落卡回读**
    - 输入：下游交付件。
-   - 动作：对客正式书面英文终稿交 `ft-outreach-writing` 收口（即时通讯交 `ft-chat-reply`，平台询盘交 `ft-inquiry-conversion`），严格遵守 `os/kernel/compliance.md` 与 `os/kernel/send-gate.md`。发前跑 `python3 os/bin/pre_send_check.py <草稿文件>`；报价、首封大客户、合同等 L2 高风险件另过 `red-team`（见 `os/kernel/review-gates.md`）。实质互动或拍板后，将状态增量交 `ft-crm-system` 记卡并回读核验，无变化则不制造时间线噪音。
+   - 动作：对客正式书面英文终稿交 `ft-outreach-writing` 收口（即时通讯交 `ft-chat-reply`，平台询盘交 `ft-inquiry-conversion`），严格遵守 `os/kernel/compliance.md` 与 `os/kernel/send-gate.md`。发前跑 `python3 os/bin/pre_send_check.py --mode inquiry --file "draft.txt" --client "示例客户" --to "buyer@buyer.test"`；报价、首封大客户、合同等 L2 高风险件另过 `red-team`（见 `os/kernel/review-gates.md`）。实质互动或拍板后，将状态增量交 `ft-crm-system` 记卡并回读核验，无变化则不制造时间线噪音。
    - 产出：合规、经核验的最终交付物。
 
 ## 判据与门槛
@@ -94,7 +94,7 @@ description: "外贸业务总入口：自动定性自然语言请求、聊天截
 | 客户会议/看厂前准备与会后纪要跟进 | `ft-meeting` | 会前目标与异议预判＋会后行动清单 |
 | 新人带教、权限红线与话术训练 | `ft-team-training` | 禁止新人独立报价、承诺认证与披露成本 |
 | 独立站建站/改版/SEO/GEO 与转化 | `ft-website-growth` | 官网增长与流量承接 |
-| 方法论与质控（会诊/对抗/复盘/蒸馏/建档/视觉/文档） | `shang-zhuanjia`、`red-team`、`casebook`、`knowledge-distillation`、`intake`、`visual-production`、`doc-processing` | 按需挂载，不替代业务专岗 |
+| 方法论与质控（会诊/对抗/复盘/蒸馏/建档/视觉/文档） | `shang-zhuanjia`、`red-team`、`casebook`、`knowledge-distillation`、`intake`、`visual-production`、`ft-order-fulfillment` | 按需挂载，不替代业务专岗 |
 
 ## 停手条件
 
@@ -128,4 +128,4 @@ description: "外贸业务总入口：自动定性自然语言请求、聊天截
 
 - **向上下游专岗交出**：当前有效的 8 字段客户上下文包（严禁附带内部 `truth_receipt`）、`depth_route` 档位、事实锁与缺口清单（`NEEDS_INPUT` / `UNVERIFIED`）、已命中的纠正卡摘要、以及所属 `L0 / L1 / L2` 发送门要求。
 - **路由落点**：按上述对照表交给对应唯一主技能（及至多 2 个辅助技能）；涉认证与标签必先落 `ft-cert-quality`；对客正式书面英文终稿统一收口于 `ft-outreach-writing`（即时聊天收口于 `ft-chat-reply`，平台询盘收口于 `ft-inquiry-conversion`）；L2 高风险交付在发送前交 `red-team` 与 `pre_send_check.py`。
-- **闭环回流**：任何真实触点或核心决策落地后，立即交 `ft-crm-system` 调用 `customer.py log` / `promise` 写卡并回读核验。
+- **闭环回流**：任何真实触点或核心决策落地后，立即交 `ft-crm-system` 调用 `python3 os/bin/customer.py log "示例客户" "已确认真实沟通" --ch email` / `promise` 写卡并回读核验。

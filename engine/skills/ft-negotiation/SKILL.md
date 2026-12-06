@@ -25,7 +25,7 @@ description: 评估外贸客户真实意图、采购委员会、商业价值与�
 ## 开工先做
 
 1. **遵守公共底线**：严格执行 `os/kernel/trade-rules.md`（三反射、球权与事实锁）、`os/kernel/send-gate.md`（L0/L1/L2 权限分离）、`os/kernel/compliance.md` 与 `os/kernel/review-gates.md`。
-2. **客户反射**：对话出现客户名、公司名、域名或邮箱时，先运行 `python3 os/bin/customer.py show "<客户>"` 读客户卡，并核对往来线程最后一封（按发件域名是否属于 `company-profile/company-basics.md` 判球权）；无卡先运行 `customer.py new` 建卡，不凭印象判断。
+2. **客户反射**：对话出现客户名、公司名、域名或邮箱时，先运行 `python3 os/bin/customer.py show "示例客户"` 读客户卡，并核对往来线程最后一封（按发件域名是否属于 `company-profile/company-basics.md` 判球权）；无卡先运行 `python3 os/bin/customer.py new "示例客户" --domain buyer.test` 建卡，不凭印象判断。
 3. **纠正反射**：涉及谈判策略或对客话术角度前，先运行 `python3 os/bin/correction.py search "谈判"` 与 `python3 os/bin/correction.py search "压价"`，同型问题按已纠正版本执行。
 4. **前置路由与案例检索**：复杂混合请求先经 `ft-sales-router` 过事实预检；涉及高风险让步、大客户防守或谈判僵局时，调用 `casebook` 检索同类判例与适用边界；多方博弈或重大战略客户可调用 `shang-zhuanjia` 做多视角推演。
 5. **读取公司事实档案（业务数字唯一来源）**：核查 `company-profile/company-basics.md`、`company-profile/product-master.md`、`company-profile/caliber-table.md`、`company-profile/cert-master-table.md`；仅在主人发起的谈判授权会话内读取 `company-profile/price-tiers.md`（读询盘阶段的 AI 禁止读取底价）。
@@ -85,15 +85,15 @@ description: 评估外贸客户真实意图、采购委员会、商业价值与�
   1. **设定三档推进（Next-Step Close Gate）**：`Ideal advance`（锁定配置与数量进入正式报价、样品或 PI）、`Fallback advance`（至少确认真卡点是价格、MOQ、认证、交期还是内部审批）、`Minimum advance`（约定下次复核日期或体面转入低频培育）。
   2. **判断推进火候**：核对 6 项——主要条款已交锋且暂默认、核心障碍已显性、沟通热度未降、售前价值已传透、年量与需求明确、前置节点（样品/审厂/图稿）已完成。火候齐备时用**假设成交**（具体说明合作后如何保障排产、质检、标签与售后，必须有真实依据）加**二选一条件式推进**。英文示例：`"Would you prefer FOB or CIF for the trial batch of CD-20 cordless drill, or starting with TK-86 tool kit?"`（用途：虚构产品二选一推进句式；示例，非真实）。
   3. **PO 前埋复购钩子**：引导客户在 PO 确认前参与选定配色、包材或标签方案，提升订单归属感与后续换供成本。
-  4. **记录与发前核验**：真实触点落地后运行 `python3 os/bin/customer.py log "<客户>" "<摘要>" --ch <渠道>`；主人作出时间承诺时运行 `customer.py promise`；交由写作技能形成的客户草稿须运行 `python3 os/bin/pre_send_check.py <草稿文件>`。
+  4. **记录与发前核验**：真实触点落地后运行 `python3 os/bin/customer.py log "示例客户" "已确认真实沟通" --ch email`；主人作出时间承诺时运行 `python3 os/bin/customer.py promise "示例客户" "主人确认的承诺" --due 2026-12-07`；交由写作技能形成的客户草稿须运行 `python3 os/bin/pre_send_check.py --mode inquiry --file "draft.txt" --client "示例客户" --to "buyer@buyer.test"`。
 - **产出**：可执行的下一步动作及已更新的客户卡记录。
 
 ## 判据与门槛
 
 - **客户优先级判定（具体年量与毛利门槛由同行在 `caliber-table.md` 自填）**：
-  - `A 级`：真实买家、产品与渠道匹配、达到自填年量门槛、决策人可达且有明确采购窗口，投入主力资源。
-  - `B/C 级`：体量待培育或条件部分匹配，采用标准品、阶梯价与周期性跟进。
-  - `D 级`：纯套底价、需求错配或无采购能力，降级或礼貌止损退出。
+
+
+
 - **高频异议判定与首问模板**：
   - 嫌贵或称竞品更低：先核同口径——`"Could you confirm if you are comparing the same specification, packaging, and payment terms?"`（用途：确认配置、包装与付款是否同口径）。
   - 称需内部讨论：先问审批焦点并提供一页转发摘要——`"What will your team mainly focus on confirming—target price, certification, lead time, or payment terms?"`（用途：识别内部审批方最关注的维度）。
@@ -130,9 +130,11 @@ description: 评估外贸客户真实意图、采购委员会、商业价值与�
 
 ## 交接
 
-- 正式梯次报价核算、贸易术语换算（`quote_calc.py`）与 PI 生成 → `ft-quotation-pi`（交出锁定配置、MOQ 档位与交换条件）。
+- 正式梯次报价核算、贸易术语换算（`python3 os/bin/quote_calc.py --term EXW --unit-price 18.60 --qty 260`）与 PI 生成 → `ft-quotation-pi`（交出锁定配置、MOQ 档位与交换条件）。
 - 客户背调、信用与采购链补充 → `ft-prospect-diligence`（交出待核决策人与渠道疑点）。
 - 型号规格核实 → `ft-product-facts`；认证、检验与质量合规 → `ft-cert-quality`。
 - 账期信用、独家、赔偿与合同条款审查 → `ft-legal-contract`（交出风险要求与建议对价）。
-- 客户英文正式邮件终稿 → `ft-outreach-writing`（配合 `ft-business-english` 润色）；即时通讯短回复 → `ft-chat-reply`；谈判会议准备与复盘 → `ft-meeting`。
+- 客户英文正式邮件终稿 → `ft-outreach-writing`；即时通讯短回复 → `ft-chat-reply`；谈判会议准备与复盘 → `ft-meeting`。
 - 高风险让步、大客户首轮条款与重要退出沟通发前审查 → `red-team`；真实触点与承诺建档 → `ft-crm-system`；典型成交或退场复盘沉淀 → `casebook`。
+
+客户价值 A/B/C/D 与询盘温度 T1–T5 分别按 trade-rules.md 第六节记录，不以谈判阶段另定义价值等级。

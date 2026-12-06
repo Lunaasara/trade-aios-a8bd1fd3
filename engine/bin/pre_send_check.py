@@ -26,15 +26,48 @@ def profile_text(filename):
     return path.read_text(encoding='utf-8') if path.exists() else ''
 
 
-def check(text, client, recipients):
+CURRENCY = r'US\$|USD|EUR|GBP|RMB|CNY|\$|€|£|¥'
+PRICE = re.compile(r'(?:(?<![A-Za-z])(' + CURRENCY + r')\s*(' + NUMBER + r')(?!\w|\.\d)|(?<![\w.\-‐‑–])(' + NUMBER + r')\s*(' + CURRENCY + r')(?!\w))', re.I)
+MODEL = r'\b[A-Za-z][A-Za-z0-9]*(?:[-‐‑–][A-Za-z0-9]+)+\b'
+
+
+def price_values(text):
+    aliases = {'US$': 'USD', '$': 'USD', '€': 'EUR', '£': 'GBP', '¥': 'CNY', 'RMB': 'CNY'}
+    for m in PRICE.finditer(text):
+        currency = (m.group(1) or m.group(4)).upper()
+        yield aliases.get(currency, currency), Decimal((m.group(2) or m.group(3)).replace(',', '')), m.group(0)
+
+
+def registered_rows(text):
+    """价目表可用货币邻接金额，也可用明确的币种/单价两列。"""
+    columns = None
+    for line in text.splitlines():
+        if re.search(r'示例|demo|非真实|演示|虚构', line, re.I):
+            continue
+        cells = [c.strip() for c in line.strip().strip('|').split('|')]
+        if '币种' in cells and '单价' in cells:
+            columns = (cells.index('币种'), cells.index('单价'))
+            continue
+        values = {(c, v) for c, v, _ in price_values(line)}
+        if columns and max(columns) < len(cells):
+            currency, amount = cells[columns[0]], cells[columns[1]]
+            if re.fullmatch(CURRENCY, currency, re.I) and re.fullmatch(NUMBER, amount):
+                values.update((c, v) for c, v, _ in price_values(currency + ' ' + amount))
+        yield line, values
+
+
+def check(text, client=None, recipients=(), mode='inquiry'):
     findings = []
     def add(gate, level, message):
         findings.append({'gate': gate, 'level': level, 'message': message})
     data = None
-    try:
-        _, data, _ = find_card(client)
-    except ValueError as exc:
-        add(1, 'REVIEW', str(exc))
+    if recipients and client:
+        try:
+            _, data, _ = find_card(client)
+        except ValueError as exc:
+            add(1, 'REVIEW', str(exc))
+    elif recipients:
+        add(1, 'REVIEW', '提供了收件人但没有客户名称，请用 --client 指定客户卡')
     basics = profile_text('company-basics.md')
     own = set()
     for line in basics.splitlines():
@@ -57,15 +90,29 @@ def check(text, client, recipients):
             add(1, 'REVIEW', '收件人使用免费邮箱，请人工核实身份：' + address)
         elif domains and domain not in domains:
             add(1, 'BLOCK', '收件域名与客户卡不一致：' + domain)
-    if not external:
+    if not recipients:
+        add(1, 'INFO', '未提供 --to，仅检查正文；未核对收件人或聊天账号')
+    elif not external:
         add(1, 'INFO', '收件列表仅包含已登记的我方域名')
 
-    prices = profile_text('price-tiers.md')
-    registered = {Decimal(s.replace(',', '')) for s in re.findall(r'(?<![\w.\-‐‑–])' + NUMBER + r'(?![\w.\-‐‑–])', prices)}
-    pattern = r'(?:(?<!\w)(?:USD|EUR)\b|\$|€)\s*(' + NUMBER + r')'
-    for match in re.finditer(pattern, text, re.I):
-        if Decimal(match.group(1).replace(',', '')) not in registered:
-            add(2, 'REVIEW', '价格未在已批价目表找到：' + match.group(0))
+    detected = list(price_values(text))
+    if mode == 'inquiry':
+        if detected:
+            add(2, 'BLOCK', '询盘/聊天草稿不应含价格，报价走 ft-quotation-pi')
+    else:
+        # 只在报价模式打开价目；数字、数量或其他型号的价格均不能单独作依据。
+        rows = list(registered_rows(profile_text('price-tiers.md')))
+        for draft_line in text.splitlines():
+            models = [m for m in re.findall(MODEL, draft_line) if any(c.isdigit() for c in m)]
+            for currency, value, label in price_values(draft_line):
+                matched = bool(models) and all(any(
+                    re.search(r'(?<![\w-])' + re.escape(model) + r'(?![\w-])', row, re.I)
+                    and (currency, value) in values
+                    for row, values in rows) for model in models)
+                if not matched:
+                    add(2, 'REVIEW', '未找到同一行型号、币种与价格匹配，请核对已批价目：' + label)
+        if detected:
+            add(2, 'INFO', '仅做同行文本匹配；配置、数量档、贸易条件、有效期与批准状态仍须人审')
     products = profile_text('product-master.md')
     for model in sorted(set(re.findall(r'\b[A-Za-z][A-Za-z0-9]*(?:[-‐‑–][A-Za-z0-9]+)+\b', text))):
         if not any(c.isdigit() for c in model) or model.upper() in ABBREVIATIONS:
@@ -98,6 +145,15 @@ def check(text, client, recipients):
         if phrase not in source:
             add(3, 'REVIEW', '量化说法未找到出处，请核对证据：' + match.group(0))
 
+    business = [
+        (r'\bin\s+\d+\s+(?:days?|weeks?)\b|\blead[ -]?time\b|交期', '交期：请核对 company-profile/caliber-table.md 的起算条件和当单排程'),
+        (r'\bpayment\b|\bT/T\b|\bL/C\b|\bdeposit\b|付款', '付款：请核对 company-profile/caliber-table.md 的适用条件和审批'),
+        (r'\bcertified\b|\b(?:CE|FCC|UL|RoHS|ISO|CB|UKCA|ETL)\b.{0,40}\bapproved\b|\bapproved\b.{0,40}\b(?:CE|FCC|UL|RoHS|ISO|CB|UKCA|ETL)\b|认证', '认证：请核对 company-profile/cert-master-table.md 与认证原件的型号、主体及范围'),
+    ]
+    for pattern, message in business:
+        if re.search(pattern, text, re.I):
+            add(3, 'REVIEW', message)
+
     commitments = [r'\bguarantee\w*\b', r'\bexclusive\b', r'\bsole\s+agent\b',
                    r'\bwe\s+(?:promise|commit)\b', r'\bfree\s+of\s+charge\b',
                    r'\b(?:refund|compensation)\b', r'保证|独家|包退|包赔',
@@ -107,13 +163,13 @@ def check(text, client, recipients):
         match = re.search(pattern, text, re.I)
         if match:
             add(4, 'BLOCK', '含需人工确认的承诺或实物状态：' + match.group(0))
-    placeholders = r'【[^】]*】|\{\{.*?\}\}|<NAME>|\[DATE\]|\b(?:TBD|TODO|XXX|placeholder)\b|待补|待填|待确认|待核|_{3,}|\bLorem\s+ipsum\b'
+    placeholders = r'【[^】]*】|\{\{.*?\}\}|<NAME>|\[[A-Z][A-Za-z0-9 _-]*\]|\b(?:TBD|TODO|XXX|placeholder)\b|待补|待填|待确认|待核|_{3,}|\bLorem\s+ipsum\b'
     for match in re.finditer(placeholders, text, re.I | re.S):
         add(5, 'BLOCK', '草稿还有未完成内容：' + match.group(0))
     names = ['收件人', '价格与型号', '表述与依据', '承诺与实物状态', '完成度']
     for gate, name in enumerate(names, 1):
         if not any(row['gate'] == gate for row in findings):
-            add(gate, 'OK', name + '检查未发现问题')
+            add(gate, 'OK', name + '：已检查项未命中')
     findings.sort(key=lambda row: row['gate'])
     status = 'PASS' if all(row['level'] in ('OK', 'INFO') for row in findings) else 'NEEDS-REVIEW'
     return {'status': status, 'checks': findings}
@@ -124,8 +180,9 @@ def main(argv=None):
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument('--file', help='UTF-8 草稿文件路径')
     source.add_argument('--text', help='草稿正文')
-    parser.add_argument('--client', required=True, type=single_line, help='客户名称或域名')
-    parser.add_argument('--to', required=True, help='收件邮箱，多个用逗号分隔')
+    parser.add_argument('--mode', choices=['inquiry', 'quote'], default='inquiry', help='询盘不读价目；报价核对同行型号与价格')
+    parser.add_argument('--client', type=single_line, help='客户名称或域名')
+    parser.add_argument('--to', help='收件邮箱，多个用逗号分隔')
     parser.add_argument('--json', action='store_true', help='输出机器可读结果，说明仍用中文')
     a = parser.parse_args(argv)
     try:
@@ -134,11 +191,11 @@ def main(argv=None):
         parser.error('草稿文件无法读取，请检查路径、权限与 UTF-8 编码')
     if not text or not text.strip():
         parser.error('草稿不能为空')
-    recipients = [address for _, address in getaddresses([a.to.replace(';', ',')])]
-    if not recipients or any(not re.fullmatch(r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@" + DOMAIN, address, re.I) for address in recipients):
+    recipients = [address for _, address in getaddresses([a.to.replace(';', ',')] if a.to else [])]
+    if (a.to is not None and not recipients) or any(not re.fullmatch(r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@" + DOMAIN, address, re.I) for address in recipients):
         parser.error('收件邮箱格式不正确，请填写完整地址，多个用逗号分隔')
     try:
-        result = check(text, a.client, recipients)
+        result = check(text, a.client, recipients, a.mode)
     except (OSError, UnicodeError):
         result = {'status': 'NEEDS-REVIEW', 'checks': [{'gate': 0, 'level': 'BLOCK', 'message': '无法读取客户或公司档案，请检查权限与 UTF-8 编码'}]}
     if a.json:
@@ -147,7 +204,7 @@ def main(argv=None):
         labels = {'OK': '正常', 'INFO': '说明', 'REVIEW': '需复核', 'BLOCK': '已拦截'}
         for row in result['checks']:
             print('第 {} 道｜{}｜{}'.format(row['gate'], labels[row['level']], row['message']))
-        print('结论：' + result['status'] + ('（检查通过，仍按发送权限执行）' if result['status'] == 'PASS' else '（需要人工复核）'))
+        print('结论：' + result['status'] + ('（已检查项未命中，仍须人审核实并按发送权限执行）' if result['status'] == 'PASS' else '（需要人工复核）'))
     return 0 if result['status'] == 'PASS' else 1
 
 

@@ -10,12 +10,12 @@ description: 用于 B2B 外贸客户视频会议、销售电话、客户来访�
 ## 什么时候用 / 不用
 
 - **何时用**：客户约了视频会议（Zoom/Teams/Meet）、需要打电话破冰/补 RFQ/追沉默报价/跟样品/催付款/售后取证、客户来访或我方海外拜访、老客户换买手需通话护盘、以及展会展位现场的 5 分钟微型接待，还有刚结束上述会面需要沉淀纪要、待办与对客跟进草稿时。
-- **何时不用**：开发信多轮触达节奏交 `ft-outreach-writing`；展会展前批量邀约与展后分批跟进节奏交 `ft-trade-show`；正式报价核算与形式发票交 `ft-quotation-pi`；单纯 WhatsApp/微信/阿里 TM 短消息往来交 `ft-chat-reply`；专门做英文润色或复杂商务书面交涉交 `ft-business-english`；深度条款攻防交 `ft-negotiation` 或 `ft-legal-contract`；客诉理赔定责交 `ft-claims-aftersales`。
+- **何时不用**：开发信多轮触达节奏交 `ft-outreach-writing`；展会展前批量邀约与展后分批跟进节奏交 `ft-trade-show`；正式报价核算与形式发票交 `ft-quotation-pi`；单纯 WhatsApp/微信/阿里 TM 短消息往来交 `ft-chat-reply`；专门做英文润色或复杂商务书面交涉交 `ft-outreach-writing`；深度条款攻防交 `ft-negotiation` 或 `ft-legal-contract`；客诉理赔定责交 `ft-claims-aftersales`。
 
 ## 开工先做
 
 1. **执行 `os/kernel/trade-rules.md` 三反射**：
-   - **客户反射**：凡出现真实客户名、公司名、域名或邮箱，先运行 `python3 os/bin/customer.py show "<客户>"` 读客户卡（无卡则 `customer.py new` 建卡），并读取邮箱或主渠道里的最后一封往来记录，核清当前球权归属与历史承诺，不凭印象出提纲。
+   - **客户反射**：凡出现真实客户名、公司名、域名或邮箱，先运行 `python3 os/bin/customer.py show "示例客户"` 读客户卡（无卡则 `python3 os/bin/customer.py new "示例客户" --domain buyer.test` 建卡），并读取邮箱或主渠道里的最后一封往来记录，核清当前球权归属与历史承诺，不凭印象出提纲。
    - **纠正反射**：开工前运行 `python3 os/bin/correction.py search "会议"` 与 `python3 os/bin/correction.py search "电话"`，命中同型纠正卡直接沿用已纠正口径与格式。
    - **技能反射**：经由 `ft-sales-router` 进入时复用其事实预检包；直接调用时自行核查下文事实文件。
 2. **锁定公司事实档案**：读取 `company-profile/company-basics.md`（公司定位、域名、授权背书范围）、`company-profile/product-master.md`（型号与规格）、`company-profile/caliber-table.md`（MOQ、交期、付款、质保、样品政策与对外口径硬边界）、`company-profile/cert-master-table.md`（认证与现有原件状态）。遵循 `os/kernel/send-gate.md` 权限隔离原则：仅做会前整理时不主动读取 `company-profile/price-tiers.md`，确需在会议准备中带入具体价格区间时须由主人明确授权并交 `ft-quotation-pi` 出数。
@@ -81,9 +81,9 @@ description: 用于 B2B 外贸客户视频会议、销售电话、客户来访�
 
 输入：会议记录、录音/转写（仅限合法授权所得）或主人转述要点。动作：提炼结论、落表待办、更新客户卡并起草对客纪要；产出：内部复盘与 L2 纪要草稿。
 
-1. **现场与当日时限**：展位客户离场 **2 分钟内**在登记表补全兴趣型号与要点并钉名片，高意向（A+）**2 小时内**向主动留联且同意接收的客户发一条不超过 60 词的 WhatsApp 确认当晚交付物；**视频会议须在当天**、其余正式会面须在 **24 小时内**产出完整闭环包。
-2. **对内复盘与对外纪要**：整理已确认点、未决项、双方行动表（负责人+动作+到期日）、内部审批与条件交换复盘（客户真实想换什么、可低风险让步项、须升级审批项）；同步运行 `python3 os/bin/customer.py log` 记录真实触点，有承诺事项即运行 `customer.py promise`。
-3. **发送闸与合规校验**：生成对客会议纪要草稿后，提醒主人先执行 `python3 os/bin/pre_send_check.py <草稿文件>` 检查占位符、编造数字与缺失附件；涉及报价、付款、独家或大客户首封纪要须过 `red-team`，全程严守 `os/kernel/send-gate.md` 与 `os/kernel/compliance.md`（AI 不代发、不无授权录音、不违反平台引流规则）。
+1. **现场与当日时限**：展位客户离场 **2 分钟内**在登记表补全兴趣型号与要点并钉名片，高意向（T1/T2）**2 小时内**向主动留联且同意接收的客户发一条不超过 60 词的 WhatsApp 确认当晚交付物；**视频会议须在当天**、其余正式会面须在 **24 小时内**产出完整闭环包。
+2. **对内复盘与对外纪要**：整理已确认点、未决项、双方行动表（负责人+动作+到期日）、内部审批与条件交换复盘（客户真实想换什么、可低风险让步项、须升级审批项）；同步运行 `python3 os/bin/customer.py log "示例客户" "已确认真实沟通" --ch email` 记录真实触点，有承诺事项即运行 `python3 os/bin/customer.py promise "示例客户" "主人确认的承诺" --due 2026-12-07`。
+3. **发送闸与合规校验**：生成对客会议纪要草稿后，提醒主人先执行 `python3 os/bin/pre_send_check.py --mode inquiry --file "draft.txt" --client "示例客户" --to "buyer@buyer.test"` 检查占位符、编造数字与缺失附件；涉及报价、付款、独家或大客户首封纪要须过 `red-team`，全程严守 `os/kernel/send-gate.md` 与 `os/kernel/compliance.md`（AI 不代发、不无授权录音、不违反平台引流规则）。
 
 ## 判据与门槛
 
@@ -104,7 +104,7 @@ description: 用于 B2B 外贸客户视频会议、销售电话、客户来访�
 
 1. **给主人看的结构（内部使用）**：
    - **会前准备单**：场景与采购阶段 | 客户背景（示例：`Example Buyer GmbH（虚构）` 采购经理）| 本次唯一目标 | 5–8 个必问问题 | 我方筹码（示例：`Example Hardware Tools Co.（fictional）` 主推 `CD-20 无刷电钻` 与 `AG-115 角磨机`，MOQ 见 `caliber-table.md`）| 不可承诺边界 | 事实缺口。
-   - **会后内部复盘表**：已确认点 | 未决项 | 行动表（`我方/客户 | 动作 | 负责人 | 到期日`）| 客户交换诉求与需审批风险 | 客户卡写回命令（`customer.py log` / `promise`）。
+   - **会后内部复盘表**：已确认点 | 未决项 | 行动表（`我方/客户 | 动作 | 负责人 | 到期日`）| 客户交换诉求与需审批风险 | 客户卡写回命令（`python3 os/bin/customer.py log "示例客户" "已确认真实沟通" --ch email` / `promise`）。
 2. **给客户看的正文（【L2 逐封人审草稿 — 发送前须跑 pre_send_check.py】）**：
    - **通话开场/转接常用英文句（附中文用途）**：
      - 找对口部门：`"I'm calling regarding [specific product/project]. Could you please help me reach the person responsible for sourcing or product development?"`（前台转接采购或产品负责人，不推销）
@@ -128,8 +128,8 @@ description: 用于 B2B 外贸客户视频会议、销售电话、客户来访�
 
 ## 交接
 
-- **需要核算价格、做梯级报价或开具形式发票**：将会议确认后的型号、数量、市场、付款与贸易术语字段交 `ft-quotation-pi`（必要时调用 `python3 os/bin/quote_calc.py`）。
-- **需要把会后纪要或高难度交涉打磨成正式对客英文终稿**：将纪要骨架、事实锁清单与禁写边界交 `ft-outreach-writing` 或 `ft-business-english`；涉及多轮压价与条件交换交 `ft-negotiation`。
+- **需要核算价格、做梯级报价或开具形式发票**：将会议确认后的型号、数量、市场、付款与贸易术语字段交 `ft-quotation-pi`（必要时调用 `python3 os/bin/quote_calc.py --term EXW --unit-price 18.60 --qty 260`）。
+- **需要把会后纪要或高难度交涉打磨成正式对客英文终稿**：将纪要骨架、事实锁清单与禁写边界交 `ft-outreach-writing`；涉及多轮压价与条件交换交 `ft-negotiation`。
 - **需要继续推进展会后多轮触达或常规开发序列**：将展位登记表分级与首轮短确认记录交 `ft-trade-show` 或 `ft-outreach-writing`。
 - **会议中冒出未核实的产品规格、认证或合规疑问**：先分别交 `ft-product-facts` 与 `ft-cert-quality` 锁死事实后再写进纪要。
 - **会议涉及独家代理、高额赔偿、账期或品质客诉定责**：分别交 `ft-legal-contract` 与 `ft-claims-aftersales`；大额高风险对客纪要发前交 `red-team`（重大疑难决策可先用 `shang-zhuanjia` 研判），并由 `ft-crm-system` 统筹阶段健康与 `ft-account-expand` 跟进老客户复购。

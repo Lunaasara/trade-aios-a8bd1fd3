@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""读者：两者。离线自测：所有业务写入都落在 tempfile 创建的假实例中。"""
+"""读者：两者。离线自测：所有业务写入都落在 仓内 .tmp-test/ 创建的测试实例中。"""
 import ast
 import datetime as dt
 import json
 import importlib.util
 import os
+import re
+import shlex
 from pathlib import Path
 import shutil
 import subprocess
@@ -53,7 +55,7 @@ def make_instance(path):
     profile.mkdir()
     for name, text in {
         'product-master.md': '# 产品主表\n- CD-20\n',
-        'price-tiers.md': '# 已批价格\n| CD-20 | 128.50 |\n',
+        'price-tiers.md': '# 已批价格\n| CD-20 | USD 128.50 |\n',
         'company-basics.md': '# 公司\n我方域名: example-hardware.test\n',
         'caliber-table.md': '## 禁说表述\n- re: lifetime warranty\n\n## 其他\n- re: not forbidden here\n',
     }.items():
@@ -140,7 +142,46 @@ def suite(instance):
     expect('负数跟进阈值报错', run(instance, 'customer', 'today', '--stale-days', '-1'), 2)
 
     def send(text, to='alex@buyer.test', client='海蓝采购', *extra):
-        return run(instance, 'pre_send_check', '--text', text, '--client', client, '--to', to, *extra)
+        return run(instance, 'pre_send_check', '--text', text, '--client', client, '--to', to, '--mode', 'quote', *extra)
+    prior = edit_card(instance, '海蓝采购', last_touch=old).read_text()
+    expect('草稿只记工作记录', run(instance, 'customer', 'note', '海蓝采购', '已起草待人审'))
+    expect('第二次 note 只追加', run(instance, 'customer', 'note', '海蓝采购', '修改草稿'))
+    shown = run(instance, 'customer', 'show', '海蓝采购').stdout
+    verify('note 保留 last_touch 与完整头部', shown.split('---')[1] == prior.split('---')[1] and 'last_touch: ' + old in shown)
+    verify('note 保留触点且只建一个工作记录节', shown.count('## 工作记录') == 1 and '已起草待人审' in shown and '修改草稿' in shown and '客户问 CD-20 的价格' in shown)
+    edit_card(instance, '海蓝采购', last_touch=today)
+    expect('公开帖无收件人只给收件检查 INFO', run(instance, 'pre_send_check', '--text', 'See our tools.', '--mode', 'inquiry', '--json'), includes=('INFO', '未提供 --to', 'PASS'))
+    expect('询盘价格阻断', run(instance, 'pre_send_check', '--text', 'CD-20 is USD 128.50.'), 1, ('询盘/聊天草稿不应含价格',))
+    sys.path.insert(0, str(instance / 'os/bin'))
+    pspec = importlib.util.spec_from_file_location('precheck_under_test', instance / 'os/bin/pre_send_check.py')
+    precheck = importlib.util.module_from_spec(pspec)
+    pspec.loader.exec_module(precheck)
+    original_read = precheck.profile_text
+    with mock.patch.object(precheck, 'profile_text', side_effect=lambda name: (_ for _ in ()).throw(AssertionError('询盘读了价目')) if name == 'price-tiers.md' else original_read(name)):
+        precheck.check('CD-20 is USD 128.50.', mode='inquiry')
+    verify('询盘含价也完全不读价目', True)
+    price_path = instance / 'company-profile/price-tiers.md'
+    price_path.write_text('| AG-115 | USD 999 |\n| CD-20 | USD 18.60 | 示例 |\n| CD-20 | GBP 999 | demo |\n| CD-20 | EUR 999 | 非真实 |\n| CD-20 | USD 128.50 |\n')
+    for currency in ['USD', 'US$', '$', 'EUR', '€', 'GBP', '£', 'RMB', 'CNY', '¥']:
+        for text in [f'CD-20 is {currency} 999.', f'CD-20 is 999 {currency}.']:
+            expect('货币前后置复核 ' + text, send(text), 1, ('需复核',))
+    expect('不同型号不能套价', send('CD-20 USD 999'), 1, ('未找到同一行',))
+    expect('演示价不能通过', send('CD-20 USD 18.60'), 1, ('未找到同一行',))
+    expect('无型号价格要求复核', send('USD 128.50'), 1, ('未找到同一行',))
+    for business in ['Delivery in 7 days.', 'Delivery in 2 weeks.', 'Lead time is pending.', 'Payment is due on receipt.', 'T/T', 'L/C', 'Deposit required.', 'Our CD-20 is CE certified.', 'UL approved.', 'Approved RoHS.', '交期', '付款', '认证']:
+        expect('业务字段人审 ' + business, send(business), 1, ('需复核',))
+    for placeholder in ['[Name]', '[MOQ]']:
+        expect('方括号占位阻断 ' + placeholder, send('Hello ' + placeholder), 1, ('已拦截',))
+    price_path.write_text('| 型号/配置 | 数量条件 | 币种 | 单价 | 数据状态 |\n|---|---|---|---|---|\n| CD-20 | 260 台 | USD | 128.50 | 已批 |\n| AG-115 | 260 台 | EUR | 99 | 已批 |\n')
+    expect('币种单价分列仍匹配', send('CD-20 USD 128.50'), includes=('PASS',))
+    expect('数量不能被误当单价', send('CD-20 USD 260'), 1, ('需复核',))
+    expect('不同币种不可套价', send('CD-20 EUR 128.50'), 1, ('需复核',))
+    expect('同一行不同型号逐个验证', send('CD-20 and AG-115 USD 128.50'), 1, ('需复核',))
+    for currency in ['USD', 'US$', '$', 'EUR', '€', 'GBP', '£', 'RMB', 'CNY', '¥']:
+        price_path.write_text('| CD-20 | ' + currency + ' 128.50 |\n')
+        expect('登记货币识别 ' + currency, send('CD-20 ' + currency + '128.50'), includes=('PASS',))
+        expect('登记后置货币识别 ' + currency, send('CD-20 128.50 ' + currency), includes=('PASS',))
+    price_path.write_text('| CD-20 | USD 128.50 |\n')
     clean = 'Hi Alex, CD-20 is USD 128.50. Which color do you prefer?'
     before = snapshot(instance)
     expect('干净草稿通过', send(clean), includes=('PASS',))
@@ -180,7 +221,7 @@ def suite(instance):
     expect('卡无域名复核', send('Hello Alex', client='无域名客户'), 1, ('没有登记域名',))
     draft_path = instance / 'draft.txt'
     draft_path.write_text(clean, encoding='utf-8')
-    expect('从文件检查草稿', run(instance, 'pre_send_check', '--file', draft_path, '--client', '海蓝采购', '--to', 'alex@buyer.test'), includes=('PASS',))
+    expect('从文件检查草稿', run(instance, 'pre_send_check', '--file', draft_path, '--mode', 'quote', '--client', '海蓝采购', '--to', 'alex@buyer.test'), includes=('PASS',))
     expect('互斥草稿参数报错', send(clean, 'alex@buyer.test', '海蓝采购', '--file', draft_path), 2)
     expect('缺少草稿文件报错', run(instance, 'pre_send_check', '--file', instance / 'missing.txt', '--client', '海蓝采购', '--to', 'alex@buyer.test'), 2)
     caliber = instance / 'company-profile' / 'caliber-table.md'
@@ -243,6 +284,19 @@ def suite(instance):
     verify('脚本语法兼容 Python 3.9', True)
     verify('外贸版已移除内容带货计算器', not (ROOT / 'engine' / 'bin' / 'unit_econ.py').exists())
     verify('保留 Drive 保护工具', (ROOT / 'engine' / 'bin' / 'drive_guard.py').is_file())
+    # 直接执行技能中的全部独立命令，验证参数形态，不触碰真实客户。
+    run(instance, 'customer', 'new', '示例客户', '--domain', 'buyer.test')
+    (instance / 'draft.txt').write_text('Thanks for the details.', encoding='utf-8')
+    commands = set()
+    for path in (ROOT / 'engine/skills').rglob('*.md'):
+        content = path.read_text(encoding='utf-8')
+        commands.update(re.findall(r'`(python3 os/bin/(?:pre_send_check|customer|quote_calc)\.py[^`\n]*)`', content))
+        commands.update(re.findall(r'^(python3 os/bin/(?:pre_send_check|customer|quote_calc)\.py[^\n]*)$', content, re.M))
+    for command in sorted(commands):
+        parts = shlex.split(command)
+        result = run(instance, Path(parts[1]).stem, *parts[2:])
+        verify('技能命令参数有效：' + command, result.returncode in (0, 1), result.stdout + result.stderr)
+
 
 
 def installed_suite(instance):
@@ -311,26 +365,62 @@ def installed_suite(instance):
     own_card.write_text('成员自建纠正卡\n', encoding='utf-8')
     before_clients = {p.name: p.read_bytes() for p in clients.glob('*.md')}
     expect('外贸版升级成功', install('--upgrade'))
-    override = instance / 'os' / 'local' / 'overrides' / 'seeds' / seed.name
-    verify('升级留存成员改过的种子', override.is_file() and override.read_bytes() == modified)
-    verify('升级恢复官方种子', seed.read_bytes() == official)
+    side = seed.with_name(seed.name + '.new')
+    verify('升级保留用户改稿', seed.read_bytes() == modified)
+    verify('官方种子另存待合并稿', side.read_bytes() == official)
+    verify('种子待合并已登记', str(side.relative_to(instance)) in (instance / 'os/pending-merges.md').read_text())
     verify('升级保留自建纠正卡', own_card.read_text(encoding='utf-8') == '成员自建纠正卡\n')
     verify('升级保留客户卡和说明', before_clients == {p.name: p.read_bytes() for p in clients.glob('*.md')})
+    side.write_text('用户已有留存稿\n')
     expect('重复升级成功', install('--upgrade'))
-    verify('重复升级不覆盖成员种子留存件', override.read_bytes() == modified)
-    verify('重复升级不增加种子卡', len(list(feedback.glob('*.md'))) == len(entries) + 1)
+    verify('已有待合并稿不覆盖', side.read_text() == '用户已有留存稿\n')
+    verify('新版加时间戳留存', any(p.read_bytes() == official for p in seed.parent.glob(seed.name + '.*.new')))
+    seed.write_bytes(modified + b'\nsecond edit\n')
+    state_path.unlink()
+    expect('种子账本缺失仍可升级', install('--upgrade'))
+    verify('缺账本按用户正文保护', seed.read_bytes() == modified + b'\nsecond edit\n')
+    expect('账本重建后再次升级', install('--upgrade'))
+    verify('重建后仍保留用户正文', seed.read_bytes() == modified + b'\nsecond edit\n')
+    answers_path = instance / 'os/answers.json'
+    answers = json.loads(answers_path.read_text())
+    answers.update(automation_level='L2-only', engines='codex', red_lines='不代发；保留自定义红线', extra_custom='保留未知字段')
+    answers.pop('personal_habits', None)
+    answers_path.write_text(json.dumps(answers, ensure_ascii=False))
+    product = instance / 'company-profile/product-master.md'
+    product.write_text('用户真实产品改稿\n')
+    expect('带冲突答案升级保留配置并报告差异', install('--upgrade'), includes=('配置差异 automation_level', '保留实例值'))
+    saved = json.loads(answers_path.read_text())
+    verify('升级配置原值全保留且补新字段', all(saved[k] == v for k, v in answers.items()) and 'personal_habits' in saved)
+    verify('升级保留公司档案', product.read_text() == '用户真实产品改稿\n')
+    result = subprocess.run([sys.executable, '-B', str(ROOT / 'install/setup.py'), '--target', str(instance), '--upgrade'], capture_output=True, text=True, timeout=60)
+    expect('无 answers 升级不再问答', result)
+    verify('无 answers 保持 L2-only', json.loads(answers_path.read_text())['automation_level'] == 'L2-only')
+    expect('显式重配允许更新配置', install('--upgrade', '--reconfigure'))
+    verify('显式重配生效', json.loads(answers_path.read_text())['automation_level'] == 'L0+L2')
 
 
 def main():
+    test_root = ROOT / '.tmp-test'
+    test_root.mkdir(exist_ok=True)
     try:
-        with tempfile.TemporaryDirectory(prefix='trade-tools-selftest-') as tmp:
+        with tempfile.TemporaryDirectory(dir=test_root, prefix='trade-tools-selftest-') as tmp:
             instance = Path(tmp)
             make_instance(instance)
             suite(instance)
-        with tempfile.TemporaryDirectory(prefix='trade-install-selftest-') as tmp:
+        with tempfile.TemporaryDirectory(dir=test_root, prefix='trade-install-selftest-') as tmp:
             installed_suite(Path(tmp))
     except Exception as exc:
         verify('自测执行完整', False, str(exc))
+    playbooks = sorted((ROOT / 'engine/knowledge/playbooks').glob('*.md'))
+    verify('零安装包含 14 份同版方法', len(playbooks) == 14 and all((ROOT / 'zero-install/knowledge/playbooks' / p.name).read_bytes() == p.read_bytes() for p in playbooks))
+    verify('零安装不包含价格表', not list((ROOT / 'zero-install/knowledge').rglob('price*')))
+    verify('公司安装源没有虚构型号和演示价', all(not any(token in p.read_text() for token in ('CD-20', 'AG-115', 'TK-86', '18.60')) for p in (ROOT / 'company-profile').rglob('*.md')))
+    spec = importlib.util.spec_from_file_location('refs_under_test', ROOT / 'tests/check_refs.py')
+    refs_module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(refs_module)
+    verify('引用扫描覆盖正文路径和无效技能', {'ft-imaginary', 'imaginary-helper', 'missing-helper'} <= refs_module.references('交 ft-imaginary，技能 `imaginary-helper`，os/skills/missing-helper/SKILL.md'))
+    refs = subprocess.run([sys.executable, '-B', str(ROOT / 'tests/check_refs.py')], capture_output=True, text=True)
+    expect('全仓技能引用有效', refs)
     print('通过 {} / 失败 {}'.format(PASSED, FAILED))
     return 1 if FAILED else 0
 

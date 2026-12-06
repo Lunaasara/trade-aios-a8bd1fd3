@@ -1,6 +1,6 @@
 ---
 name: ft-business-english
-description: 商务英语与跨文化沟通：电话、视频、展台与来访开口话术、30 秒自介、绕前台沟通及短口语结论先行语气校准；触发词：商务英语、怎么开口、电话话术、30 秒自介、绕前台、展台开口、邮件语气、business english、cold call script、elevator pitch。正式邮件成品交 ft-outreach-writing，会议流程交 ft-meeting，谈判策略交 ft-negotiation，即时聊天交 ft-chat-reply。
+description: 商务英语与跨文化沟通：电话、视频、展台与来访开口话术、30 秒自介、绕前台沟通及短口语结论先行语气校准；触发词：商务英语、怎么开口、电话话术、30 秒自介、绕前台、展台开口、口语语气、business english、cold call script、elevator pitch。正式邮件成品交 ft-outreach-writing，会议流程交 ft-meeting，谈判策略交 ft-negotiation，即时聊天交 ft-chat-reply。
 ---
 
 读者：AI。
@@ -25,7 +25,7 @@ description: 商务英语与跨文化沟通：电话、视频、展台与来访�
 ## 开工先做
 
 1. **执行三反射（依 `os/kernel/trade-rules.md`）**：
-   - **客户反射**：对话中出现真实客户名、公司名、域名或邮箱时，先运行 `python3 os/bin/customer.py show "<客户>"` 读客户卡（无卡则 `customer.py new` 建卡），并查看最近一封往来与主沟通渠道；记住「我方球权看最后一封发件域名」。
+   - **客户反射**：对话中出现真实客户名、公司名、域名或邮箱时，先运行 `python3 os/bin/customer.py show "示例客户"` 读客户卡（无卡则 `python3 os/bin/customer.py new "示例客户" --domain buyer.test` 建卡），并查看最近一封往来与主沟通渠道；记住「我方球权看最后一封发件域名」。
    - **纠正反射**：涉及客户面语气偏好或主人要求沿用某版习惯时，先运行 `python3 os/bin/correction.py search "商务英语"` 与 `"沟通"`，同类场景直接按已纠正版本执行。
 2. **锁定事实档案与权限隔离**：
    - 读取 `company-profile/company-basics.md`（公司英文全称、主营定位、官网域名）与 `company-profile/product-master.md`（产品英文名与型号，只取介绍与沟通所需客观名称）。
@@ -74,7 +74,7 @@ description: 商务英语与跨文化沟通：电话、视频、展台与来访�
 
 ### 5. 合规校验与系统留痕
 - **输入**：定制英文稿 + 沟通渠道。
-- **动作**：核对 `os/kernel/compliance.md`（不冒充身份、不违规站内引流、WhatsApp 只发给同意者、开发信带真实身份与退订句）；若输出包含拟发送的书面草稿，提醒发送前执行 `python3 os/bin/pre_send_check.py <草稿文件>`；真实通话、展台交流或消息落地后，立即调用 `customer.py log` 与 `customer.py promise` 留痕。
+- **动作**：核对 `os/kernel/compliance.md`（不冒充身份、不违规站内引流、WhatsApp 只发给同意者、开发信带真实身份与退订句）；若需要书面草稿，交 `ft-outreach-writing` 并由其发送前执行 `python3 os/bin/pre_send_check.py --mode inquiry --file "draft.txt" --client "示例客户" --to "buyer@buyer.test"`；真实通话、展台交流或消息落地后，立即调用 `python3 os/bin/customer.py log "示例客户" "已确认真实沟通" --ch email` 与 `python3 os/bin/customer.py promise "示例客户" "主人确认的承诺" --due 2026-12-07` 留痕。
 - **产出**：合规确认结果与留痕命令。
 
 ## 判据与门槛
@@ -99,11 +99,11 @@ description: 商务英语与跨文化沟通：电话、视频、展台与来访�
 
 给主人看的汇报结构（中文短句结论在前，英文表达附中文用途；若使用虚构示例须标明「示例，非真实」）：
 1. **场景判断与单一目标**：一句话点明当前场景、客户卡点、本次唯一推进目标及事实锁核对状态（缺项标 `NEEDS_INPUT`）。
-2. **发送级别与闸门**：标明「内部口头备稿（不外发）」或「拟书面草稿 · L2 需主人审阅后亲手发出（发前跑 `pre_send_check.py`）」。
+2. **发送级别与闸门**：标明「内部口头备稿（不外发）」或「书面需求转 ft-outreach-writing · L2 需主人审阅后亲手发出（发前跑 `pre_send_check.py`）」。
 3. **主推荐话术（短、口语、结论先行）**：给出英文原文，逐句或逐段用括号标注中文用途，并标出核心确认点。
 4. **备选语气版（1 条）**：针对极忙碌买家给超短版，或针对德日/大客户给去缩写稳重版，并注中文用途。
 5. **临场追问与红线提醒**：列出客户最可能的 2 个追问、安全退守句，以及本场绝对不可口头承诺的红线。
-6. **留痕指令**：给出可复制执行的 `python3 os/bin/customer.py log "<客户>" "<摘要>" --ch <渠道>` 与（如有承诺）`promise` 命令。
+6. **留痕指令**：给出可复制执行的 `python3 os/bin/customer.py log "示例客户" "已确认真实沟通" --ch email` 与（如有承诺）`promise` 命令。
 
 ## 反模式
 
@@ -124,3 +124,5 @@ description: 商务英语与跨文化沟通：电话、视频、展台与来访�
 - 绕前台需要进一步深挖决策链与核验邮箱 → 交给 `ft-prospect-diligence`。
 - 涉及客观规格 → 交给 `ft-product-facts`；涉及认证原件 → 交给 `ft-cert-quality`；涉及客诉取证赔付 → 交给 `ft-claims-aftersales`；涉及订单与催款执行 → 交给 `ft-order-fulfillment`。
 - 每次真实沟通结束后 → 交给 `ft-crm-system` 更新客户卡与下次动作；重要 L2 首封或含敏感承诺文字 → 交给 `red-team` 做独立对抗审查。
+
+书面邮件终稿统一交 `ft-outreach-writing`；本技能只输出口语、电话、视频、现场与跨文化沟通话术，不承担书面终稿润色。

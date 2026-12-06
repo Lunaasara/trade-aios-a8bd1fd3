@@ -31,9 +31,8 @@
                    文件，结论只许写冲突待人判。目标父夹是登记母版
                    夹→拒绝。create 入口写死：共享盘父夹默认首选支持
                    共享盘的 files create（带 supportsAllDrives），不许
-                   先试普通上传撞 404 再回退（两线实测留痕：48 号件、
-                   专项线 A-acceptance.md）。
-  update           **本候选直接禁**：一律拒绝并提示「续改请另存为新
+                   先试普通上传撞 404 再回退（按当前共享盘 API 参数执行）。
+  update           **本工具禁止**：一律拒绝并提示「续改请另存为新
                    任务成果（走 save create 新件）」，不透传、不覆盖
                    既有件。
   trash/delete/move
@@ -451,7 +450,7 @@ def main(argv):
         emit({"status": "created", "save": entry}, 0)
 
     if cmd == "update":
-        # 本候选直接禁（第 16 项）：不许保留声明保护却透传的 update。
+        # 本工具禁止（第 16 项）：不许保留声明保护却透传的 update。
         emit({"status": "refused", "code": "CAPABILITY_DISABLED",
               "error": "update 本轮直接禁：既有件不许覆盖，续改请另存为新任务成果（走 save create 新件）"}, 3)
 

@@ -16,7 +16,7 @@ description: 外贸 B2B 合同与商业风险初审：先分级、再列必谈�
 
 ## 开工先做
 
-1. **客户反射（见 `os/kernel/trade-rules.md`）**：只要出现真实客户名、公司名、域名或邮箱，先运行 `python3 os/bin/customer.py show "<客户>"` 读客户卡（无卡先 `customer.py new`），并读该线程最后一封往来；未读完不判断、不落字。
+1. **客户反射（见 `os/kernel/trade-rules.md`）**：只要出现真实客户名、公司名、域名或邮箱，先运行 `python3 os/bin/customer.py show "示例客户"` 读客户卡（无卡先 `python3 os/bin/customer.py new "示例客户" --domain buyer.test`），并读该线程最后一封往来；未读完不判断、不落字。
 2. **纠正与案例反射**：先运行 `python3 os/bin/correction.py search "合同"` 及具体条款词（如 `"独家"` / `"NDA"` / `"LC"` / `"赔偿"`），有命中则按已纠正口径执行并在输出写明命中条目或 `无命中`；同时检索 `casebook` 既有决策案例。
 3. **读取公司档案与缺项停手**：读 `company-profile/company-basics.md`（签约与收款主体、公司域名）、`company-profile/caliber-table.md`（付款、交期、MOQ、质保、赔偿等对外口径）、`company-profile/product-master.md`（型号与规格边界）及 `company-profile/cert-master-table.md`（认证范围）。只读风控所需口径，不自编未登记数字。
 4. **首次使用缺资料处理**：若同行尚未建档，缺 `company-basics.md` 或 `caliber-table.md` 中最低四项（签约主体、主营型号、起订量/交期区间、基本付款/质保底线），立即停在字段核验前，标 `NEEDS_INPUT` 并列出缺失档案清单，提示主人先用 `intake` 整理旧资料并补齐底盘表，不给出任何含数字承诺的修改建议。
@@ -71,7 +71,7 @@ description: 外贸 B2B 合同与商业风险初审：先分级、再列必谈�
 
 ### 6. 停待核、合规检查与升级确认
 - **输入**：全部风控结论与英文草稿。
-- **动作**：列出所有 `NEEDS_INPUT` / `UNVERIFIED` 待核项与内部确认部门（交易负责人、财务、QC/供应链、产品/工程）；凡触及 Red 级或重大法律事项，明确写「建议商业律师终审」。涉及欧盟/英国等客户个人数据条款时，按 `os/kernel/compliance.md` 提醒最小化留存与删除义务。提示主人对外发信前运行 `python3 os/bin/pre_send_check.py <草稿文件>`，重要合同或首封重大条款交涉另走 `red-team` 及 `os/kernel/review-gates.md` 独立审查。
+- **动作**：列出所有 `NEEDS_INPUT` / `UNVERIFIED` 待核项与内部确认部门（交易负责人、财务、QC/供应链、产品/工程）；凡触及 Red 级或重大法律事项，明确写「建议商业律师终审」。涉及欧盟/英国等客户个人数据条款时，按 `os/kernel/compliance.md` 提醒最小化留存与删除义务。提示主人对外发信前运行 `python3 os/bin/pre_send_check.py --mode inquiry --file "draft.txt" --client "示例客户" --to "buyer@buyer.test"`，重要合同或首封重大条款交涉另走 `red-team` 及 `os/kernel/review-gates.md` 独立审查。
 - **产出**：待核清单、升级清单与发前检查动作。
 
 ## 判据与门槛
@@ -113,7 +113,7 @@ description: 外贸 B2B 合同与商业风险初审：先分级、再列必谈�
 3. **必谈字段缺口与高风险清单**：列出 13 项中缺失/失衡字段，并用具体业务情景说明「最坏情况」（如：Example Buyer GmbH（虚构）在 AG-115 角磨机出货后以轻微外观争议扣光尾款，示例，非真实）。
 4. **我方底线与可让步筹码**：必须改 vs 可谈可让 vs 替代机制方向（注明仅供商务沟通，非正式律师文本）。
 5. **待核与升级清单**：标明 `NEEDS_INPUT` / `UNVERIFIED` 字段，按「交易负责人 / 财务 / QC 与供应链 / 工程产品 / 建议商业律师终审」分列。
-6. **客户可发英文草稿（L2 逐封人审，请主人核对后亲手发送）**：短稳英文草稿＋中文用途注释；提醒发送前跑 `python3 os/bin/pre_send_check.py <草稿文件>`，Red 级或重大合同先过 `red-team`。
+6. **客户可发英文草稿（L2 逐封人审，请主人核对后亲手发送）**：短稳英文草稿＋中文用途注释；提醒发送前跑 `python3 os/bin/pre_send_check.py --mode inquiry --file "draft.txt" --client "示例客户" --to "buyer@buyer.test"`，Red 级或重大合同先过 `red-team`。
 
 ## 反模式
 
@@ -132,4 +132,4 @@ description: 外贸 B2B 合同与商业风险初审：先分级、再列必谈�
 - **交 `ft-prospect-diligence`**：出现未知第三方付款、异常离岸主体或转口路径时，交出主体线索做 KYC 核查。
 - **交 `ft-cert-quality` / `ft-claims-aftersales`**：涉及目的国合规责任划分或出货后质量索赔扣款争议时，交出对应责任条款与证据要求。
 - **交 `red-team` / `casebook`**：Red 级或大额合同对外终稿发送前交 `red-team` 做独立对抗审查；已拍板的新条款边界与踩坑教训交 `casebook` 或记入纠正卡。
-- **触点留痕**：对外发出条款回复或确认落地后，立即运行 `python3 os/bin/customer.py log "<客户>" "<一句话>" --ch <渠道>`；有回执或修改期限承诺则运行 `customer.py promise`。
+- **触点留痕**：对外发出条款回复或确认落地后，立即运行 `python3 os/bin/customer.py log "示例客户" "已确认真实沟通" --ch email`；有回执或修改期限承诺则运行 `python3 os/bin/customer.py promise "示例客户" "主人确认的承诺" --due 2026-12-07`。

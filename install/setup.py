@@ -137,68 +137,59 @@ def _onboarding_seed(data: dict) -> str:
     return "\n".join(lines)
 
 
+def _preserve_new(path: Path, data: bytes):
+    """待合并稿已有不同内容时加时间戳，任何留存稿都不覆盖。"""
+    if path.exists():
+        if path.read_bytes() == data:
+            return path
+        stamp = _dt.datetime.now().strftime("%Y%m%dT%H%M%S%f")
+        path = path.with_name(path.stem + "." + stamp + path.suffix)
+        while path.exists():
+            path = path.with_name(path.stem + "-1" + path.suffix)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+    return path
+
+
 def _seed_refresh(target: Path):
-    """H3 种子卡部署与刷新：按 install/seeds/manifest.json 按 ID 整件替换；
-    成员改过的种子（当前哈希≠上次装机指纹）先整件留存到 os/local/overrides/seeds/ 再替换并显名；
-    新 manifest 里没有的 ID 退役：没改过的移除、改过的转覆盖层留存。"""
+    """只更新有账本且未修改的种子；用户正文保留，官方新版另存待合并。"""
     sroot = TEMPLATE_ROOT / "install" / "seeds"
-    man_f = sroot / "manifest.json"
-    if not man_f.exists():
-        return
-    manifest = json.loads(man_f.read_text(encoding="utf-8"))
+    manifest = json.loads((sroot / "manifest.json").read_text(encoding="utf-8"))
     state_f = target / "os" / ".seeds-installed.json"
-    state = {}
-    if state_f.exists():
-        try:
-            state = json.loads(state_f.read_text(encoding="utf-8"))
-        except Exception:
-            state = {}
+    try:
+        state = json.loads(state_f.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        state = {}
     new_state, seen = {}, set()
     for entry in manifest.get("cards", []):
         sid = entry["id"]
         seen.add(sid)
-        src = sroot / entry["file"]
-        if not src.exists():
-            raise SystemExit(f"停手：种子 manifest 列了 {sid}，但卡文件不存在：install/seeds/{entry['file']}")
-        data_b = src.read_bytes()
+        data_b = (sroot / entry["file"]).read_bytes()
         h = _sha(data_b)
         if entry.get("sha256") and entry["sha256"] != h:
-            raise SystemExit(f"停手：种子卡 {sid} 的哈希与 manifest 登记不一致（包内文件被动过或 manifest 没更新），先核对再装。")
+            raise SystemExit(f"种子卡 {sid} 的哈希与清单不一致，请核对后再装。")
         dst = target / entry["target"]
         prev = state.get(sid, {})
-        if dst.exists():
-            cur = _sha(dst.read_bytes())
-            if cur == h:
-                pass  # 已是现行版，不动
-            elif prev.get("sha256") and cur != prev["sha256"]:
-                ov = target / "os" / "local" / "overrides" / "seeds" / dst.name
-                ov.parent.mkdir(parents=True, exist_ok=True)
-                ov.write_bytes(dst.read_bytes())
-                dst.write_bytes(data_b)
-                print(f"  种子刷新 {sid}：你改过的版本已留存到 os/local/overrides/seeds/{dst.name}，正文换成新版种子；要长期保留你的改法，把它整理进覆盖层或登记异议上行。")
-            else:
-                dst.write_bytes(data_b)
-                print(f"  种子刷新 {sid} → {entry['target']}")
+        if dst.exists() and _sha(dst.read_bytes()) != h and _sha(dst.read_bytes()) != prev.get("sha256"):
+            side = _preserve_new(dst.with_name(dst.name + ".new"), data_b)
+            print(f"  保留用户改稿 {sid}；官方新版待合并：{side.relative_to(target)}")
+            # 保留上次官方基线；无账本不能把用户稿认领成官方版本。
+            new_state[sid] = {"sha256": prev.get("sha256"), "target": entry["target"]}
         else:
             dst.parent.mkdir(parents=True, exist_ok=True)
-            dst.write_bytes(data_b)
-            print(f"  种子装入 {sid} → {entry['target']}")
-        new_state[sid] = {"sha256": h, "target": entry["target"]}
+            if not dst.exists() or dst.read_bytes() != data_b:
+                dst.write_bytes(data_b)
+            new_state[sid] = {"sha256": h, "target": entry["target"]}
     for sid, prev in state.items():
         if sid in seen:
             continue
         dst = target / prev.get("target", "")
-        if dst.exists():
-            cur = _sha(dst.read_bytes())
-            if prev.get("sha256") and cur != prev["sha256"]:
-                ov = target / "os" / "local" / "overrides" / "seeds" / dst.name
-                ov.parent.mkdir(parents=True, exist_ok=True)
-                ov.write_bytes(dst.read_bytes())
+        if dst.is_file():
+            if prev.get("sha256") and _sha(dst.read_bytes()) == prev["sha256"]:
                 dst.unlink()
-                print(f"  种子退役 {sid}：该卡已下线；你改过的版本留存在 os/local/overrides/seeds/{dst.name}。")
             else:
-                dst.unlink()
-                print(f"  种子退役 {sid}：该卡已下线，已移除。")
+                print(f"  已停止维护种子 {sid}：保留用户正文 {prev['target']}")
+                new_state[sid] = prev
     state_f.parent.mkdir(parents=True, exist_ok=True)
     state_f.write_text(json.dumps(new_state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
@@ -286,7 +277,7 @@ def content_skills_note(data: dict) -> str:
             "产品视觉用 `visual-production`；素材与记录在 `departments/内容运营/`。\n")
 
 
-# 前门岗位技能索引的「活」分组（candidate.10 修复 B 项）：成员模拟复现发现前门技能
+# 前门岗位技能索引的「活」分组：成员模拟复现发现前门技能
 # 清单只有 task 草稿与四个系统件、没有任何销售技能，新会话第一眼找不到岗位技能。
 # 归类只认各技能 SKILL.md 的 description 关键词（下面是「成员说法 → 关键词」对照，
 # 不是技能名单）：新技能说明里写清干什么活就自动进组；哪组都不沾的进「其他岗位
@@ -340,7 +331,7 @@ def job_skills_note(data: dict) -> str:
     rest = []
     for name, gloss, desc in items:
         # 只认技能名＋标题＋描述首段（身份句）：描述后半的分界句会互提别的技能名
-        # （如「报价/PI 归报价技能」），整段匹配必串组（candidate.10 实测教训）。
+        # （如「报价/PI 归报价技能」），整段匹配必串组。
         head = desc
         for sep in ("：", "。", "；"):
             if sep in head:
@@ -473,12 +464,7 @@ def _packs():
 
 
 def _edition_skills(edition: str):
-    """该版本要装的技能名集合；packs.json 不存在返回 None（全装）。版本名不对直接停手报错。
-
-    candidate.5 补丁（候选副本，MANIFEST 第 22 项）：在包并集之上真正应用
-    edition_overrides——excludes 逐名扣减、merges 的 absorbed 逐名扣减（into 存续件保留）。
-    无 overrides 登记的版本（public／team-partner）行为与补丁前完全一致；
-    正本采纳在定版时同步（见 BUILD-LOG candidate.5 节）。"""
+    """返回所选版本的技能并集，并应用排除与合并配置。版本名无效则报错。"""
     pk = _packs()
     if pk is None:
         return None
@@ -495,12 +481,12 @@ def _edition_skills(edition: str):
     return out
 
 
-def ask(answers_file):
+def ask(answers_file=None, raw_answers=None):
     data, errors = {}, []
-    if answers_file:
-        raw = json.loads(Path(answers_file).read_text(encoding="utf-8"))
+    if answers_file or raw_answers is not None:
+        raw = raw_answers if raw_answers is not None else json.loads(Path(answers_file).read_text(encoding="utf-8"))
         for key, q, _, _ in QUESTIONS:
-            v = raw.get(key, "")
+            v = raw.get(key, next(q[2] for q in QUESTIONS if q[0] == key))
             data[key], err = _check(key, v if isinstance(v, str) else str(v), data)
             if err:
                 errors.append(f"- {q}：{err}")
@@ -725,7 +711,7 @@ class Writer:
                 side.unlink()
                 print(f"  已确认你合并过上一份更新：{rel}（旧 .new 已清掉）")
             if self.old.get(rel) != cur:
-                side.write_bytes(data)
+                side = _preserve_new(side, data)
                 self.kept.append((rel, str(side.relative_to(self.target))))
                 return
         path.write_bytes(data)
@@ -767,6 +753,10 @@ class Writer:
         if osdir.exists():
             unmanaged = {osdir / "memory", osdir / "local"}  # 纠正卡与本机私密区从不产生 .new，主人自备同名文件不登记
             candidates += [c for c in osdir.rglob("*.new") if not any(str(c).startswith(str(u) + "/") for u in unmanaged)]
+        seeds_manifest = json.loads((TEMPLATE_ROOT / "install/seeds/manifest.json").read_text(encoding="utf-8"))
+        for entry in seeds_manifest.get("cards", []):
+            seed = self.target / entry["target"]
+            candidates += list(seed.parent.glob(seed.name + "*.new"))
         candidates += [self.target / n for n in ("AGENTS.md.new", "CLAUDE.md.new", "meetings/README.md.new", "inbox/README.md.new")]
         candidates += [self.target / ".gemini" / "settings.json.new"]  # Writer 写到 os/ 之外的受管文件也要登记（红队 P3-2）
         deps = self.target / "departments"
@@ -1064,7 +1054,7 @@ def _install(data: dict, target: Path, w: "Writer"):
     _mg = ENGINE / "templates" / "member-guide.md"
     if _mg.exists():
         w.text(osdir / "member-guide.md", render(_mg.read_text(encoding="utf-8"), ctx_base))
-    # 4c. H3 种子卡部署/刷新（按 ID 整件替换；成员改过的先转覆盖层留存，见 _seed_refresh）。
+    # 4c. H3 种子卡部署/刷新（按 ID 核对；成员改过的保留正文并提供待合并稿，见 _seed_refresh）。
     # 本包 manifest 已登记外贸通用种子；全新安装和升级共用刷新与成员改稿留存逻辑。
     _seed_refresh(target)
 
@@ -1145,7 +1135,7 @@ def _install(data: dict, target: Path, w: "Writer"):
             mapf.write_text("\n".join(_map_lines) + "\n", encoding="utf-8")
 
     # 6. 保存回答，便于重跑；.gitignore 守住燃料
-    save = {k: data[k] for k, *_ in QUESTIONS}
+    save = {k: v for k, v in data.items() if k != "engines_list"}
     save["edition"] = data.get("edition", "trade")  # 版本要存下来，升级重跑保持外贸版
     (osdir / "answers.json").write_text(json.dumps(save, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     gi = target / ".gitignore"
@@ -1267,6 +1257,7 @@ def verify_package() -> None:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description="Sharon AI Sales OS · 外贸版安装问答")
     ap.add_argument("--target", required=True, help="安装到哪个目录（建议一个新目录）")
+    ap.add_argument("--reconfigure", action="store_true", help="显式允许以 --answers 覆盖实例配置；未给文件时重新问答")
     ap.add_argument("--answers", help="用 JSON 文件代替交互问答")
     ap.add_argument("--force", "--upgrade", dest="force", action="store_true",
                     help="在已有安装上重跑或升级：只更新你没改过的文件，改过的另存为 .new；纠正卡永不覆盖")
@@ -1295,9 +1286,25 @@ def main(argv=None) -> int:
         return 0
     if a.to_overlay:
         return to_overlay(target, a.to_overlay)
-    if target == TEMPLATE_ROOT or TEMPLATE_ROOT in target.parents:
+    test_root = TEMPLATE_ROOT / ".tmp-test"
+    if target == TEMPLATE_ROOT or (TEMPLATE_ROOT in target.parents and test_root not in target.parents):
         sys.exit("不要装进模板目录本身，请指定一个新目录")
-    data = ask(a.answers)  # 所有回答在这里校验完，不合法就在动手前停下，不留半装状态
+    answers_path = target / "os/answers.json"
+    original = json.loads(answers_path.read_text(encoding="utf-8")) if a.force and answers_path.exists() else None
+    if original is not None and not a.reconfigure:
+        supplied = json.loads(Path(a.answers).read_text(encoding="utf-8")) if a.answers else {}
+        for key in sorted(original.keys() & supplied.keys()):
+            if original[key] != supplied[key]:
+                print(f"配置差异 {key}：实例={original[key]!r}；回答文件={supplied[key]!r}；保留实例值（变更须 --reconfigure）")
+        data = ask(raw_answers={**supplied, **original})
+        # 原值不因规范化、默认值或新增版本的字段处理而变化。
+        data.update(original)
+        data["engines_list"] = [e.strip().lower() for e in re.split(r"[,，、\s]+", data["engines"]) if e.strip()]
+    elif original is not None and a.reconfigure and a.answers:
+        supplied = json.loads(Path(a.answers).read_text(encoding="utf-8"))
+        data = ask(raw_answers={**original, **supplied})
+    else:
+        data = ask(a.answers)
     if not (target / HASHES).exists() and any((target / f).exists() for f in ("AGENTS.md", "CLAUDE.md")):
         # 账本重建路（红队 P1-4）：以前这里直接停手，让小白「先把 AGENTS.md 移走」——等于让他亲手
         # 挪走规则正本，是死胡同。现在给恢复路：Writer 在账本为空时，对已存在且内容不同的文件
@@ -1340,7 +1347,7 @@ def main(argv=None) -> int:
         print("纠正记录从空开始：用的时候被纠正一次，就记一张卡，越用越懂你。")
         print("一周复盘的日期不按装机日算：上手第 6 步会把「一周复盘日期」写进 os/memory/onboarding.md；没有定时能力时，可按该日期设置本人日历提醒。没有定时任务的 AI 不会主动提醒你，复盘靠开工播报带出，或你想起来时说一句「上手复盘」。")
     print("系统自检放在 os/tests/：升级后或改完规矩，跟 AI 说一句「跑一次健康自检」就行（它会跑 os/tests/selfcheck.py 把结果念给你听）；里面还有 5 个注入自测场景，每月挑一个发给它，验它会不会被外面的话带偏。")
-    print("备份提醒：os/memory/（画像、纠正卡，就是它记住你的那些东西）和 os/现状.md、os/未完结账.md、os/待补清单.md（它记着活干到哪了）不进 Git，请定期复制到你自己的私密备份位置，否则换电脑会丢；不会弄就找邀请你装的人帮你拷一份。")
+    print("备份提醒：请将整个实例目录私密备份到加密盘或私有网盘，包含 company-profile/、os/clients/、os/memory/、os/local/、os/answers.json、两份隐藏账本、现状与待办、departments/、原始资料/ 及 outputs/。Git 默认忽略核心私密目录，不是完整备份；恢复按 docs/UPGRADE-AND-BACKUP.md 逐项核对。")
     print("还有一本账也要一起备份：os/.installed-hashes.json（升级账本）和 os/pending-merges.json/.md（待合并清单）。账本在，升级才分得清哪些文件是你改过的、最省事；万一丢了也不怕，重跑安装会走账本重建（现有文件全按你的版本保留、官方新版另存 .new，缺的照常补），只是每份都要逐份对比合并，多花功夫。")
     return 0
 
