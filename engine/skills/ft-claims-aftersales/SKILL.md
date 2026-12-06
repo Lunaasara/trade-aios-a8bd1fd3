@@ -73,6 +73,7 @@ description: 处理 B2B 外贸售后技术咨询、终端转述排查、批量�
      - 按 `os/kernel/send-gate.md` 与 `os/kernel/review-gates.md` 校验：含补件、赔付、交期或责任界定的草稿须跑 `python3 os/bin/pre_send_check.py --mode inquiry --file "draft.txt" --client "示例客户" --to "buyer@buyer.test"`；重大索赔、批量质量争议或高风险口径先经 `red-team` 独立审查（必要时先过 `shang-zhuanjia` 多方研判）。
      - 遵守 `os/kernel/compliance.md`：不收集与存储终端个人家庭住址等非必要隐私，仅在客户卡记录业务字段。
      - 主人亲手发出后，立即执行 `python3 os/bin/customer.py log "示例客户" "已确认真实沟通" --ch email`；有明确待办承诺时执行 `python3 os/bin/customer.py promise "示例客户" "确认资料后回复" --due 2026-12-07`。
+   - 对客正式书面英文终稿必须交 `ft-outreach-writing` 收口；WhatsApp/微信短消息交 `ft-chat-reply`。附已核事实、责任边界、允许承诺与禁写项，再按渠道预检并交主人人审。
    - 产出：通过校验的待发终稿、审查结论及更新后的客户卡记录。
 
 ## 判据与门槛

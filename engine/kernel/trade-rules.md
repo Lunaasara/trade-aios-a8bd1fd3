@@ -18,9 +18,11 @@
 
 ## 三、事实锁（对客户落字前必须锁住）
 
+价目来源统一取 `os/answers.json` 的 `price_file`，默认 `company-profile/price-tiers.md`。相对路径以实例根解析；绝对路径可放实例外。所有技能提到价目或 price-tiers.md 时均指此配置来源。询盘/聊天会话同样不得读取外部价目；独立报价会话才按配置读取，缺失或不可读不回退旧文件。
+
 | 要落字的东西 | 只认哪里 | 缺了怎么办 |
 |---|---|---|
-| 价格、折扣、付款条件 | `company-profile/price-tiers.md`、`caliber-table.md` | 停手，标 `NEEDS_INPUT`，只出不含价格的回复 |
+| 价格、折扣、付款条件 | `price_file` 指定的已批价目、`caliber-table.md` | 停手，标 `NEEDS_INPUT`，只出不含价格的回复 |
 | 型号、规格、配置 | `company-profile/product-master.md` | 标「待核」，问主人或请客户确认 |
 | 交期、MOQ、样品政策、质保 | `caliber-table.md` | 不承诺；用「I'll confirm and get back to you」 |
 | 认证、检测报告 | `cert-master-table.md` 且有当次原件 | 一律标 `UNVERIFIED`，不说「我们有」 |

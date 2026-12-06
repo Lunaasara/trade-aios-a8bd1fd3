@@ -496,6 +496,11 @@ def ask(answers_file=None, raw_answers=None):
         if pk is not None and ed not in pk.get("editions", {}):
             errors.append(f"- 版本（edition）：只认 {'、'.join(pk.get('editions', {}))}，收到的是 {ed!r}")
         data["edition"] = ed
+        price_file = raw.get("price_file", "company-profile/price-tiers.md")
+        if not isinstance(price_file, str) or not price_file.strip() or any(c in price_file for c in ('\n', '\r', '\0')):
+            errors.append("- price_file：须为非空单行文件路径")
+        else:
+            data["price_file"] = price_file.strip()
         if errors:
             sys.exit("回答文件有以下问题，请一次改完再装：\n" + "\n".join(errors))
     else:
@@ -561,6 +566,7 @@ def ask(answers_file=None, raw_answers=None):
                         elif ans.lower() in NO_WORDS:
                             data[key] = "否"
                             break
+    data.setdefault("price_file", "company-profile/price-tiers.md")
     data["engines_list"] = [e.strip().lower() for e in re.split(r"[,，、\s]+", data["engines"]) if e.strip()]
     tasks = []
     for x in _split(data.get("tasks", "")):
@@ -700,8 +706,8 @@ class Writer:
             cur = _sha(path.read_bytes())
             side = path.with_name(path.name + ".new")
             if cur == _sha(data):
-                if side.exists():
-                    side.unlink()  # 正文已经是要装的这一版：.new 不管装的是哪一版都是废纸，清掉，清单随之归零
+                if side.exists() and side.read_bytes() == data:
+                    side.unlink()  # 仅清理与正文完全重复的稿件，唯一内容继续留存。
                 self.new[rel] = cur
                 return
             if side.exists() and _sha(side.read_bytes()) == cur:
@@ -741,36 +747,43 @@ class Writer:
         安全类＝os/kernel/ 下的规则文件：这类不合并，官方安全修复就永远不会生效。"""
         jpath = self.target / self.PENDING_JSON
         prev = {}
+        previous_files = set()
         if jpath.exists():
             try:
-                prev = {e["new_file"]: e.get("first_seen", "") for e in json.loads(jpath.read_text(encoding="utf-8"))}
+                previous = json.loads(jpath.read_text(encoding="utf-8"))
+                prev = {e["new_file"]: e.get("first_seen", "") for e in previous}
+                for e in previous:
+                    body, side = Path(e["file"]), Path(e["new_file"])
+                    if (body.is_absolute() or side.is_absolute() or ".." in body.parts
+                            or ".." in side.parts or body.parent != side.parent):
+                        continue
+                    # 旧版本曾把时间戳当正文；不继承这种错误映射。
+                    if re.search(r"\.\d{8}T\d{12}(?:-1)*$", body.name):
+                        continue
+                    if re.fullmatch(re.escape(body.name) + r"(?:\.\d{8}T\d{12}(?:-1)*)?\.new", side.name):
+                        previous_files.add(str(body))
             except (ValueError, KeyError, TypeError):
                 prev = {}
         today = _dt.date.today().isoformat()
-        # 只登记受管范围内的 .new（主人自己在业务目录放的同名文件不归升级管，别撑大计数）
-        candidates = []
-        osdir = self.target / "os"
-        if osdir.exists():
-            unmanaged = {osdir / "memory", osdir / "local"}  # 纠正卡与本机私密区从不产生 .new，主人自备同名文件不登记
-            candidates += [c for c in osdir.rglob("*.new") if not any(str(c).startswith(str(u) + "/") for u in unmanaged)]
+        # 先确定正文路径，再枚举它的每一份留存稿；不能把时间戳当正文文件名。
+        managed = set(self.old) | set(self.new) | previous_files | {rel for rel, _ in self.kept}
         seeds_manifest = json.loads((TEMPLATE_ROOT / "install/seeds/manifest.json").read_text(encoding="utf-8"))
         for entry in seeds_manifest.get("cards", []):
-            seed = self.target / entry["target"]
-            candidates += list(seed.parent.glob(seed.name + "*.new"))
-        candidates += [self.target / n for n in ("AGENTS.md.new", "CLAUDE.md.new", "meetings/README.md.new", "inbox/README.md.new")]
-        candidates += [self.target / ".gemini" / "settings.json.new"]  # Writer 写到 os/ 之外的受管文件也要登记（红队 P3-2）
-        deps = self.target / "departments"
-        if deps.exists():
-            candidates += list(deps.glob("*/README.md.new"))
-            co = deps / "内容运营"
-            if co.exists():
-                candidates += list(co.rglob("*.new"))
+            managed.add(entry["target"])
+        mappings = {}
+        for frel in sorted(managed):
+            original = self.target / frel
+            pattern = re.compile(re.escape(original.name) + r"(?:\.\d{8}T\d{12}(?:-1)*)?\.new$")
+            if original.parent.is_dir():
+                for side in original.parent.iterdir():
+                    if side.is_file() and pattern.fullmatch(side.name):
+                        mappings[str(side.relative_to(self.target))] = frel
+        mappings.update({side: rel for rel, side in self.kept})
         entries = []
-        for side in sorted(set(candidates)):
+        for srel, frel in sorted(mappings.items()):
+            side = self.target / srel
             if not side.is_file():
                 continue
-            srel = str(side.relative_to(self.target))
-            frel = srel[: -len(".new")]
             entries.append({
                 "file": frel,
                 "new_file": srel,
@@ -889,6 +902,8 @@ def _install(data: dict, target: Path, w: "Writer"):
         for src in sorted(_cp.rglob("*")):
             if not src.is_file() or "__pycache__" in src.parts:
                 continue
+            if src.name == "price-tiers.md" and data["price_file"] != "company-profile/price-tiers.md":
+                continue  # 自定义价目由主人管理，不复制到实例、不创建或改写外部文件。
             dst = target / "company-profile" / src.relative_to(_cp)
             if not dst.exists() and not dst.is_symlink():
                 dst.parent.mkdir(parents=True, exist_ok=True)
@@ -1139,7 +1154,7 @@ def _install(data: dict, target: Path, w: "Writer"):
     save["edition"] = data.get("edition", "trade")  # 版本要存下来，升级重跑保持外贸版
     (osdir / "answers.json").write_text(json.dumps(save, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     gi = target / ".gitignore"
-    rules = ["company-profile/", "SOUL.md",
+    rules = ["company-profile/", "SOUL.md", "outputs/",
              "os/memory/", "os/local/", "os/clients/", "os/profile/", "os/answers.json", "os/.installed-hashes.json", "os/.seeds-installed.json",
              "os/现状.md", "os/未完结账.md", "os/待补清单.md",
              "departments/*/*", "!departments/*/README.md", "meetings/*", "!meetings/README.md",
@@ -1185,7 +1200,7 @@ def to_overlay(target: Path, rel: str) -> int:
     ov.write_text(header + "\n".join(diff) + "\n```\n", encoding="utf-8")
     cur_p.write_bytes(official)
     side = cur_p.with_name(cur_p.name + ".new")
-    if side.exists():
+    if side.exists() and side.read_bytes() == official:
         side.unlink()
     w = Writer(target)
     w.new[rel] = _sha(official)
@@ -1261,7 +1276,7 @@ def main(argv=None) -> int:
     ap.add_argument("--answers", help="用 JSON 文件代替交互问答")
     ap.add_argument("--force", "--upgrade", dest="force", action="store_true",
                     help="在已有安装上重跑或升级：只更新你没改过的文件，改过的另存为 .new；纠正卡永不覆盖")
-    ap.add_argument("--ack-merge", metavar="REL", help="承认一份已逐字合进正文的合并：REL 是相对路径（如 os/kernel/closeout.md）；仅当正文与同名 .new 逐字一致时才更新账本、删 .new 并刷新待合并清单")
+    ap.add_argument("--ack-merge", metavar="REL", help="承认已逐字合进正文的合并：REL 是正文相对路径；按清单匹配普通或时间戳 .new，仅清理与正文完全一致的稿件")
     ap.add_argument("--to-overlay", metavar="REL", help="把一份改过的官方文件搬进覆盖层：正本恢复官方版，改法以差异草稿存进 os/local/overrides/，以后不再产生 .new（支持 os/kernel/、os/skills/、os/bin/）")
     a = ap.parse_args(argv)
     verify_package()
@@ -1269,20 +1284,25 @@ def main(argv=None) -> int:
     if a.ack_merge:
         rel = a.ack_merge.replace("\\", "/").lstrip("/")
         fpath = target / rel
-        spath = fpath.with_name(fpath.name + ".new")
         hpath = target / HASHES
-        if not (fpath.exists() and spath.exists() and hpath.exists()):
-            sys.exit(f"无法承认合并：{rel}、它的 .new 或升级账本缺了一样——先确认路径，或这份本来就没有待合并。")
-        if _sha(fpath.read_bytes()) != _sha(spath.read_bytes()):
-            sys.exit("无法承认合并：正文和 .new 不是逐字一致（这是挑着合的混合版）。混合版保持「你改过的」状态是保护：下次升级还会再给一份 .new 对比，不会冲掉你的挑法。")
+        if not (fpath.exists() and hpath.exists()):
+            sys.exit(f"无法承认合并：{rel} 或升级账本不存在，请确认正文路径。")
+        w = Writer(target)
+        w._write_pending_registry()
+        entries = json.loads((target / w.PENDING_JSON).read_text(encoding="utf-8"))
+        matching = [target / e["new_file"] for e in entries if e["file"] == rel
+                    and (target / e["new_file"]).read_bytes() == fpath.read_bytes()]
+        if not matching:
+            sys.exit("无法承认合并：正文与清单中的普通或时间戳 .new 均非逐字一致；混合版保留待处理，不删除任何留存稿。")
         hashes = json.loads(hpath.read_text(encoding="utf-8"))
         hashes[rel] = _sha(fpath.read_bytes())
         hpath.write_text(json.dumps(hashes, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
-        spath.unlink()
+        for spath in matching:
+            spath.unlink()
         w = Writer(target)
         w.new = dict(hashes)
         w._write_pending_registry()
-        print(f"已承认合并：{rel}（账本已推进、.new 已清掉、待合并清单已刷新）。下次升级会直接给你更新的版本，不会再拿这份当「你改过的」。")
+        print(f"已承认合并：{rel}（账本已推进，与正文相同的 {len(matching)} 份 .new 已清掉；其他唯一内容保留，清单已刷新）。")
         return 0
     if a.to_overlay:
         return to_overlay(target, a.to_overlay)
@@ -1347,7 +1367,7 @@ def main(argv=None) -> int:
         print("纠正记录从空开始：用的时候被纠正一次，就记一张卡，越用越懂你。")
         print("一周复盘的日期不按装机日算：上手第 6 步会把「一周复盘日期」写进 os/memory/onboarding.md；没有定时能力时，可按该日期设置本人日历提醒。没有定时任务的 AI 不会主动提醒你，复盘靠开工播报带出，或你想起来时说一句「上手复盘」。")
     print("系统自检放在 os/tests/：升级后或改完规矩，跟 AI 说一句「跑一次健康自检」就行（它会跑 os/tests/selfcheck.py 把结果念给你听）；里面还有 5 个注入自测场景，每月挑一个发给它，验它会不会被外面的话带偏。")
-    print("备份提醒：请将整个实例目录私密备份到加密盘或私有网盘，包含 company-profile/、os/clients/、os/memory/、os/local/、os/answers.json、两份隐藏账本、现状与待办、departments/、原始资料/ 及 outputs/。Git 默认忽略核心私密目录，不是完整备份；恢复按 docs/UPGRADE-AND-BACKUP.md 逐项核对。")
+    print("备份提醒：请将整个实例目录私密备份到加密盘或私有网盘，包含 company-profile/、os/clients/、os/memory/、os/local/、os/answers.json、两份隐藏账本、现状与待办、departments/、原始资料/ 及 outputs/。Git 默认忽略核心私密目录，不是完整备份；外部 price_file 价目另备份；恢复按安装包中的 docs/UPGRADE-AND-BACKUP.md 逐项核对。")
     print("还有一本账也要一起备份：os/.installed-hashes.json（升级账本）和 os/pending-merges.json/.md（待合并清单）。账本在，升级才分得清哪些文件是你改过的、最省事；万一丢了也不怕，重跑安装会走账本重建（现有文件全按你的版本保留、官方新版另存 .new，缺的照常补），只是每份都要逐份对比合并，多花功夫。")
     return 0
 

@@ -1,6 +1,6 @@
 ---
 name: ft-chat-reply
-description: "用于 WhatsApp 与微信的外贸客户即时聊天回复：先通读完整历史与客户卡，认账当前进度，只往外推一步并最多问一个问题。触发词：WhatsApp、微信、看一下消息、怎么回、回复一下、聊天截图、chat reply。不用它：正式开发信或长邮件去 ft-outreach-writing 或 ft-outreach-writing；阿里国际站 TM/询盘去 ft-inquiry-conversion；正式报价与 PI 去 ft-quotation-pi。"
+description: "用于 WhatsApp 与微信的外贸客户即时聊天回复：先通读完整历史与客户卡，认账当前进度，只往外推一步并最多问一个问题。触发词：WhatsApp、微信、看一下消息、怎么回、回复一下、聊天截图、chat reply。不用它：正式开发信或长邮件去 ft-outreach-writing；阿里国际站 TM/询盘去 ft-inquiry-conversion；正式报价与 PI 去 ft-quotation-pi。"
 ---
 
 读者：AI。
@@ -96,6 +96,7 @@ description: "用于 WhatsApp 与微信的外贸客户即时聊天回复：先�
 ## 判据与门槛
 
 1. **客户分级判据：按 trade-rules.md 第六节分别记录价值 A/B/C/D 和温度 T1–T5**：
+   - 价值看客户业务匹配、采购潜力与合作条件；温度看当前采购动作与推进证据。两轴各附来源；资料不足标待核，不把回复速度当价值，也不由价值推断温度。
 
 2. **发没发与球权判据**：
    - 球在谁看完整聊天与关联邮件的最后一条有效来往；以 WhatsApp/微信为主渠道的客户，邮箱长期静默不算逾期。
@@ -127,7 +128,7 @@ description: "用于 WhatsApp 与微信的外贸客户即时聊天回复：先�
 - 欠账与球权：我方欠——确认 260 台（示例，非真实）交期口径；客户欠——暂无；球在：我方
 
 【对客户草稿（可直接复制）】
-Thanks for confirming the 200-unit plan for CD-20. I'll check the exact production slot with our factory team and get back to you tomorrow—do you also need CE/EMC test files along with the timeline?
+Thanks for confirming the 260-unit plan for CD-20. I'll check the exact production slot with our factory team and get back to you tomorrow—do you also need CE/EMC test files along with the timeline?
 （中文大意与用途：先认账客户已定的 CD-20 与 260 台示例数量，对交期保持谨慎不直接拍板，只往前推一步并仅问 1 个是否需要同步配认证文件的问题，为 Example Hardware Tools Co.（虚构）推进下一轮资料准备。）
 
 【事实与规则核验】

@@ -4,6 +4,7 @@ import sys
 sys.dont_write_bytecode = True
 import json
 import re
+from datetime import date
 from decimal import Decimal
 from email.utils import getaddresses
 from pathlib import Path
@@ -39,21 +40,56 @@ def price_values(text):
 
 
 def registered_rows(text):
-    """价目表可用货币邻接金额，也可用明确的币种/单价两列。"""
+    """只采纳非演示、批准状态与适用字段齐全且未过期的表格行。"""
+    demo = r'示例|demo|非真实|演示|虚构|not\s+approved|未批准'
+    # 表格外的标记属于整个文件，不能被下一行的价格或“已批准”覆盖。
+    for line in text.splitlines():
+        stripped = line.strip()
+        # 标题、引用、注释或明确的状态声明继承到全文件；普通使用说明不作状态。
+        status_line = (stripped.startswith(('#', '>', '<!--'))
+                       or re.match(r'(?i)^(?:demo\b|not\s+approved\b|演示|示例|非真实|虚构|未批准|'
+                                   r'(?:数据状态|文件状态|status)\s*[:：]|本文件(?:是|为))', stripped))
+        if status_line and re.search(demo, stripped, re.I):
+            return
     columns = None
     for line in text.splitlines():
-        if re.search(r'示例|demo|非真实|演示|虚构', line, re.I):
+        if re.search(demo, line, re.I):
             continue
         cells = [c.strip() for c in line.strip().strip('|').split('|')]
-        if '币种' in cells and '单价' in cells:
-            columns = (cells.index('币种'), cells.index('单价'))
+        if '型号/配置' in cells:
+            columns = {name: i for i, name in enumerate(cells)}
+            continue
+        required = ('型号/配置', '数量条件', '贸易术语及地点', '批准状态', '有效期')
+        if not columns or any(name not in columns or columns[name] >= len(cells)
+                              or cells[columns[name]].strip('- :') in ('', '待核', '待确认', 'TBD', 'N/A')
+                              for name in required):
+            continue
+        if cells[columns['批准状态']].casefold() not in ('已批准', '已批', 'approved'):
+            continue
+        try:
+            if date.fromisoformat(cells[columns['有效期']]) < date.today():
+                continue
+        except ValueError:
             continue
         values = {(c, v) for c, v, _ in price_values(line)}
-        if columns and max(columns) < len(cells):
-            currency, amount = cells[columns[0]], cells[columns[1]]
+        if all(name in columns and columns[name] < len(cells) for name in ('币种', '单价')):
+            currency, amount = cells[columns['币种']], cells[columns['单价']]
             if re.fullmatch(CURRENCY, currency, re.I) and re.fullmatch(NUMBER, amount):
                 values.update((c, v) for c, v, _ in price_values(currency + ' ' + amount))
         yield line, values
+
+
+def price_text():
+    """只在 quote 模式调用；相对路径以实例根为基准，失败不回退旧价目。"""
+    answers = ROOT / 'os/answers.json'
+    config = json.loads(answers.read_text(encoding='utf-8')) if answers.exists() else {}
+    value = config.get('price_file', 'company-profile/price-tiers.md')
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError('price_file 必须为非空路径')
+    path = Path(value).expanduser()
+    if not path.is_absolute():
+        path = ROOT / path
+    return path.read_text(encoding='utf-8')
 
 
 def check(text, client=None, recipients=(), mode='inquiry'):
@@ -101,7 +137,11 @@ def check(text, client=None, recipients=(), mode='inquiry'):
             add(2, 'BLOCK', '询盘/聊天草稿不应含价格，报价走 ft-quotation-pi')
     else:
         # 只在报价模式打开价目；数字、数量或其他型号的价格均不能单独作依据。
-        rows = list(registered_rows(profile_text('price-tiers.md')))
+        try:
+            rows = list(registered_rows(price_text()))
+        except (OSError, UnicodeError, ValueError, TypeError, AttributeError):
+            rows = []
+            add(2, 'REVIEW', '配置的 price_file 无法读取或配置无效；未回退默认价目，请核对路径与文件')
         for draft_line in text.splitlines():
             models = [m for m in re.findall(MODEL, draft_line) if any(c.isdigit() for c in m)]
             for currency, value, label in price_values(draft_line):
@@ -110,7 +150,7 @@ def check(text, client=None, recipients=(), mode='inquiry'):
                     and (currency, value) in values
                     for row, values in rows) for model in models)
                 if not matched:
-                    add(2, 'REVIEW', '未找到同一行型号、币种与价格匹配，请核对已批价目：' + label)
+                    add(2, 'REVIEW', '未找到同一行型号、币种与价格匹配的有效已批记录；演示标记、批准状态、有效期及适用条件缺项均须复核：' + label)
         if detected:
             add(2, 'INFO', '仅做同行文本匹配；配置、数量档、贸易条件、有效期与批准状态仍须人审')
     products = profile_text('product-master.md')
@@ -146,9 +186,9 @@ def check(text, client=None, recipients=(), mode='inquiry'):
             add(3, 'REVIEW', '量化说法未找到出处，请核对证据：' + match.group(0))
 
     business = [
-        (r'\bin\s+\d+\s+(?:days?|weeks?)\b|\blead[ -]?time\b|交期', '交期：请核对 company-profile/caliber-table.md 的起算条件和当单排程'),
-        (r'\bpayment\b|\bT/T\b|\bL/C\b|\bdeposit\b|付款', '付款：请核对 company-profile/caliber-table.md 的适用条件和审批'),
-        (r'\bcertified\b|\b(?:CE|FCC|UL|RoHS|ISO|CB|UKCA|ETL)\b.{0,40}\bapproved\b|\bapproved\b.{0,40}\b(?:CE|FCC|UL|RoHS|ISO|CB|UKCA|ETL)\b|认证', '认证：请核对 company-profile/cert-master-table.md 与认证原件的型号、主体及范围'),
+        (r'\b(?:in|within)\s+\d+\s+(?:business\s+|working\s+)?(?:days?|weeks?)\b|\blead[\s-]*time\b|\bships?\b|交期', '交期：请核对 company-profile/caliber-table.md 的起算条件和当单排程'),
+        (r'\bpayment\b|\bT/T\b|\bL/C\b|\bdeposit\b|\bnet[\s-]*\d+\b|\bterms?\b|付款', '付款：请核对 company-profile/caliber-table.md 的适用条件和审批'),
+        (r'\bcertified\b|\b(?:CE|FCC|UL|RoHS|ISO|CB|UKCA|ETL)\b.{0,40}\b(?:approved|compliant|compliance|conform\w*)\b|\b(?:approved|compliant|compliance|conform\w*)\b.{0,40}\b(?:CE|FCC|UL|RoHS|ISO|CB|UKCA|ETL)\b|认证', '认证：请核对 company-profile/cert-master-table.md 与认证原件的型号、主体及范围'),
     ]
     for pattern, message in business:
         if re.search(pattern, text, re.I):
