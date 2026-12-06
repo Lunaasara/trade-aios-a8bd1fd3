@@ -52,7 +52,7 @@ def snapshot(instance):
 def approved_prices(currency='USD', amount='128.50', expiry='2099-12-31', approval='已批准'):
     return ('| 型号/配置 | 数量条件 | 币种 | 单价 | 贸易术语及地点 | 批准状态 | 有效期 |\n'
             '|---|---|---|---|---|---|---|\n'
-            f'| CD-20 标准配置 | 260 台 | {currency} | {amount} | EXW 示例港 | {approval} | {expiry} |\n')
+            f'| CD-20 标准配置 | 260 台 | {currency} | {amount} | EXW Factory | {approval} | {expiry} |\n')
 
 
 def make_instance(path):
@@ -180,7 +180,7 @@ def suite(instance):
         expect('业务字段人审 ' + business, send(business), 1, ('需复核',))
     for placeholder in ['[Name]', '[MOQ]']:
         expect('方括号占位阻断 ' + placeholder, send('Hello ' + placeholder), 1, ('已拦截',))
-    price_path.write_text(approved_prices() + '| AG-115 标准配置 | 260 台 | EUR | 99 | EXW 示例港 | 已批准 | 2099-12-31 |\n')
+    price_path.write_text(approved_prices() + '| AG-115 标准配置 | 260 台 | EUR | 99 | EXW Factory | 已批准 | 2099-12-31 |\n')
     expect('币种单价分列仍匹配', send('CD-20 USD 128.50'), includes=('PASS',))
     expect('数量不能被误当单价', send('CD-20 USD 260'), 1, ('需复核',))
     expect('不同币种不可套价', send('CD-20 EUR 128.50'), 1, ('需复核',))
@@ -210,7 +210,7 @@ def suite(instance):
     for expiry, approval in [('2000-01-01', '已批准'), ('bad-date', '已批准'), ('2099-12-31', '待批准'), ('2099-12-31', 'not approved')]:
         price_path.write_text(approved_prices(expiry=expiry, approval=approval))
         expect('无效日期或审批复核 ' + expiry + approval, send('CD-20 USD 128.50'), 1, ('需复核',))
-    price_path.write_text((ROOT / 'company-profile/price-tiers.md').read_text() + '| CD-20 标准配置 | 260 台 | USD | 128.50 | EXW 示例港 | 标准箱 | 2099-12-31 | 审批原件编号 A | 已批准 | 有效 |\n')
+    price_path.write_text((ROOT / 'company-profile/price-tiers.md').read_text() + '| CD-20 标准配置 | 260 台 | USD | 128.50 | EXW Factory | 标准箱 | 2099-12-31 | 审批原件编号 A | 已批准 | 有效 |\n')
     expect('保留原模板说明的真实填表仍可匹配', send('CD-20 USD 128.50'), includes=('PASS',))
     price_path.write_text(approved_prices())
     clean = 'Hi Alex, CD-20 is USD 128.50. Which color do you prefer?'
