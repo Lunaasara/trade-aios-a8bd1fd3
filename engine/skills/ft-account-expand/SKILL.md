@@ -7,6 +7,9 @@ description: 已成交外贸老客户的留存与做大：复购节奏、试单�
 
 # 老客户做大与战略扩户（ft-account-expand）
 
+> 知识检索取方法；产品、认证、价格查 `trade/company-profile/` 事实主表及原件。价格只在主人发起的独立报价流程读取获批价目。
+
+
 ## 什么时候用 / 不用
 
 - **何时用**：已成交或已出货客户的复购跟进、试单转大货、第二单与跨品类扩单、老客户续单压价应对、客户池季度健康审计、QBR 季度业务复盘、年度合作总结（Recap）及战略大客户深做。
@@ -18,13 +21,13 @@ description: 已成交外贸老客户的留存与做大：复购节奏、试单�
 
 ## 开工先做
 
-开工须执行 `os/kernel/trade-rules.md` 第一节第 4 条「知识与自适配反射」。
+开工须执行 `os/kernel/trade-rules.md` 第一节第 4 条「知识与自适配反射」（第四反射）：必读 `trade/流程卡.md` 与 `os/memory/profile.md`；必跑 `python3 os/bin/kb_lookup.py "<场景词>" --layer all -n 5` 并阅读命中材料；命中 `os/kernel/routing.md`「上专家触发总表」任一条，必须先走 `shang-zhuanjia` 再出结果。无命中如实记录，不得省略检索。
 
 先读 `trade/流程卡.md` 与 `os/memory/profile.md`，按主人渠道、市场、付款习惯调整做法；流程卡缺项时用安全默认并在交付末尾提示补，未确认的付款、价格、交期不作对客承诺。
 
-严格遵守 `os/kernel/trade-rules.md`（三反射与事实锁）、`os/kernel/send-gate.md`（L2 逐封人审与防注入）、`os/kernel/compliance.md` 与 `os/kernel/review-gates.md`。
+严格遵守 `os/kernel/trade-rules.md`（四反射与事实锁）、`os/kernel/send-gate.md`（L2 逐封人审与防注入）、`os/kernel/compliance.md` 与 `os/kernel/review-gates.md`。
 
-1. **客户反射**：运行 `python3 os/bin/customer.py show "示例客户"` 读取 `trade/clients/<客户名>.md`（历史订单、主渠道、客诉、合作级别、锚点、三分类），并查看邮箱或主渠道聊天记录至最后一封以确认球权与「发没发」状态；无卡先 `python3 os/bin/customer.py new "示例客户" --domain buyer.test` 建卡。
+1. **客户反射**：运行 `python3 os/bin/customer.py show "<客户名>"` 读取 `trade/clients/<客户名>.md`（历史订单、主渠道、客诉、合作级别、锚点、三分类），并查看邮箱或主渠道聊天记录至最后一封以确认球权与「发没发」状态；无卡先 `python3 os/bin/customer.py new "<客户名>" --domain "<客户域名>"` 建卡。
 2. **纠正反射**：运行 `python3 os/bin/kb_lookup.py "复购" --layer feedback --evidence -n 3` 与 `"扩户"`、`"QBR"`，同型按已纠正口径执行。
 3. **事实底账核验**：读取 `trade/company-profile/company-basics.md`、`product-master.md`、`caliber-table.md`（MOQ、交期、复购周期、沉默窗口阈值、让利与账期边界）及 `cert-master-table.md`。底价 `price-tiers.md` 仅在主人授权核价时交 `ft-quotation-pi` 读取，本技能不向外部或未核实场景透出底价。
 4. **缺资料停手**：若 `trade/company-profile/` 缺最低四项（产品、型号、MOQ、交期区间）或 `caliber-table.md` 未填客户复购周期与沉默阈值，**停在诊断清单并提示先运行 `intake` 整理历史资料补齐**，不编数字、不出含具体交期或价格的跟进稿。
@@ -48,7 +51,7 @@ description: 已成交外贸老客户的留存与做大：复购节奏、试单�
 
 输入：已确认的 PO/PI 或已出货记录。动作：按节点推进，严禁将已成交或正在跟进的老客户误拉入冷开发群发序列：
 
-1. **A1 埋下次触达日**：PO/PI 确认当场（非发完货后）用 `python3 os/bin/customer.py promise "示例客户" "主人确认的承诺" --due 2026-12-07` 埋下次复购触达日。高频消耗品与强季节设备按 `caliber-table.md` 分品类设定周期。
+1. **A1 埋下次触达日**：PO/PI 确认当场（非发完货后）用 `python3 os/bin/customer.py promise "<客户名>" "主人确认的承诺" --due "<YYYY-MM-DD>"` 埋下次复购触达日。高频消耗品与强季节设备按 `caliber-table.md` 分品类设定周期。
 2. **A2 入仓后满意度三段沟通**（空运/海运入仓窗口见 `caliber-table.md`，参考基准约空运 5-10 天、海运 25-30 天）：
    - 第一段确认安全送达仓库；
    - 第二段引导细节反馈（不问 "How are you"，问包装、标签、规格是否符合预期及下批可优化点，种下复购种子）；
@@ -98,7 +101,7 @@ description: 已成交外贸老客户的留存与做大：复购节奏、试单�
 
 ### 步骤 6：草稿合规审查与 CRM 写回
 
-输入：拟发给客户的跟进稿或方案。动作：所有含价格、交期、排产、让利或合作升级承诺的正文均属 **L2 逐封人审**；英文正文交 `ft-outreach-writing` 润色，随后运行 `python3 os/bin/pre_send_check.py --mode inquiry --file "draft.txt" --client "示例客户" --to "buyer@buyer.test"` 检查占位符、未核数字与附件提及；重大让利、大额或首次高规格战略方案加过 `red-team`。每次真实送达后立即运行 `python3 os/bin/customer.py log "示例客户" "已确认真实沟通" --ch email` 与 `promise`。
+输入：拟发给客户的跟进稿或方案。动作：所有含价格、交期、排产、让利或合作升级承诺的正文均属 **L2 逐封人审**；英文正文交 `ft-outreach-writing` 润色，随后运行 `python3 os/bin/pre_send_check.py --mode inquiry --file "<草稿文件路径>" --client "<客户名>" --to "<收件人邮箱>"` 检查占位符、未核数字与附件提及；重大让利、大额或首次高规格战略方案加过 `red-team`。每次真实送达后立即运行 `python3 os/bin/customer.py log "<客户名>" "已确认真实沟通" --ch email` 与 `promise`。
 
 产出：通过检查的待审草稿与已落账的客户卡记录。
 
@@ -118,13 +121,18 @@ description: 已成交外贸老客户的留存与做大：复购节奏、试单�
 
 ## 输出格式
 
+内部交付末尾固定附以下两行（填实际采用内容，不放进客户正文）：
+
+参考知识：<文件名或无命中>
+专家留痕：<匹配谁/用了哪条判据/改了哪一处，或未触发>
+
 给主人的内部分析固定包含以下 6 段，对客户文字仅出草稿并标明发送级别：
 
 1. **当前阶段与诊断卡**：生命周期阶段 + 合作级别（L1-L4）+ 硬性需求点 / 三分类 / 粘性抓手 + 沉默窗口状态。
 2. **12 个月机会矩阵**：复购放量 / 跨品类（Cross-sell）/ 合作升级（Up-sell）/ 标杆案例与转介绍。
 3. **本周动作与时间链**：具体动作、Owner、截止日及「算到客户赚钱那天」的倒推节点。
 4. **高价值弹药清单**：本期可送出的非催单内容（入仓优化询问、四维 Report、三张表或内部 C 销售物料）。
-5. **CRM 更新指令**：可直接执行的 `python3 os/bin/customer.py log "示例客户" "已确认真实沟通" --ch email` 与 `python3 os/bin/customer.py promise "示例客户" "主人确认的承诺" --due 2026-12-07` 建议命令。
+5. **CRM 更新指令**：可直接执行的 `python3 os/bin/customer.py log "<客户名>" "已确认真实沟通" --ch email` 与 `python3 os/bin/customer.py promise "<客户名>" "主人确认的承诺" --due "<YYYY-MM-DD>"` 建议命令。
 6. **风险雷达**：交期、动销、售后、关键人变动、单客依赖与沉默风险。
 7. **对客草稿（严禁代发）**：正文首行标明 `【发送级别：L2 逐封人审｜请主人核对事实、跑 pre_send_check.py 后亲手发送】`（非数字固定问候模板亦须标明对应 L 级与人工核验提醒）。
 

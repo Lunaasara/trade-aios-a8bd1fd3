@@ -3,9 +3,10 @@
 import sys
 sys.dont_write_bytecode = True
 import json
+import shutil
 from pathlib import Path
 from customer import ChineseParser
-from trade_common import ROOT, stamp, safe_name, inside, copy_new, digest, save_json, main_guard
+from trade_common import ROOT, stamp, safe_name, inside, copy_new, digest, save_json, main_guard, unique
 
 BASE = ROOT / 'os/inbox'
 
@@ -14,7 +15,6 @@ def item(ident):
     safe_name(ident)
     path = inside(BASE / 'pending' / ident, BASE / 'pending')
     data = json.loads((path / 'meta.json').read_text(encoding='utf-8'))
-    if data['status'] != 'pending': raise ValueError('此条已处理：' + data['status'])
     return path, data
 
 
@@ -45,7 +45,7 @@ def main():
         count = 0
         for path in sorted((BASE / 'pending').glob('*/meta.json')):
             d = json.loads(path.read_text(encoding='utf-8'))
-            if d['status'] == 'pending':
+            if d['status'] in ('pending', 'processing'):
                 count += 1; print(f"{d['id']} | {d['source']} | {d['time']} | {d['original_name']}")
         print(f'待处理 {count} 项')
     else:
@@ -57,9 +57,31 @@ def main():
             dest = inside(a.to)
             if BASE.resolve() == dest or BASE.resolve() in dest.parents: raise ValueError('入库目标不能仍是收件门')
             if dest.is_dir(): dest = dest / safe_name(d['original_name'])
-            dst = copy_new(payload, dest)
-            receipt.update(target=str(dst.relative_to(ROOT)), sha256=digest(dst))
+            requested = str(dest.relative_to(ROOT))
+            if d['status'] in ('processing', 'accepted'):
+                if d.get('requested_target') != requested:
+                    raise ValueError('此条已处理或处理中，重试目标不得改变')
+                dst = inside(d['target'])
+            elif d['status'] == 'pending':
+                dst = unique(dest)
+                d.update(status='processing', requested_target=requested,
+                         target=str(dst.relative_to(ROOT)), processing_time=stamp())
+                # 先保存条目 ID、固定目标、原哈希与处理中状态，失败时不做复制。
+                save_json(folder / 'meta.json', d)
+            else:
+                raise ValueError('此条已处理：' + d['status'])
+            if dst.exists():
+                if not dst.is_file() or digest(dst) != d['sha256']:
+                    raise ValueError('处理中目标内容不一致，保留现场，拒绝覆盖或另建副本')
+            else:
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                with payload.open('rb') as source, dst.open('xb') as target:
+                    shutil.copyfileobj(source, target)
+                if digest(dst) != d['sha256']:
+                    raise ValueError('复制校验失败，保留现场等待核实')
+            receipt.update(time=d['processing_time'], target=d['target'], sha256=d['sha256'])
         else:
+            if d['status'] != 'pending': raise ValueError('此条已处理或处理中：' + d['status'])
             if not a.reason.strip(): raise ValueError('拒绝理由不能为空')
             receipt['reason'] = a.reason
         save_json(BASE / 'receipts' / (a.id + '.json'), receipt)

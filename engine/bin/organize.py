@@ -3,12 +3,11 @@
 import sys
 sys.dont_write_bytecode = True
 import csv
-import itertools
 import json
 import shutil
 from pathlib import Path
 from customer import ChineseParser
-from trade_common import ROOT, TEXT_SUFFIXES, stamp, digest, inside, unique, copy_new, save_json, main_guard
+from trade_common import ROOT, read_document, stamp, digest, inside, unique, copy_new, save_json, main_guard
 
 DESTINATIONS = {'客户': 'trade/clients/原始资料', '产品': 'trade/company-profile/产品资料',
                 '报价': 'trade/outputs/quotes/历史资料', '单证': 'trade/outputs/单证',
@@ -30,23 +29,15 @@ def scan(folder):
             continue
         if p.name.startswith(('_归位建议-', '_归位日志-')):
             continue
-        head = ''
-        # Also inspect extensionless UTF-8 text; never treat binary payload as text.
-        with p.open('rb') as f:
-            sample = f.read(4096)
-        try:
-            sample.decode('utf-8-sig')
-            is_text = b'\0' not in sample
-        except UnicodeDecodeError:
-            is_text = False
-        if is_text or p.suffix.lower() in TEXT_SUFFIXES:
-            with p.open(encoding='utf-8', errors='replace') as f:
-                head = ''.join(itertools.islice(f, 30))
+        content, _, warning = read_document(p)
+        head = '\n'.join(content.splitlines()[:30])
+        if warning:
+            print(f'{p.name}：{warning}')
         text = (str(p.relative_to(folder)) + '\n' + head).casefold()
         scores = {k: sum(text.count(w) for w in words) for k, words in WORDS.items()}
         cat = max(scores, key=scores.get) if max(scores.values()) else '待定'
         rows.append(dict(source=str(p), category=cat, destination=DESTINATIONS[cat] + '/' + p.name,
-                         reason='文件名与文本前30行关键词推测，待主人确认', sha256=digest(p), confirmed='no'))
+                         reason='文件名与提取文本前30行关键词推测，待主人确认' + ('；' + warning if warning else ''), sha256=digest(p), confirmed='no'))
     out = inside('trade/原始资料/_归位建议-' + stamp() + '.csv', ROOT / 'trade')
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open('x', newline='', encoding='utf-8-sig') as f:

@@ -7,6 +7,9 @@ description: "外贸业务总入口：自动定性自然语言请求、聊天截
 
 # 销售总入口（ft-sales-router）
 
+> 知识检索取方法；产品、认证、价格查 `trade/company-profile/` 事实主表及原件。价格只在主人发起的独立报价流程读取获批价目。
+
+
 ## 什么时候用 / 不用
 
 ### 什么时候用
@@ -20,12 +23,12 @@ description: "外贸业务总入口：自动定性自然语言请求、聊天截
 
 ## 开工先做
 
-开工须执行 `os/kernel/trade-rules.md` 第一节第 4 条「知识与自适配反射」。
+开工须执行 `os/kernel/trade-rules.md` 第一节第 4 条「知识与自适配反射」（第四反射）：必读 `trade/流程卡.md` 与 `os/memory/profile.md`；必跑 `python3 os/bin/kb_lookup.py "<场景词>" --layer all -n 5` 并阅读命中材料；命中 `os/kernel/routing.md`「上专家触发总表」任一条，必须先走 `shang-zhuanjia` 再出结果。无命中如实记录，不得省略检索。
 
 先读 `trade/流程卡.md` 与 `os/memory/profile.md`，按主人渠道、市场、付款习惯调整做法；流程卡缺项时用安全默认并在交付末尾提示补，未确认的付款、价格、交期不作对客承诺。
 
 1. **首用底盘检查**：核查 `trade/company-profile/` 是否存在且至少具备最低四项（产品、型号、起订量、交期区间，见 `os/kernel/trade-rules.md`）。新同行首次使用若未达最低四项，立即停在无数字提示，列出缺项并引导先用 `intake` 从旧目录册、报价表或旧邮件抽取 `product-master.md` 与 `caliber-table.md` 草稿。
-2. **三反射启动**：命中真实客户名、公司名、域名或邮箱时，依 `os/kernel/trade-rules.md` 先执行 `python3 os/bin/customer.py show "示例客户"`（无卡即用 `python3 os/bin/customer.py new "示例客户" --domain buyer.test` 建卡，严禁凭记忆或相似公司名猜），再查邮箱收件与已发至线程最后一封；涉对客文案或主人习惯交付前，先跑 `python3 os/bin/kb_lookup.py "<场景词>" --layer feedback --evidence -n 3`。
+2. **四反射启动**：命中真实客户名、公司名、域名或邮箱时，依 `os/kernel/trade-rules.md` 先执行 `python3 os/bin/customer.py show "<客户名>"`（无卡即用 `python3 os/bin/customer.py new "<客户名>" --domain "<客户域名>"` 建卡，严禁凭记忆或相似公司名猜），再查邮箱收件与已发至线程最后一封；涉对客文案或主人习惯交付前，先跑 `python3 os/bin/kb_lookup.py "<场景词>" --layer feedback --evidence -n 3`。
 3. **混合任务事实预检**：对客落字前锁定必需事实来源——收件人身份（`trade/clients/<客户名>.md`）、精确型号（`trade/company-profile/product-master.md`）、已批商务参数（`trade/company-profile/caliber-table.md`）、认证原件（`trade/company-profile/cert-master-table.md`）。读询盘会话严禁读取 `trade/company-profile/price-tiers.md`（见 `os/kernel/send-gate.md` 权限分离）。
 4. **本地产品事实先核查**：客户询问规格、材质、配置、参数时，先核对客户 SKU 与我方型号，查 `product-master.md`、规格书、说明书或订单原件；不得只翻邮件和客户卡就建议转技术团队，或先写"将向技术团队确认"的占位回复。
 
@@ -54,12 +57,12 @@ description: "外贸业务总入口：自动定性自然语言请求、聊天截
 
 5. **渐进任务分配与扇出控制**
    - 输入：放行的路由包与 `depth_route`。
-   - 动作：凭技能定位选**1 个主技能＋最多 2 个辅助技能**；加载超过 3 个技能正文须写出对应可直接交付产出的单行理由，严禁读遍技能树才拒单。涉重大模糊决策（仅限升级档）时可调用 `shang-zhuanjia` 提炼 2–4 个实用视角，严禁角色扮演。
+   - 动作：凭技能定位选**1 个主技能＋最多 2 个辅助技能**；加载超过 3 个技能正文须写出对应可直接交付产出的单行理由，严禁读遍技能树才拒单。命中上专家触发总表（含重大模糊决策）时必须调用 `shang-zhuanjia` 提炼 2–4 个实用视角，严禁角色扮演。
    - 产出：主/辅技能执行结论与对客初稿。
 
 6. **外发收口、安全门检查与落卡回读**
    - 输入：下游交付件。
-   - 动作：对客正式书面英文终稿交 `ft-outreach-writing` 收口（即时通讯交 `ft-chat-reply`，平台询盘交 `ft-inquiry-conversion`），严格遵守 `os/kernel/compliance.md` 与 `os/kernel/send-gate.md`。发前跑 `python3 os/bin/pre_send_check.py --mode inquiry --file "draft.txt" --client "示例客户" --to "buyer@buyer.test"`；报价、首封大客户、合同等 L2 高风险件另过 `red-team`（见 `os/kernel/review-gates.md`）。实质互动或拍板后，将状态增量交 `ft-crm-system` 记卡并回读核验，无变化则不制造时间线噪音。
+   - 动作：对客正式书面英文终稿交 `ft-outreach-writing` 收口（即时通讯交 `ft-chat-reply`，平台询盘交 `ft-inquiry-conversion`），严格遵守 `os/kernel/compliance.md` 与 `os/kernel/send-gate.md`。发前跑 `python3 os/bin/pre_send_check.py --mode inquiry --file "<草稿文件路径>" --client "<客户名>" --to "<收件人邮箱>"`；报价、首封大客户、合同等 L2 高风险件另过 `red-team`（见 `os/kernel/review-gates.md`）。实质互动或拍板后，将状态增量交 `ft-crm-system` 记卡并回读核验，无变化则不制造时间线噪音。
    - 产出：合规、经核验的最终交付物。
 
 ## 判据与门槛
@@ -112,6 +115,11 @@ description: "外贸业务总入口：自动定性自然语言请求、聊天截
 
 ## 输出格式
 
+内部交付末尾固定附以下两行（填实际采用内容，不放进客户正文）：
+
+参考知识：<文件名或无命中>
+专家留痕：<匹配谁/用了哪条判据/改了哪一处，或未触发>
+
 1. **常规直给（`direct_clear`）**：给主人看保持极简——1 行当前真相与球权、1 行最佳动作；需要回复时附 2–4 句英文草稿＋中文用途，注明发送级别（`L0 / L1 / L2`），不打印 8 字段包与内部回执。
 2. **升级分析或混合复杂任务**：给主人看用中文按以下结构输出：
    - **结论**：一句话定性任务、当前状态与球权（注明盲区）。
@@ -134,7 +142,7 @@ description: "外贸业务总入口：自动定性自然语言请求、聊天截
 
 - **向上下游专岗交出**：当前有效的 8 字段客户上下文包（严禁附带内部 `truth_receipt`）、`depth_route` 档位、事实锁与缺口清单（`NEEDS_INPUT` / `UNVERIFIED`）、已命中的纠正卡摘要、以及所属 `L0 / L1 / L2` 发送门要求。
 - **路由落点**：按上述对照表交给对应唯一主技能（及至多 2 个辅助技能）；涉认证与标签必先落 `ft-cert-quality`；对客正式书面英文终稿统一收口于 `ft-outreach-writing`（即时聊天收口于 `ft-chat-reply`，平台询盘收口于 `ft-inquiry-conversion`）；L2 高风险交付在发送前交 `red-team` 与 `pre_send_check.py`。
-- **闭环回流**：任何真实触点或核心决策落地后，立即交 `ft-crm-system` 调用 `python3 os/bin/customer.py log "示例客户" "已确认真实沟通" --ch email` / `promise` 写卡并回读核验。
+- **闭环回流**：任何真实触点或核心决策落地后，立即交 `ft-crm-system` 调用 `python3 os/bin/customer.py log "<客户名>" "已确认真实沟通" --ch email` / `promise` 写卡并回读核验。
 
 ## 外贸工具与挂件分工（v0.2）
 ft-sales-router 仍是总入口。批量获客、来发信平台操作、群发与跟进计划 → laifaxin-leadgen；铺 B2B 平台背书 → b2b-platforms；单客深挖背调 → ft-prospect-diligence；单封开发信与回复 → ft-outreach-writing。询盘、报价、谈判、合同、跟单、售后、CRM 使用对应 ft-* 技能。

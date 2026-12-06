@@ -49,7 +49,7 @@ python3 install/setup.py --target ~/my-trade-os --upgrade
 python3 os/bin/organize.py scan "/path/to/old-folder"
 python3 os/bin/organize.py apply "trade/原始资料/已确认建议.csv"
 python3 os/bin/profile_extract.py
-python3 os/bin/inbox.py add --source "手机AI" --text "待核结论"
+python3 os/bin/inbox.py add --source "<来源AI>" --text "<待核结论>"
 python3 os/bin/inbox.py list
 python3 os/bin/kb_lookup.py "询盘" --layer all --evidence -n 5
 python3 os/bin/pi_make.py "order.json"

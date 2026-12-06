@@ -13,7 +13,7 @@ owner: 原维护者
 
 # 产品线
 
-> 一个客户可能有多条产品线，目标市场、买家角色、话术常常不同。**仍只开一个客户目录**（同一付款方、同一批发送账号、同一个去重池、同一套合规约束），用本文件按产品线拆维度，不要给同一客户开多个 `clients/<slug>/`。
+> 一个客户可能有多条产品线，目标市场、买家角色、话术常常不同。**仍只开一个客户目录**（同一付款方、同一批发送账号、同一个去重池、同一套合规约束），用本文件按产品线拆维度，不要给同一客户开多个 `trade/campaigns/<slug>/`。
 
 ## ID 关系
 
@@ -25,8 +25,8 @@ owner: 原维护者
 
 查询关系：
 
-1. 先用客户 ID 找客户目录：`clients/<client-slug>/`。
-2. 再读产品总表：`clients/<client-slug>/products.md`。
+1. 先用客户 ID 找客户目录：`trade/campaigns/<client-slug>/`。
+2. 再读产品总表：`trade/campaigns/<client-slug>/products.md`。
 3. 从产品总表找到产品 ID 和产品索引路径：`products/<product-id>/index.md`。
 4. 进入单产品索引看已开发客群、campaign、模板计划、效果和下一步。
 
@@ -34,7 +34,7 @@ owner: 原维护者
 
 ## 放置边界
 
-客户相关产品资料和日志都留在 `clients/<client-slug>/` 内，但职责不同：
+客户相关产品资料和日志都留在 `trade/campaigns/<client-slug>/` 内，但职责不同：
 
 | 层级 | 文件 | 放什么 | 不放什么 |
 |---|---|---|---|
@@ -44,7 +44,7 @@ owner: 原维护者
 | 战役明细 | `campaigns/<campaign>/` | 本轮 plan、segments、copy、send-log、review | 其他产品或其他客户的实验 |
 | 效果诊断 | `effect-diagnosis.md` | 效果不好时的根因、证据、样本量、改进实验 | 未经证据支持的全局判断 |
 
-原则：`products.md` 负责“有哪些产品”，单产品索引负责“这个产品现在做得怎么样”，日志负责“当时具体做了什么”。任何客户私有产品事实默认不进全局 `wiki/`；只有脱敏、复核、证明跨客户可复用后，才升为全局规律。
+原则：`products.md` 负责“有哪些产品”，单产品索引负责“这个产品现在做得怎么样”，日志负责“当时具体做了什么”。任何客户私有产品事实默认不进全局 `os/knowledge/`；只有脱敏、复核、证明跨客户可复用后，才升为全局规律。
 
 不要把单产品索引当成流水账或资料仓库：它只保留能指导下一次开发的摘要、指标、判断和反查路径。官网截图、客户原始产品资料、完整邮件线程、联系人明细和导出名单不进入产品索引；能入库的原始材料放 `raw/`，联系人和名单按隐私规则留在平台或受控位置。
 
@@ -52,7 +52,7 @@ owner: 原维护者
 
 | 客户 slug | 产品 ID | 全局产品键 | 名称 | 目标市场 | 核心卖点 | 对应 ICP | 产品索引 | 状态 |
 |---|---|---|---|---|---|---|---|---|
-| `client-a` | `prod-a` | `client-a/prod-a` | 待补 | 待补 | 待补 | `icp/icp.md` 的 A 段 / `icp/icp-prod-a.md` | `products/prod-a/index.md` | exploring |
+| `<client-slug>` | `<product-id>` | `<client-slug>/<product-id>` | 待补 | 待补 | 待补 | `icp/icp.md` 的 A 段 / `icp/icp-<product-id>.md` | `products/<product-id>/index.md` | exploring |
 
 > 产品 ID 用 `prod-` 开头的短 slug（如 `prod-led`、`prod-cnc`）。战役和名单引用时优先写全局产品键 `<client-slug>/<product-id>`；客户目录内部表格可简写产品 ID。
 > 同一客户内产品 ID 和全局产品键都必须唯一；发现产品拆分或合并时，更新原行和产品索引，不要新增一条同 ID 的第二入口。
@@ -63,7 +63,7 @@ owner: 原维护者
 每个正在开发的产品都要有一个产品索引；仅在 `products.md` 里登记、还没有实际开发动作的备选产品，可以先不建完整索引。
 
 ```text
-clients/<client-slug>/products/<product-id>/index.md
+trade/campaigns/<client-slug>/products/<product-id>/index.md
 ```
 
 创建方式：复制 `products/_template/index.md`，把产品 ID、ICP、campaign、标签/视图、模板/计划、发送效果、收件箱反馈和下一步填进去。

@@ -21,11 +21,11 @@ owner: 原维护者
 
 | 字段 | 内容 |
 |---|---|
-| 客户 slug | client-a |
+| 客户 slug | <client-slug> |
 | 产品/产品线 | 待补 |
-| 产品 ID | prod-a |
-| 全局产品键 | client-a/prod-a |
-| 产品索引 | products/prod-a/index.md |
+| 产品 ID | <product-id> |
+| 全局产品键 | <client-slug>/<product-id> |
+| 产品索引 | products/<product-id>/index.md |
 | campaign | - |
 | 来发信账号/空间 | 待补（只写别名，不写凭证） |
 | 预期来发信用户 ID | 待补 |
@@ -177,7 +177,7 @@ owner: 原维护者
 
 ## AI 评分闸门
 
-真实点击 `AI评分`、`开始评分` 或 `立即获取名单` 前，必须先把下表全部填为 `pass`，并运行 `python3 ops/laifaxin-ai-rating-readiness.py clients/<slug> --fail-if-not-ready`。任何一项是 `fail` / `待补` / 空值，本轮只能停在 `ai_rating_preflight` 或 `ai_rating_blocked_by_empty_product_profile`，不能写 `rating_task_created`、`scored` 或 `points_deducted`。
+真实点击 `AI评分`、`开始评分` 或 `立即获取名单` 前，必须先把下表全部填为 `pass`，逐项核对证据与当前平台回读，并记录核验人、时间和证据指针；本壳未提供自动评分 readiness 检查器，不得声称脚本已通过。任何一项是 `fail` / `待补` / 空值，本轮只能停在 `ai_rating_preflight` 或 `ai_rating_blocked_by_empty_product_profile`，不能写 `rating_task_created`、`scored` 或 `points_deducted`。
 
 | 闸门 | 预期证据 | 实际证据 | 结果 |
 |---|---|---|---|
@@ -225,7 +225,7 @@ owner: 原维护者
 - 如果 campaign 已结束但产品索引未回填，先补 `products/<product-id>/index.md` 的 campaign 索引、效果快照、收件箱/询盘反馈和下一步，再把状态改为 `done`。
 - 如果产品总表或产品索引已把当前产品标为 `archived`，`run-state.md` 不能继续保持 `ready` / `running` / `paused`；必须先切换到新的产品键，或把 run-state 收口到 `blocked` / `needs-human` 并说明恢复前置条件。
 - 如果 `run-state.md` 是 `ready` / `running`，对应产品生命周期只能是 `exploring` / `running`；若产品是 `candidate` / `paused` / `needs-human` / `done` / `archived`，必须先恢复产品状态或停止续跑。
-- 如果 `clients/README.md` 把客户标为 `archived` / `done`，本文件不能是 `ready` / `running` / `paused`；如果客户标为 `paused`，本文件不能是 `running`。
+- 如果 本项目 `brief.md` 的项目状态字段 把客户标为 `archived` / `done`，本文件不能是 `ready` / `running` / `paused`；如果客户标为 `paused`，本文件不能是 `running`。
 
 ## 今日账本指针
 
@@ -240,9 +240,9 @@ owner: 原维护者
 
 ---
 
-## laifaxin-outreach-e2e Skill State（schema-mapped · BLOCK-6 fix 2026-07-04 · BLOCK-22 消歧 round 3）
+## 本地执行状态字段（来源步骤映射）
 
-> **本 section 是 skill dot-path 权威源** · 每字段与 `references/schema/run-state.schema.json` 一一对应 · fresh AI 走 skill 各 Step 时**先写本 section · 再镜像到上方通用表**
+> 本节保留来源的字段与步骤编号用于记录，不依赖未随包提供的 schema 或 laifaxin-outreach-e2e 技能。实际执行按 `os/skills/ft-sales-router/SKILL.md` 分流；先更新本节对应字段，再同步上方通用表。
 >
 > **BLOCK-22 双写规则**（2026-07-04 round 3）：
 >
@@ -250,7 +250,7 @@ owner: 原维护者
 > |---|---|---|
 > | `account_pointers.uid` | 「当前指针·预期来发信用户 ID」line 30-31 | Skill Step 0 写完 skill section 后 · 立即镜像到通用表 |
 > | `platform_pointers.sequence_id` | 「标签、视图和平台指针·智能跟进计划」 | Skill Step 6 · 双写 |
-> | `platform_pointers.sequence_status` | 「当前指针·当前智能跟进计划」（例 `sequence:12345 · active`）| Skill Step 7 · 双写 |
+> | `platform_pointers.sequence_status` | 「当前指针·当前智能跟进计划」（例 `sequence:<sequence-id> · active`）| Skill Step 7 · 双写 |
 > | `platform_pointers.save_task_ids` | 「当前指针·当前保存任务」 | Skill Step 4 · 双写 |
 > | `platform_pointers.template_ids`（含 count） | 「标签、视图和平台指针·智能跟进计划·模板池 count」 | Skill Step 5 · 双写 |
 > | `gates.blocker_verify_raw_path` | 「L3 提交/激活闸门·已批准模板 / 停止条件」 | Skill Step 7.5 · 双写 |

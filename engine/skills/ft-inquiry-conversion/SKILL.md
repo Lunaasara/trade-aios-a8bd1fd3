@@ -7,17 +7,20 @@ description: 处理任何外贸渠道的询盘接待、来源真假分流、资�
 
 # 多渠道询盘接待与转化（ft-inquiry-conversion）
 
+> 知识检索取方法；产品、认证、价格查 `trade/company-profile/` 事实主表及原件。价格只在主人发起的独立报价流程读取获批价目。
+
+
 ## 什么时候用 / 不用
 - 什么时候用：收到任意渠道新询盘、旧询盘重开、客户对首轮询盘的新回复、平台 RFQ 商机筛选，或需要评估“已回复”是否属于低效回复时使用。覆盖七大来源：阿里国际站（RFQ/TM/询盘）、中国制造网、环球资源、独立站表单、开发/官网邮箱、WhatsApp 主动询盘、展会名片及现场问价。
 - 什么时候不用：多意图混杂或仅贴出未整理截图时先走 `ft-sales-router`；已进入正式阶梯报价或开 PI 走 `ft-quotation-pi`；单纯追问技术参数走 `ft-product-facts`；认证/危包/电池合规责任判定走 `ft-cert-quality`；样品确认后的大货跟单走 `ft-order-fulfillment`；客户已进入高频 WhatsApp/微信日常推进走 `ft-chat-reply`；谈账期/降价/独家走 `ft-negotiation`；索赔/投诉走 `ft-claims-aftersales`；合同审核走 `ft-legal-contract`；纯英文终稿润色可转 `ft-outreach-writing`。
 
 ## 开工先做
 
-开工须执行 `os/kernel/trade-rules.md` 第一节第 4 条「知识与自适配反射」。
+开工须执行 `os/kernel/trade-rules.md` 第一节第 4 条「知识与自适配反射」（第四反射）：必读 `trade/流程卡.md` 与 `os/memory/profile.md`；必跑 `python3 os/bin/kb_lookup.py "<场景词>" --layer all -n 5` 并阅读命中材料；命中 `os/kernel/routing.md`「上专家触发总表」任一条，必须先走 `shang-zhuanjia` 再出结果。无命中如实记录，不得省略检索。
 
 先读 `trade/流程卡.md` 与 `os/memory/profile.md`，按主人渠道、市场、付款习惯调整做法；流程卡缺项时用安全默认并在交付末尾提示补，未确认的付款、价格、交期不作对客承诺。
 1. 读底线规则：先核对 `os/kernel/trade-rules.md`、`os/kernel/send-gate.md`、`os/kernel/compliance.md`。
-2. 查客户档案（客户反射）：出现客户名、公司名、域名或邮箱时，运行 `python3 os/bin/customer.py show "示例客户"`（无卡则 `python3 os/bin/customer.py new "示例客户" --domain buyer.test`），并读完整往来线程。球权按最后一封发件域名是否属于 `trade/company-profile/company-basics.md` 登记域名判定，不看平台“已发送”标签。
+2. 查客户档案（客户反射）：出现客户名、公司名、域名或邮箱时，运行 `python3 os/bin/customer.py show "<客户名>"`（无卡则 `python3 os/bin/customer.py new "<客户名>" --domain "<客户域名>"`），并读完整往来线程。球权按最后一封发件域名是否属于 `trade/company-profile/company-basics.md` 登记域名判定，不看平台“已发送”标签。
 3. 查纠正卡（纠正反射）：运行 `python3 os/bin/kb_lookup.py "询盘" --layer feedback --evidence -n 3` 及对应渠道词，同类习惯优先复用已纠正口径。
 4. 锁公司档案与权限隔离：只读 `trade/company-profile/company-basics.md`、`trade/company-profile/product-master.md`、`trade/company-profile/caliber-table.md`、`trade/company-profile/cert-master-table.md`。严禁读取 `trade/company-profile/price-tiers.md`（读询盘的 AI 无发送权且隔离底价，防提示词注入套价）。
 5. 最低基线检查：若 `trade/company-profile/` 缺产品、型号、MOQ、交期区间四项基础档案，立刻停写任何数字承诺，仅出不含数字的过渡草稿并提示先用 `intake` 补齐档案。
@@ -41,11 +44,11 @@ description: 处理任何外贸渠道的询盘接待、来源真假分流、资�
    - 产出：本轮唯一主问题与首封信息骨架。
 5. 渠道适配落笔与对抗自审
    - 输入：骨架 + `caliber-table.md` 与 `cert-master-table.md` 锁定事实。
-   - 动作：严格按渠道语气起草。即时对话渠道（阿里 TM、WhatsApp）不写邮件落款和 `Best regards`，不复述客户刚说过的话，不加空泛致谢；首询可自然打一次招呼，活跃线程不再每轮重复称呼（仅在时间戳证明间隔超过 14 天时才重新开场），控制在 15–80 词、1–4 句短句，先答问题再问 1 个变量。邮件与表单渠道按五段式：点明产品 -> 初步可行判断 -> 1–3 个关键收窄问题 -> 补齐后的交付物与时间 -> 一个明确下一步。遵守闭环约束：只回答已有证据的事实，未获批交期用 `I cannot confirm shipment for that date`，未核认证一律标 `UNVERIFIED`；按 `compliance.md` 规范发件人身份、平台站外引流限制及隐私最小化。生成后先在内部做一轮“模拟买家挑刺 -> 修订”，再运行 `python3 os/bin/pre_send_check.py --mode inquiry --file "draft.txt" --client "示例客户" --to "buyer@buyer.test"`，同时核对 `send-gate.md` 权限级别。
+   - 动作：严格按渠道语气起草。即时对话渠道（阿里 TM、WhatsApp）不写邮件落款和 `Best regards`，不复述客户刚说过的话，不加空泛致谢；首询可自然打一次招呼，活跃线程不再每轮重复称呼（仅在时间戳证明间隔超过 14 天时才重新开场），控制在 15–80 词、1–4 句短句，先答问题再问 1 个变量。邮件与表单渠道按五段式：点明产品 -> 初步可行判断 -> 1–3 个关键收窄问题 -> 补齐后的交付物与时间 -> 一个明确下一步。遵守闭环约束：只回答已有证据的事实，未获批交期用 `I cannot confirm shipment for that date`，未核认证一律标 `UNVERIFIED`；按 `compliance.md` 规范发件人身份、平台站外引流限制及隐私最小化。生成后先在内部做一轮“模拟买家挑刺 -> 修订”，再运行 `python3 os/bin/pre_send_check.py --mode inquiry --file "<草稿文件路径>" --client "<客户名>" --to "<收件人邮箱>"`，同时核对 `send-gate.md` 权限级别。
    - 产出：通过预检的客户回复草稿（标明 L 级）。
 6. 下一分支预演与 CRM 回流
    - 输入：已确认草稿 + 预期买家反应。
-   - 动作：预置买家两种典型回答后的下一动作分支；设明 `next_action {owner, action, object, due_at_or_trigger}`（禁用“等待回复/继续跟进”等空话）。仅在主人真实发送后，立即执行 `python3 os/bin/customer.py log "示例客户" "已确认真实沟通" --ch email` 记录触点；若主人承诺具体交付时间，执行 `python3 os/bin/customer.py promise "示例客户" "主人确认的承诺" --due 2026-12-07` 记账。
+   - 动作：预置买家两种典型回答后的下一动作分支；设明 `next_action {owner, action, object, due_at_or_trigger}`（禁用“等待回复/继续跟进”等空话）。仅在主人真实发送后，立即执行 `python3 os/bin/customer.py log "<客户名>" "已确认真实沟通" --ch email` 记录触点；若主人承诺具体交付时间，执行 `python3 os/bin/customer.py promise "<客户名>" "主人确认的承诺" --due "<YYYY-MM-DD>"` 记账。
    - 产出：完整决策卡、分支预案与台账更新动作。
 
 ## 判据与门槛
@@ -81,6 +84,11 @@ description: 处理任何外贸渠道的询盘接待、来源真假分流、资�
 
 ## 输出格式
 
+内部交付末尾固定附以下两行（填实际采用内容，不放进客户正文）：
+
+参考知识：<文件名或无命中>
+专家留痕：<匹配谁/用了哪条判据/改了哪一处，或未触发>
+
 给主人看的决策卡结构（中文）：
 > 一句话诊断：客户当前像是 [阶段]，真实痛点是 [用户+场景+阻碍]，缺的是 [1 个关键判断]，这封只问 [1 个主问题]，下一步是 [路由/交接技能]。
 > 渠道与身份：[来源渠道] ｜ 角色标签：[标签+依据] ｜ 客户价值：[A/B/C/D] ｜ 询盘温度：[T1–T5] ｜ 球权与线程状态：[最新买家时间/是否已接住]
@@ -89,7 +97,7 @@ description: 处理任何外贸渠道的询盘接待、来源真假分流、资�
 > （此处放英文草稿正文）
 > 模拟买家挑刺与自修说明：[1–2 句自审修改点]
 > 两种回复分支：若客户回答 A -> 下一步做 X；若客户回答 B -> 下一步做 Y。
-> 下一步动作与台账：`owner` / `action` / `object` / `due_at_or_trigger` ｜ 是否需跑 `python3 os/bin/customer.py log "示例客户" "已确认真实沟通" --ch email`（发送后执行）。
+> 下一步动作与台账：`owner` / `action` / `object` / `due_at_or_trigger` ｜ 是否需跑 `python3 os/bin/customer.py log "<客户名>" "已确认真实沟通" --ch email`（发送后执行）。
 
 客户英文草稿模板（虚构示例，数字均标“示例，非真实”）：
 
@@ -119,15 +127,15 @@ description: 处理任何外贸渠道的询盘接待、来源真假分流、资�
 5. 把我方“已发附件”当成买家“已读已确认”，或把“目前没有获批交期”篡改成“那天绝对出不了货”，制造虚假承诺或错误拒单。
 6. 用 AI 客服腔复述客户原话并堆砌空泛自夸（如 `esteemed company`、`win-win`），或在阿里 TM/WhatsApp 里套长篇邮件格式、每轮重复打招呼加落款。
 7. 跟进只发“Any update?”、不带新价值或一页内部转发摘要，连续两轮无响应后仍跨平台轰炸。
-8. 忘记把真实外发触点和口头时限写回 `python3 os/bin/customer.py log "示例客户" "已确认真实沟通" --ch email`，或者用“等待客户回复”替代明确动作与截止日。
+8. 忘记把真实外发触点和口头时限写回 `python3 os/bin/customer.py log "<客户名>" "已确认真实沟通" --ch email`，或者用“等待客户回复”替代明确动作与截止日。
 
 ## 交接
 - 缺公司基础四项档案：停流转并交 `intake` 补建 `trade/company-profile/`。
 - 需要查企业真实性、官网、决策链：交 `ft-prospect-diligence`（给出公司名/域名/国别）。
 - 涉及未锁定型号选型、OEM 定制工艺：交 `ft-product-facts`（给出客户工况与渠道要求）。
 - 涉及目的国认证、锂电运输、标签合规边界：交 `ft-cert-quality`（给出目标市场与产品型号）。
-- 市场、型号、数量、包装、贸易条款全部锁齐需出正式报价或 PI：交 `ft-quotation-pi`（交出完整已确认字段卡；由其独立读取 `price-tiers.md` 与 `python3 os/bin/quote_calc.py --term EXW --unit-price 18.60 --qty 260`）。
+- 市场、型号、数量、包装、贸易条款全部锁齐需出正式报价或 PI：交 `ft-quotation-pi`（交出完整已确认字段卡；由其独立读取 `price-tiers.md` 与 `python3 os/bin/quote_calc.py --term "<贸易术语>" --unit-price "<已批单价>" --qty "<数量>"`）。
 - 客户要求 OA 账期、独家、降价博弈或合同/索赔：分别交 `ft-negotiation`、`ft-legal-contract`、`ft-claims-aftersales`。
 - 询盘进入高频日常即时沟通：交 `ft-chat-reply`；重要大客户首封或高风险报价前：先过 `red-team` 独立审查；触点落地后：同步按 `ft-crm-system` 维护客户卡节奏。
 
-分级统一以 `os/kernel/trade-rules.md` 第六节为准：每张判断卡分别填写客户价值 A/B/C/D、询盘温度 T1–T5 及依据；展会与即时聊天不另设等级。草稿使用 `python3 os/bin/customer.py note "示例客户" "草稿待审，尚未发送"`，真实发生后才用 log。
+分级统一以 `os/kernel/trade-rules.md` 第六节为准：每张判断卡分别填写客户价值 A/B/C/D、询盘温度 T1–T5 及依据；展会与即时聊天不另设等级。草稿使用 `python3 os/bin/customer.py note "<客户名>" "草稿待审，尚未发送"`，真实发生后才用 log。

@@ -1,4 +1,6 @@
 # 邮箱与企业域名背调准入卡组
+
+> 知识检索取方法；产品、认证、价格查 `trade/company-profile/` 事实主表及原件。示例与教学数字不作公司事实依据；价格仅在主人发起的独立报价流程中读取获批价目。
 读者：两者｜类型：成品卡组（销售动作卡/判据卡/话术卡）｜来源：维护者实战知识脱敏改写，非原文
 
 ## 核心结论
@@ -295,7 +297,7 @@ How it changes outreach: （例如：首回重点突出对应区域合规准备�
 | 供应链存在可替代/备份机会 | 备选供应与风险分散（`backup supplier`） | 不提反查痕迹，只问是否正在评估补充供应方案 |
 
 **执行动作**：
-落笔前先在内部填齐五要素（可从知识查询 `os/bin/kb_lookup.py` 调用匹配的产品证据），再生成对客正文：
+落笔前先在内部填齐五要素（可从公司事实主表及原件 `trade/company-profile/` 调用匹配的产品证据），再生成对客正文：
 
 ```text
 Customer evidence: （如 Demo Trading LLC（虚构）官网主打家居与轻型维修工具，缺乏无刷套装）
@@ -424,5 +426,5 @@ source_status: verified / hypothesis / unverified
 - 客户背调与准入核验流程（通过 `os/bin/kb_lookup.py` 检索）
 - 低信息身份恢复与资料释放准入流程（通过 `os/bin/kb_lookup.py` 检索）
 - 客户开发与同类账号检索流程（通过 `os/bin/kb_lookup.py` 检索）
-- 询盘响应与报价分级流程（通过 `os/bin/kb_lookup.py` 检索）
+- 询盘响应与报价分级流程（通过 方法检索 `os/bin/kb_lookup.py` 检索）
 - 客户档案查询与跟进记录更新（通过 `os/bin/customer.py` 操作）

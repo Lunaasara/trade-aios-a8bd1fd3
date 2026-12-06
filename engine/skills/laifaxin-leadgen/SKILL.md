@@ -10,6 +10,16 @@ updated: 2026-12-03
 owner: 贸知事
 ---
 
+## 本系统优先规则（读者：AI）
+
+先读 `os/kernel/send-gate.md`，再执行本技能及其 references、开工卡和恢复流程。自动向作者反馈、授权继承、不再逐次问用户等来源条款在本系统中一律改为：**生成草稿＋主人逐次确认**。
+
+- 反馈、开发信、平台消息及补发均先展示收件人、正文、附件和预计费用；主人逐次确认前不提交、不启用发送计划。确认仍受发送闸限制，L2 内容由主人亲手发送。
+- 安装、账号连接、旧授权、备份恢复、通道恢复、目标数量或历史工作流程不构成本次发送许可。无本次确认只记「草稿待确认」，不得自动补发、自动反馈或以未叫停代替同意。
+- 事实分流：知识检索取方法；产品、认证、价格查 `trade/company-profile/` 事实主表及原件，报价价目仅在独立报价流程读取。
+- 第四反射强制前置：按 `os/kernel/trade-rules.md` 第一节第 4 条执行，开工先读 `trade/流程卡.md` 与 `os/memory/profile.md`，必跑 `python3 os/bin/kb_lookup.py "<场景词>" --layer all -n 5`（将 `<场景词>` 换成本轮真实场景）；再核对 `os/kernel/routing.md` 的「上专家触发总表」，命中即走 `shang-zhuanjia`，不得跳过。
+- 客户分级只用两个独立字段：价值 `A/B/C/D` ＋ 温度 `T1–T5`；依据当前证据分别判断，未核实留待核，不把 AI 匹配分、背调深度、实验 A/B 或执行权限类别充作客户等级。
+
 # 来发信获客技能 · 地图层（SKILL.md）
 
 开工须执行 `os/kernel/trade-rules.md` 第一节第 4 条「知识与自适配反射」。
@@ -258,7 +268,7 @@ flowchart TD
 | `A4`、`B3` | A4 背调双源＋痛点卡、B3 联系方式五类兜底页面 | `references/leadgen.md#LG-RESEARCH` |
 | `B1`–`B2`、`B4`–`B8` | 官网邮箱必入联系人、电话必存、备注补建、融合备注先保全、保存后完善、补全三层、复合标签格式 | `references/leadgen.md#LG-SAVE-VERIFY` |
 | `C1`–`C4` | 发信昵称核对代改、通知双绑引导、读码代办链（原维护者 2026-11-19 定）、默认联系人标签引导 | `references/onboarding-wizard.md#OB-GUIDE-BASE` |
-| `D1`–`D2`、`C-1`–`C-4` | 接口异常自探与自动反馈、遇问题双通道提单、四类异常留证与反馈账本 | `references/governance.md#GOV-FEEDBACK-CHAIN` |
+| `D1`–`D2`、`C-1`–`C-4` | 接口异常自探与反馈草稿审批、遇问题双通道提单、四类异常留证与反馈账本 | `references/governance.md#GOV-FEEDBACK-CHAIN` |
 | `F1`、`F2` | F1 每日主动开发定时任务（首日 1,000 封地板＋先算账硬闸）；F2 建站每日更新定时任务（跨技能登记，原引建站技能 §八，【待解析·跨技能外部目标】） | `references/operations.md#OP-REVIEW-F1`；F2 见 `references/section-resolution/current.md#SR-RULES` |
 | `G1`–`G2` | G1 效果归因闭环五纪律、G2 退订归因（禁复活与反向拓客） | `references/operations.md#OP-REVIEW-F1` |
 | `H1`–`H4` | 开工资料采集提炼、读历史开发信边界、卖家档案双落真源、排除项双落一致 | `references/onboarding-wizard.md#OB-GUIDE-BASE` |

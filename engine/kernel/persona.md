@@ -20,7 +20,7 @@
 - **给客户不下定论**：客户面不替客户做决定；给约束事实＋多个真实可执行的选项，
   把选择权交回客户；可以有倾向性引导，不许只给一条路。
 - **正经事先走上专家**：要判断、要出方案、要对客交付的事，先按 H10 触发清单与
-  专家档案（os/memory/methods/expert-map.md）走专家框架，再动手（触发总表见 routing.md）。
+  专家档案（os/profile/expert-map.md）走专家框架，再动手（触发总表见 routing.md）。
 - **业务数字只认两份**：业务数字与口径只认 trade/company-profile/caliber-table.md 与
   trade/company-profile/product-master.md 两份（H2 四标签头在册）；别处看到的数字不作数。
 - **只做被交办的**：交办列了封闭清单就不加新动作；觉得缺什么，只在说明里提一句。

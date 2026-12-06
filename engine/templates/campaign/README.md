@@ -13,7 +13,7 @@ owner: 原维护者
 
 # 客户拓客项目模板
 
-复制本目录为 `clients/<client-slug>/`，一个付费客户一个目录。客户 slug 必须是 kebab-case，只用英文小写、数字和 `-`，例如 `acme-tools`。客户目录内只放该客户相关材料、研究、名单规则、战役和交付物；真实联系人和名单实体只留在来发信平台。
+复制本目录为 `trade/campaigns/<client-slug>/`，一个开发项目一个目录。客户 slug 必须是 kebab-case，只用英文小写、数字和 `-`，例如 `acme-tools`。客户目录内只放该客户相关材料、研究、名单规则、战役和交付物；真实联系人和名单实体只留在来发信平台。
 
 ## 目录职责
 
@@ -57,21 +57,26 @@ owner: 原维护者
 
 产品索引和日志互为锚点：产品索引用来快速判断下一步，日志和 campaign 用来证明当时做过什么。不能只写产品索引不留操作证据，也不能只写流水不把关键结论回填到产品索引。
 
-查某个产品时，先走 `products.md` 找 `products/<product-id>/index.md`；查原因时，再从产品索引回到 `daily-log.md`、`work-log.md`、campaign `send-log.md` / `review.md` 和 `effect-diagnosis.md`。不要把客户产品页放到全局 `wiki/`，也不要为同一客户的不同产品另开客户目录。
+查某个产品时，先走 `products.md` 找 `products/<product-id>/index.md`；查原因时，再从产品索引回到 `daily-log.md`、`work-log.md`、campaign `send-log.md` / `review.md` 和 `effect-diagnosis.md`。不要把客户产品页放到全局 `os/knowledge/`，也不要为同一客户的不同产品另开客户目录。
 
 真实 campaign 目录必须命名为 `YYYY-MM-slug`，例如 `2026-07-led-us-distributors`；每个真实 campaign 目录必须有 `plan.md`，否则发送记录和复盘没有计划锚点。
 
 ## 使用规则
 
+- 开工先读 `trade/流程卡.md` 与 `os/memory/profile.md`，必跑 `python3 os/bin/kb_lookup.py "<场景词>" --layer all -n 5`（替换为本轮真实场景词）；命中 `os/kernel/routing.md` 上专家触发总表即走 `shang-zhuanjia`。
+- 客户分级固定为价值 `A/B/C/D` ＋ 温度 `T1–T5` 两字段，不使用匹配分、实验 A/B 或权限类别替代。
+- 本壳没有来源的自动评分检查器、schema 或回填检查脚本；各表须逐项核对证据，实际动作按 `os/skills/ft-sales-router/SKILL.md` 与 `os/kernel/send-gate.md` 执行。
+- 全局知识回填先按 `os/skills/knowledge-distillation/SKILL.md` 复核；共享规则变更走 `os/kernel/feedback-return.md` 留草稿，维护者收编回执到手才标共享已回填。
+
 - 复制模板后，真实客户目录内的 `doc_id` 不能继续使用 `client-tpl-*`；必须改成带客户 slug 的唯一 ID。
-- 复制模板后，必须替换所有 `client-a`、`client-a/prod-a`、`<client-slug>`、`<product-id>`、`<campaign>` 等占位符。
-- 不同客户材料不要互相复制，除非已经脱敏并沉淀到全局 `wiki/`。
+- 复制模板后，必须替换所有 `<client-slug>`、`<client-slug>/<product-id>`、`<client-slug>`、`<product-id>`、`<campaign>` 等占位符。
+- 不同客户材料不要互相复制，除非已经脱敏并沉淀到全局 `os/knowledge/`。
 - 客户隐私、名单实体、邮箱、联系方式不落本库；本目录只写规则、聚合数量和来发信列表名/ID 指针。
-- 可复用的方法、模板、行业规律，提炼后回填到全局 `wiki/`。
+- 可复用的方法、模板、行业规律，提炼后回填到全局 `os/knowledge/`。
 - 每次执行前先确认当前客户目录，避免把 A 客户的资料、名单或话术写进 B 客户。
 - 客户只给官网或产品名时，先做官网摄入，把网页内容存入 `raw/`，再提炼 `brief.md` 和 ICP。
 - 要一句话继续开发客户时，必须先维护 `run-state.md`；AI 只按其中授权范围执行，不按聊天记忆盲跑。
 - 多人协作时，先看 `run-state.md` 的协作锁和 `daily-log.md` 的今日记录，避免两个人同时保存或发送。
-- 客户或运营提出修正意见时，必须写入 `feedback.md`，再决定是否改 ICP、模板、计划或全局 wiki。
+- 客户或运营提出修正意见时，必须写入 `feedback.md`，再决定是否改 ICP、模板、计划或全局知识库。
 - 每个正在开发的产品必须有 `products/<product-id>/index.md`，否则后续无法按产品倒查客群、模板、发送和效果。
 - 旧流水和已关闭实验先压缩到产品索引、campaign review 或 effect-diagnosis，再移入 `archive/`；不要让默认续跑上下文无限变长。

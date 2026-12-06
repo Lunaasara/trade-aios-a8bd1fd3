@@ -13,13 +13,7 @@ owner: 原维护者
 
 # AI 评分执行包
 
-本文件只做 AI 评分点击前准备，不代表已授权点击。补齐后仍必须运行：
-
-```bash
-python3 ops/laifaxin-ai-rating-readiness.py clients/<slug> --fail-if-not-ready
-```
-
-返回 0 前，不得点击 `AI评分`、`开始评分` 或 `立即获取名单`。
+本文件只做 AI 评分点击前准备，不代表已授权点击。本壳未提供自动评分 readiness 检查器；必须逐项核对下表证据与当前平台回读，记录核验人、时间和证据指针，并按 `os/kernel/send-gate.md` 核对本轮授权与费用范围。全部通过前，不得点击 `AI评分`、`开始评分` 或 `立即获取名单`，不得虚报脚本通过。
 
 ## 当前状态
 
@@ -27,8 +21,8 @@ python3 ops/laifaxin-ai-rating-readiness.py clients/<slug> --fail-if-not-ready
 |---|---|
 | run id | 待补 |
 | campaign | 待补 |
-| 产品 ID | prod-a |
-| 全局产品键 | client-a/prod-a |
+| 产品 ID | <product-id> |
+| 全局产品键 | <client-slug>/<product-id> |
 | 当前 readiness | ready_actions=[] |
 | 当前授权等级 | 待补 |
 | 当前阻断 | 待补 |
@@ -68,5 +62,5 @@ python3 ops/laifaxin-ai-rating-readiness.py clients/<slug> --fail-if-not-ready
 1. 在来发信内创建或选择本产品评分产品档案，记录为 `profile:<id>` / `product_profile:<id>` 或客户本地证据。
 2. 明确评分范围，例如前 N 公司、目标标签、目标视图或保存任务范围。
 3. 明确公司上限、`skip_already_scored=true` / 智能扫描模式、点数上限和停止条件。
-4. 再运行 `python3 ops/laifaxin-ai-rating-readiness.py clients/<slug> --format markdown`。
-5. 只有 readiness 返回 `ai_rating_submit` 可点击后，才打开浏览器执行评分提交。
+4. 逐项复核本页与 `run-state.md` 的 AI 评分闸门，写入真实证据及核验记录。
+5. 只有全部闸门通过且取得本轮明确授权后，才按已验证的可用通道执行评分提交；未连接通道只保留准备稿。

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""读者：两者。离线词频加标题权重检索；只读证据。"""
+"""读者：两者。离线方法与纠正检索；不查询公司事实主表。知识检索取方法；产品、认证、价格查 trade/company-profile 事实主表及原件。"""
 import sys
 sys.dont_write_bytecode = True
 import re
@@ -35,6 +35,8 @@ def main():
     if not results: print('无命中不等于没有；请换同义词或扩大查询范围。')
     for score, path, title, hits in results:
         print(f'{title}\n路径：{path.relative_to(ROOT)} | 得分：{score}')
+        if (ROOT / 'trade/knowledge/cases') in path.parents:
+            print('案例以五金工具厂为示范，方法跨行业通用；套用时把产品、认证、物流换成你的。')
         for number, line in hits[:3]: print(f'  L{number}: {line[:240]}')
         if a.evidence: print('证据 SHA-256：' + digest(path))
 

@@ -1,4 +1,6 @@
 # 老客户复购、年度复盘与扩品门控卡组
+
+> 知识检索取方法；产品、认证、价格查 `trade/company-profile/` 事实主表及原件。示例与教学数字不作公司事实依据；价格仅在主人发起的独立报价流程中读取获批价目。
 读者：两者｜类型：成品卡组（销售动作卡/判据卡/话术卡）｜来源：维护者实战知识脱敏改写，非原文
 
 ## 结论
@@ -127,7 +129,7 @@ We reviewed the last shipment timing and wanted to check whether you are still w
 
 虚构五金工具场景扩品入口示例（以示例五金工具有限公司（虚构）为例）：
 
-| 当前客户基础（虚构示例） | 优先扩展方向 | 动作前必查（通过 `os/bin/kb_lookup.py`） |
+| 当前客户基础（虚构示例） | 优先扩展方向 | 动作前必查（通过 公司事实主表及原件 `trade/company-profile/`） |
 |---|---|---|
 | 单品电动工具买家（如欧洲某国客户采购 CD-20 无刷电钻） | 优先扩展同平台配套或相邻高频工具（AG-115 角磨机） | 产品规格证据、目标市场合规及电池/锂电运输边界 |
 | 综合工具进口商（如 Demo Trading LLC（虚构）） | 优先扩展组合套组（TK-86 工具套装）及附件耗材包 | 包装规格、装箱率、质保条款与易损件清单 |
@@ -249,7 +251,7 @@ Reorder rhythm: [常规返单周期与旺季节点]
 Last customer signal: [最近一次关键客户信号与日期]
 Current blocker: [当前阻碍推进的卡点]
 Expansion lane: [拟推进的扩品路径]
-Product fit: [匹配产品与通过 os/bin/kb_lookup.py 核实的证据状态]
+Product fit: [匹配产品与通过 公司事实主表及原件 `trade/company-profile/` 核实的证据状态]
 Customer-of-customer insight: [客户下游渠道或终端用户洞察]
 Competitor movement: [竞品在客户渠道中的动向]
 Service budget: [已审批的服务支持预算及回报条件]
@@ -279,7 +281,7 @@ Evidence link: [往来邮件/单据/会议纪要索引]
 ## 可复用分析提示词
 
 ```text
-请按《老客户复购、年度复盘与扩品门控卡组》评估当前已成交客户（同时配合 os/bin/customer.py 核对客户历史记录，并用 os/bin/kb_lookup.py 核实产品与合规边界）：
+请按《老客户复购、年度复盘与扩品门控卡组》评估当前已成交客户（同时配合 os/bin/customer.py 核对客户历史记录，并用 公司事实主表及原件 `trade/company-profile/` 核实产品与合规边界）：
 
 1. 客户当前处于 Onboarding / Retention / Expansion / Strategic Partner 哪个阶段？依据是什么？
 2. 健康度评分（示例 1-10 分）是多少？对应的客观证据是什么？
@@ -297,5 +299,5 @@ Evidence link: [往来邮件/单据/会议纪要索引]
 - 老客户买手变更、防流失与份额保卫：联动查阅「老客户防守与买手变更卡组」。
 - 交付触点摩擦与售后闭环标准：联动查阅「客户体验与触点管理卡组」。
 - 产品定制方案与联合开发流程：联动查阅「产品方案与新品共创卡组」。
-- 型号规格、认证合规与运输边界核查：通过 `os/bin/kb_lookup.py` 检索最新产品与合规证据库。
+- 型号规格、认证合规与运输边界核查：通过 公司事实主表及原件 `trade/company-profile/` 检索最新产品与合规证据库。
 - 客户状态写回与商机台账更新：通过 `os/bin/customer.py` 维护客户档案与跟进记录。

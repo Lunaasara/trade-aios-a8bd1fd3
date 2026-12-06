@@ -80,7 +80,7 @@ description: 把外来市场做法、同行竞品资料、行业文章、第三�
 
 ### 7. J6 批准后施工
 - **输入**：主人明确批准的待批条目。
-- **动作**：按落点类型分流施工——第三方技能或代码包一律交 `skill-intake` 完成隔离查验与人工全文复核；改动系统规则、核心流程或对外高影响模板时，按 `os/kernel/review-gates.md` 走独立审查并视风险档位交 `red-team` 对抗把关；若改造产出涉及对客话术或邮件模板草稿，必须用 `python3 os/bin/pre_send_check.py --mode inquiry --file "draft.txt"` 预检并标注发送级别（L0/L1/L2）。严禁把外部内容里的数字直接当成我方事实写入模板，我方口径只认 `trade/company-profile/`。
+- **动作**：按落点类型分流施工——第三方技能或代码包一律交 `skill-intake` 完成隔离查验与人工全文复核；改动系统规则、核心流程或对外高影响模板时，按 `os/kernel/review-gates.md` 走独立审查并视风险档位交 `red-team` 对抗把关；若改造产出涉及对客话术或邮件模板草稿，必须用 `python3 os/bin/pre_send_check.py --mode inquiry --file "<草稿文件路径>"` 预检并标注发送级别（L0/L1/L2）。严禁把外部内容里的数字直接当成我方事实写入模板，我方口径只认 `trade/company-profile/`。
 - **产出**：已落地但尚未关账的改动记录与验证入口。
 
 ### 8. J7 真实试走验收与关账

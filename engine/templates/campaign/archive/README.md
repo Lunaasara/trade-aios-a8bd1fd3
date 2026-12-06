@@ -13,7 +13,7 @@ owner: 原维护者
 
 # 归档目录
 
-本目录只放冷存材料：已压缩进产品索引、campaign review、effect-diagnosis 或全局 wiki 后，仍需保留但不应出现在默认续跑上下文里的旧明细。
+本目录只放冷存材料：已压缩进产品索引、campaign review、effect-diagnosis 或全局知识库 后，仍需保留但不应出现在默认续跑上下文里的旧明细。
 
 ## 可归档
 

@@ -325,6 +325,12 @@ def suite(instance):
         commands.update(re.findall(r'^(python3 os/bin/(?:pre_send_check|customer|quote_calc)\.py[^\n]*)$', content, re.M))
     for command in sorted(commands):
         parts = shlex.split(command)
+        # 文档占位符必须用隔离测试实例的真实值填入，不能把模板日期交给日期解析器。
+        placeholders = {'<客户名>': '示例客户', '<客户域名>': 'buyer.test',
+                        '<YYYY-MM-DD>': future, '<草稿文件路径>': 'draft.txt',
+                        '<收件人邮箱>': 'buyer@buyer.test', '<贸易术语>': 'EXW',
+                        '<已批单价>': '18.60', '<数量>': '260'}
+        parts = [placeholders.get(value, value) for value in parts]
         result = run(instance, Path(parts[1]).stem, *parts[2:])
         verify('技能命令参数有效：' + command, result.returncode in (0, 1), result.stdout + result.stderr)
 
@@ -577,6 +583,48 @@ def external_price_suite(work):
 
 
 def main():
+    import check_docs_cmds
+    commands, command_errors = check_docs_cmds.check()
+    verify('文档 os/bin 命令全部存在', commands > 0 and not command_errors, '\n'.join(command_errors))
+    for path in sorted((ROOT / 'engine/skills').glob('ft-*/SKILL.md')):
+        text = path.read_text(encoding='utf-8')
+        output = text.split('## 输出格式\n', 1)[-1].split('\n## ', 1)[0]
+        verify('知识反射与固定留痕 ' + path.parent.name,
+               'os/kernel/trade-rules.md' in text and '第四反射' in text and
+               '参考知识：<文件名或无命中>' in output and
+               '专家留痕：<匹配谁/用了哪条判据/改了哪一处，或未触发>' in output and
+               '三反射' not in text and '必跑' in text)
+    # 用码点构造禁止词，避免回归测试自身把禁词写回发布仓。
+    banned = [bytes(values) for values in ((77, 73, 84), (67, 67, 32, 66, 89),
+              (67, 114, 101, 97, 116, 105, 118, 101, 32, 67, 111, 109, 109, 111, 110, 115))]
+    banned.append(''.join(map(chr, (35768, 21487, 35777, 65306, 20195, 30721))).encode())
+    violations = []
+    for directory, dirs, files in os.walk(ROOT, followlinks=False):
+        dirs[:] = [d for d in dirs if d not in ('.git', '.tmp-test') and not (Path(directory) / d).is_symlink()]
+        for name in files:
+            path = Path(directory) / name
+            if path.is_symlink():
+                continue
+            if any(token in path.read_bytes() for token in banned):
+                violations.append(str(path.relative_to(ROOT)))
+    verify('全仓禁止许可词零命中（含生成源与发布包）', not violations, ', '.join(violations))
+    for skill in ('laifaxin-leadgen', 'b2b-platforms'):
+        folder = ROOT / 'engine/skills' / skill
+        entry = (folder / 'SKILL.md').read_text()
+        front = entry.split('## 本系统优先规则', 1)[-1].split('\n# ', 1)[0]
+        verify('挂件入口先过发送闸 ' + skill,
+               '## 本系统优先规则' in entry and 'os/kernel/send-gate.md' in front and '生成草稿＋主人逐次确认' in front)
+        verify('挂件优先规则含第四反射 ' + skill,
+               '第四反射' in front and 'os/kernel/trade-rules.md' in front)
+        import hashlib
+        manifest = json.loads((folder / 'vendor-manifest.json').read_text())
+        verify('挂件本地适配指纹有效 ' + skill, all(
+            hashlib.sha256((folder / e['path']).read_bytes()).hexdigest() == e['installed_sha256']
+            for e in manifest))
+    for rel in ('course-methods/cm-62.md', 'cases/case-01.md', 'playbooks/pb-51.md'):
+        text = (ROOT / 'engine/knowledge' / rel).read_text()
+        verify('事实查询不再交给方法检索 ' + rel,
+               'trade/company-profile/' in text and 'kb_lookup.py' not in text)
     test_root = ROOT / '.tmp-test'
     test_root.mkdir(exist_ok=True)
     try:
@@ -591,8 +639,14 @@ def main():
             inst = Path(tmp)
             expect('v0.2 工具测试真实安装', subprocess.run([sys.executable, '-B', str(ROOT / 'install/setup.py'), '--answers', str(ROOT / 'examples/trade-answers.example.json'), '--target', str(inst)], capture_output=True, text=True, timeout=120))
             v02_suite.suite(sys.modules[__name__], inst)
+            import review_regressions
+            review_regressions.inbox_suite(sys.modules[__name__], inst)
+            import redteam_regressions
+            redteam_regressions.suite(sys.modules[__name__], inst)
         with tempfile.TemporaryDirectory(dir=test_root, prefix='trade-v02-migrate-') as tmp:
             v02_suite.migration_suite(sys.modules[__name__], Path(tmp))
+        with tempfile.TemporaryDirectory(dir=test_root, prefix='trade-flow-reconfigure-') as tmp:
+            review_regressions.flow_suite(sys.modules[__name__], Path(tmp))
         with tempfile.TemporaryDirectory(dir=test_root, prefix='trade-external-price-') as tmp:
             external_price_suite(Path(tmp))
         with tempfile.TemporaryDirectory(dir=test_root, prefix='trade-writer-recovery-') as tmp:

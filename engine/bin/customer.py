@@ -13,7 +13,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[2]
 CLIENTS = ROOT / 'trade' / 'clients'
-COMMITMENTS = ROOT / 'os' / 'memory' / 'commitments.md'
+PROMISES = ROOT / 'os' / 'memory' / 'commitments.md'
 FIELDS = 'name domain country channel stage ball next_action next_due last_touch do_not_contact'.split()
 CHANNELS = 'email whatsapp wechat alibaba linkedin phone meeting tradeshow other'.split()
 STAGES = 'lead inquiry quoted sample negotiation won repeat lost dormant'.split()
@@ -170,8 +170,8 @@ def table_cells(line):
 
 
 def append_promise(name, promise, due):
-    COMMITMENTS.parent.mkdir(parents=True, exist_ok=True)
-    text = COMMITMENTS.read_text(encoding='utf-8') if COMMITMENTS.exists() else '# 承诺表\n\n读者：两者\n'
+    PROMISES.parent.mkdir(parents=True, exist_ok=True)
+    text = PROMISES.read_text(encoding='utf-8') if PROMISES.exists() else '# 承诺表\n\n读者：两者\n'
     lines = text.rstrip().splitlines()
     header = ['承诺', '对象', '日期', '来源', '状态']
     index = next((i for i, line in enumerate(lines) if table_cells(line) == header), None)
@@ -185,11 +185,11 @@ def append_promise(name, promise, due):
     escape = lambda s: html.escape(s, quote=False).replace('|', '&#124;')
     row = [promise, name, due, 'customer.py promise ' + dt.date.today().isoformat(), '待完成']
     lines.insert(end, '| ' + ' | '.join(escape(s) for s in row) + ' |')
-    atomic_write(COMMITMENTS, '\n'.join(lines) + '\n')
+    atomic_write(PROMISES, '\n'.join(lines) + '\n')
 
 
 def save_promise(path, data, body, promise, due):
-    previous = COMMITMENTS.read_text(encoding='utf-8') if COMMITMENTS.exists() else None
+    previous = PROMISES.read_text(encoding='utf-8') if PROMISES.exists() else None
     append_promise(data['name'], promise, due)
     data.update(next_action=promise, next_due=due, ball='us')
     try:
@@ -197,20 +197,20 @@ def save_promise(path, data, body, promise, due):
     except (OSError, UnicodeError):
         try:
             if previous is None:
-                COMMITMENTS.unlink()
+                PROMISES.unlink()
             else:
-                atomic_write(COMMITMENTS, previous)
+                atomic_write(PROMISES, previous)
         except (OSError, UnicodeError):
             raise ValueError('承诺表已追加，但客户卡未更新，回退也失败；请核对两份文件，不要直接重复追加')
         raise
 
 
 def due_promises(today, excluded):
-    if not COMMITMENTS.exists():
+    if not PROMISES.exists():
         return []
     result = []
     active = False
-    for line in COMMITMENTS.read_text(encoding='utf-8').splitlines():
+    for line in PROMISES.read_text(encoding='utf-8').splitlines():
         if not line.lstrip().startswith('|'):
             active = False
             continue

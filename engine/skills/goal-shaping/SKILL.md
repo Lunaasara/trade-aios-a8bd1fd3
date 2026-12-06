@@ -58,7 +58,7 @@ description: 评估、补强并推进外贸模糊想法为可执行方案；触�
 
 5. **合规、发信分级与事实锁校核**
    - 输入：拟推进方案与第一动作。
-   - 动作：核对方案中的对外动作是否遵守 `send-gate.md`（L0 固定模板回执、L1 批量默认关闭、L2 报价/交期/付款/合同/索赔/首封大客户必须逐封人审并跑 `python3 os/bin/pre_send_check.py --mode inquiry --file "draft.txt"`（替换为实际草稿；报价用 `--mode quote`，有收件人则补 `--to`，查看帮助不算预检））、`compliance.md`（发件人真实身份、退订机制、只采集公开商业与职务信息、不绕平台检测）与 `trade-rules.md` 事实锁（无原件标 `UNVERIFIED`，无批准交期/价目标 `NEEDS_INPUT`）。
+   - 动作：核对方案中的对外动作是否遵守 `send-gate.md`（L0 固定模板回执、L1 批量默认关闭、L2 报价/交期/付款/合同/索赔/首封大客户必须逐封人审并跑 `python3 os/bin/pre_send_check.py --mode inquiry --file "<草稿文件路径>"`（替换为实际草稿；报价用 `--mode quote`，有收件人则补 `--to`，查看帮助不算预检））、`compliance.md`（发件人真实身份、退订机制、只采集公开商业与职务信息、不绕平台检测）与 `trade-rules.md` 事实锁（无原件标 `UNVERIFIED`，无批准交期/价目标 `NEEDS_INPUT`）。
    - 产出：已过合规与权限门的可执行路径。
 
 6. **执行推进或交接落盘**

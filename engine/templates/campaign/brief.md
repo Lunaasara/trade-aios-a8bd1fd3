@@ -1,7 +1,7 @@
 ---
 doc_id: client-tpl-brief
 title: 客户 Brief 模板
-description: 记录客户基本信息、产品、卖点、市场和禁用说法 · 兼客户 config（供 laifaxin-outreach-e2e skill 直接消费）
+description: 记录客户基本信息、产品、卖点、市场和禁用说法 · 兼本地客户配置记录
 layer: client
 page_type: template
 status: stub
@@ -10,8 +10,8 @@ updated: 2026-07-04
 sources: []
 owner: 原维护者
 
-# === client-config (per skills/laifaxin-outreach-e2e/references/schema/client-config.schema.json) ===
-# 复制本模板后填入所有 12 字段；laifaxin-outreach-e2e skill 会直接 read frontmatter 消费。
+# === client-config：本地配置记录，以本模板字段及真实证据核对 ===
+# 复制本模板后填齐下列必要字段；本壳不提供来源 schema 或自动字段验收器。
 client_slug: ""              # kebab-case unique，例 zj-pawbag-packaging
 product:
   name: ""                   # 例 Custom pet food packaging bags
@@ -22,23 +22,23 @@ sales_rep_name: ""           # 单西方 first name，例 示例称呼 / 示例�
 target_market: []            # ["EU","US","AU-NZ"] 从 enum: EU/US/AU-NZ/SEA/JP/CN/LATAM/MENA
 target_roles: []             # ["distributor","retailer","rental"] 从 enum: importer/distributor/wholesaler/retailer/rental/OEM_brand/private_label/potential_cross_category_user
 product_truth:
-  moq: 0
-  sample_lead_days: 0
-  mass_lead_days: 0
+  moq: null
+  sample_lead_days: null
+  mass_lead_days: null
   payment_terms: ""          # 例 "30/70 T/T"
   fob_port: ""               # 例 "Ningbo"
   certifications: []         # 例 ["FDA 21 CFR 177","EU Reg 10/2011","BPA-free"]
   differentiators: []        # 例 ["1-8 color flexo","recyclable BOPP"]
 uid: ""                      # laifaxin 账号 uid：Step 0 bootstrap 后填
-excluded_countries: ["CN","HK","MO","TW","IN","PK","BD"]   # MVP default 排除 · 客户可指定覆盖（若明确要打 CN 则清空）· Step 3.5 Layer A Bash 前置检查依赖
-primary_language_pool: ["en"]  # Step 4.5 sub-tag 优先入选语言 · 即使分布不在 top 也保留 · 数组内 language 需与 country-language-map.json enum 对齐
-boundary_threshold_override: null  # Step 3.5 命中率 threshold override（默认 70% · 见 precision-audit-config.boundary_threshold）· 特殊品类可临时提到 75/80 或降到 60
+excluded_countries: []      # 按主人本轮确认的排除范围填写，不预置排除市场
+primary_language_pool: ["en"]  # Step 4.5 sub-tag 优先入选语言 · 即使分布不在 top 也保留 · 语言代码须与平台实际支持值核对
+boundary_threshold_override: null  # Step 3.5 命中率 threshold override（来源默认 70%；执行前按本轮已确认范围与来源证据核对）· 特殊品类可临时提到 75/80 或降到 60
 sequence_cadence_tier: MVP   # MVP / Standard / Extended · 完全新客户 = MVP
-sequence_timezone: London    # UTC/London/NewYork/LosAngeles/Sydney/Tokyo/Shanghai
+sequence_timezone: ""    # UTC/London/NewYork/LosAngeles/Sydney/Tokyo/Shanghai
 sender_company_address: ""   # CAN-SPAM 邮件底部地址；由 原维护者 在平台 profile 里配。**Step 7.5 B1 blocker verify 会用**：未填 → Step 1 Gate 停等 原维护者（不是 Step 7.5 才发现）
 sender_email: ""             # 已 SPF/DKIM 完配的发件邮箱。**Step 7.5 B1/B2 blocker + Step 5 签名域**：未填 → Step 1 Gate 停
 # audience_config 稍后 Step 2 生成完 audience 后回填这里的数组
-# ═══ Gate: 12 项 required 全非空才能进 Step 2（口径 = client-config.schema.json required = SKILL Step 1 Gate 表） ═══
+# ═══ 开工闸：下列必要字段逐项核验；缺项留待补，不假称已通过自动 schema 校验 ═══
 # client_slug · product{name,category,product_code,primary_language} · sales_rep_name · target_market · product_truth · uid · excluded_countries · primary_language_pool · sequence_cadence_tier · sequence_timezone · sender_company_address · sender_email
 ---
 
@@ -51,6 +51,9 @@ sender_email: ""             # 已 SPF/DKIM 完配的发件邮箱。**Step 7.5 B
 | 项 | 内容 |
 |---|---|
 | 客户名称 | 待补 |
+| 项目状态 | 待补（candidate / exploring / running / paused / done / archived） |
+| 客户价值 | 待核（只用 A/B/C/D，记录证据） |
+| 客户温度 | 待核（只用 T1–T5，记录证据与日期） |
 | 客户 slug | 待补（同 frontmatter.client_slug） |
 | 行业 | 待补 |
 | 产品或服务 | 待补（同 frontmatter.product.name；多产品线见 `products.md`） |
@@ -62,7 +65,7 @@ sender_email: ""             # 已 SPF/DKIM 完配的发件邮箱。**Step 7.5 B
 | 官网 | 待补 |
 | 官网原始材料 | 待补 |
 | 目标市场 | 待补（同 frontmatter.target_market） |
-| 排除国家 | 待补（同 frontmatter.excluded_countries · MVP 默认 CN/HK/MO/TW/IN/PK/BD） |
+| 排除国家 | 待补（同 frontmatter.excluded_countries · 以本轮确认范围为准） |
 | 优先语言池 | 待补（同 frontmatter.primary_language_pool · 默认 `["en"]`） |
 | Sequence 档 | 待补（同 frontmatter.sequence_cadence_tier · 默认 MVP） |
 | Sequence 时区 | 待补（同 frontmatter.sequence_timezone） |

@@ -2,7 +2,7 @@
   {
     "path": "SKILL.md",
     "source_sha256": "498bbf0f4e531b5a6f40bc9d10b6c7fda630b561642ee8dbeb95ccab9bc42b13",
-    "installed_sha256": "42bc9dabeb7e8498613203f860727e7fd320f5f286e8a2f8ee5074d390719d64"
+    "installed_sha256": "5748d144dae73658b108b0ffc069c7bd083e01d029b28806f3a271562add8f4a"
   },
   {
     "path": "references/account.md",
@@ -12,12 +12,12 @@
   {
     "path": "references/agent-channel.md",
     "source_sha256": "1b59d02cf7800e8de160bfe8bcf0432a1523b7150605db8a566094dccdf1db2d",
-    "installed_sha256": "3b4274d1f935289b87ba360e1be0b250bc8a74cb0e705bee9c119f6cfda41a28"
+    "installed_sha256": "1acf1bdd65bb605b6666abde5087b4d13e860b0bec900bb4b6c4a9f2b6a96558"
   },
   {
     "path": "references/api-params-excerpt.md",
     "source_sha256": "f9957649d5d6f3dd6f117d42432f507a789302445422e247fd65bbba0aadcc5f",
-    "installed_sha256": "f9957649d5d6f3dd6f117d42432f507a789302445422e247fd65bbba0aadcc5f"
+    "installed_sha256": "df42b27eb261affbb2c6c0a1c41a62e0eec2a4bdcc5078360a859e4f5308f9d9"
   },
   {
     "path": "references/backup-continuity-spec.md",
@@ -42,7 +42,7 @@
   {
     "path": "references/governance.md",
     "source_sha256": "7603f701c7581b12d4dcd23aa6fda5710bf8f806d0b4f8576ae231dd8b59d7fb",
-    "installed_sha256": "c91e94c9b1f8329b57d1851b3d516817256cdce5e9aef2f9aa09152ab6e060a9"
+    "installed_sha256": "b45e10a2605e6e4c22949a1071646e68f82615f4b14595e5387761391c6acfcc"
   },
   {
     "path": "references/installation-update.md",
@@ -62,7 +62,7 @@
   {
     "path": "references/leadgen.md",
     "source_sha256": "4705a855fe2a405072a36628c61b85b12ea6e99180b182d0b3b87bd42703a86d",
-    "installed_sha256": "5abd36e6833f1b63e1051215ed1a5c0e4b8b20841cc80b2deea134b11f726c42"
+    "installed_sha256": "cc08fdd07ba5f15c027cea956cdbcf1e85bd4cf923f7d286f07955f55994cdc5"
   },
   {
     "path": "references/mailbox-binding-guide.md",
@@ -82,7 +82,7 @@
   {
     "path": "references/operations.md",
     "source_sha256": "c2774768714b15fbcc0a83fa87f44ee056cb608d0af6e3b10e8eedcd17460c9d",
-    "installed_sha256": "e1becefa9f82e0412b237bf0a20905bca467c43f8ee1607e71d4c8e5b73239d2"
+    "installed_sha256": "b99a8d4fcedb40a41d4916903cd5746125b49be0ef02eec1d251c1f11f69dcfe"
   },
   {
     "path": "references/post-install-checklist.md",
@@ -102,12 +102,12 @@
   {
     "path": "references/section-resolution/current.md",
     "source_sha256": "67a0d31a56be5591ae696e321b5612204f067a98525f5b9f73cf25eba9592802",
-    "installed_sha256": "67a0d31a56be5591ae696e321b5612204f067a98525f5b9f73cf25eba9592802"
+    "installed_sha256": "d79228b2b26899eee2dca06d199b1d844f3e2c98624b012937bff2c3f6db1caa"
   },
   {
     "path": "references/sending.md",
     "source_sha256": "76dace15a356604d5caacbbede375a3d7425bce36abf6fa7581d9599208cfbfe",
-    "installed_sha256": "4d725fade81a3a0f1a497303f1bd7932580e52a4f4136798a1ee1cbab555ee4e"
+    "installed_sha256": "eb5e9c2c3cc9dcad2f421baf2f430a9d748159d9d99f46c0bfa2cd1c737d7e7a"
   },
   {
     "path": "references/tag-dictionary.md",
@@ -117,7 +117,7 @@
   {
     "path": "references/topic-registry.md",
     "source_sha256": "69606aece543437a0b5332932ed4ab204457cb2c6fd344082c7e8230eeff31ae",
-    "installed_sha256": "69606aece543437a0b5332932ed4ab204457cb2c6fd344082c7e8230eeff31ae"
+    "installed_sha256": "3f29238c16e152275f9016cd202bb69c7599b3a1a7c1adfe6dcacd0b590a3e75"
   },
   {
     "path": "skill.yaml",
@@ -127,6 +127,6 @@
   {
     "path": "start-card.md",
     "source_sha256": "de6e7601656ae7b2d389553d9ab0886b6d6b8a7204a2ab966b3d60271d48cc91",
-    "installed_sha256": "de6e7601656ae7b2d389553d9ab0886b6d6b8a7204a2ab966b3d60271d48cc91"
+    "installed_sha256": "a39da0ec79c910b9461ff5b2eac00b8a2abdde00a176e372126cab32b7faa489"
   }
 ]

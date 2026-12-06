@@ -7,6 +7,9 @@ description: 用于外贸 B2B 订单全流程跟进，覆盖样品单、PI/PO �
 
 # 订单跟进（ft-order-fulfillment）
 
+> 知识检索取方法；产品、认证、价格查 `trade/company-profile/` 事实主表及原件。价格只在主人发起的独立报价流程读取获批价目。
+
+
 ## 什么时候用 / 不用
 
 - **何时用**：客户已进入样品单、PI/PO 确认、收款排产、包材/首件确认、生产质检、订舱装柜、单证制作、尾款放货、到港清关或订单异常（改单、延迟、扣款）阶段，需要判断当前卡点、管住交付风险并起草对客推进话术时使用。
@@ -14,13 +17,13 @@ description: 用于外贸 B2B 订单全流程跟进，覆盖样品单、PI/PO �
 
 ## 开工先做
 
-开工须执行 `os/kernel/trade-rules.md` 第一节第 4 条「知识与自适配反射」。
+开工须执行 `os/kernel/trade-rules.md` 第一节第 4 条「知识与自适配反射」（第四反射）：必读 `trade/流程卡.md` 与 `os/memory/profile.md`；必跑 `python3 os/bin/kb_lookup.py "<场景词>" --layer all -n 5` 并阅读命中材料；命中 `os/kernel/routing.md`「上专家触发总表」任一条，必须先走 `shang-zhuanjia` 再出结果。无命中如实记录，不得省略检索。
 
 先读 `trade/流程卡.md` 与 `os/memory/profile.md`，按主人渠道、市场、付款习惯调整做法；流程卡缺项时用安全默认并在交付末尾提示补，未确认的付款、价格、交期不作对客承诺。
 
-1. **执行客户反射（`os/kernel/trade-rules.md`）**：运行 `python3 os/bin/customer.py show "示例客户"` 调取 `trade/clients/<客户名>.md` 与订单记录，并核对线程最后一封发件域名与主渠道，确认当前球权与最新约定；无客户卡先执行 `python3 os/bin/customer.py new "示例客户" --domain buyer.test` 建卡，严禁凭记忆跟单。
+1. **执行客户反射（`os/kernel/trade-rules.md`）**：运行 `python3 os/bin/customer.py show "<客户名>"` 调取 `trade/clients/<客户名>.md` 与订单记录，并核对线程最后一封发件域名与主渠道，确认当前球权与最新约定；无客户卡先执行 `python3 os/bin/customer.py new "<客户名>" --domain "<客户域名>"` 建卡，严禁凭记忆跟单。
 2. **执行纠正反射**：运行 `python3 os/bin/kb_lookup.py "订单跟进" --layer feedback --evidence -n 3` 及具体场景词（如 `"付款"`、`"电放"`、`"铭牌"`、`"样品"`），同类坑必须沿用已纠正口径。
-3. **锁定公共档案与安全门**：核查 `trade/company-profile/company-basics.md`、`product-master.md`、`caliber-table.md`、`cert-master-table.md`，并遵守 `os/kernel/send-gate.md` 与 `os/kernel/compliance.md`（不冒充、不绕平台检测、站内不违规引流）。涉及报价换算仅在主人授权下调 `python3 os/bin/quote_calc.py --term EXW --unit-price 18.60 --qty 260`。
+3. **锁定公共档案与安全门**：核查 `trade/company-profile/company-basics.md`、`product-master.md`、`caliber-table.md`、`cert-master-table.md`，并遵守 `os/kernel/send-gate.md` 与 `os/kernel/compliance.md`（不冒充、不绕平台检测、站内不违规引流）。涉及报价换算仅在主人授权下调 `python3 os/bin/quote_calc.py --term "<贸易术语>" --unit-price "<已批单价>" --qty "<数量>"`。
 4. **首用与缺料硬停**：若同行首次使用且 `trade/company-profile/` 未达到最低四项（产品、型号、MOQ、交期区间），或本单缺 PI/PO 版本、付款条件、财务到账核实、认证运输资料，立即停手并标 `NEEDS_INPUT` / 「待补」，只输出内部核查清单与不含数字和承诺的过渡回执，不编造任何交期、费用、放货或合规结论。
 
 ## 步骤
@@ -89,15 +92,20 @@ description: 用于外贸 B2B 订单全流程跟进，覆盖样品单、PI/PO �
 
 ## 输出格式
 
+内部交付末尾固定附以下两行（填实际采用内容，不放进客户正文）：
+
+参考知识：<文件名或无命中>
+专家留痕：<匹配谁/用了哪条判据/改了哪一处，或未触发>
+
 给主人的内部输出固定包含以下 4 块（英文示例中的数量与公司名均为虚构示例，非真实）：
 
 1. **订单状态卡**：PI/PO 号｜客户｜当前闸门（0–11）｜灯号（Green/Yellow/Red/Frozen）｜单点卡点｜内部责任人｜证据状态｜下次动作与截止日。
 2. **内部核查与升级（分事实 / 推测 / 待确认）**：列明需找财务、采购、项目、品质或货代核实的事项及最晚回复时间；缺事实标 `NEEDS_INPUT`。
-3. **对客回复草稿（L2 逐封人审）**：严禁出现 `"Just following up"` / `"Just checking on payment"`，须写明「已完成 + 当前卡点 + 需客户确认的 1–3 项具体动作 + 内部已核预计日期 + 延误影响」。发送前须经 `python3 os/bin/pre_send_check.py --mode inquiry --file "draft.txt" --client "示例客户" --to "buyer@buyer.test"` 校验，重大付款变更或争议另过 `red-team`。
+3. **对客回复草稿（L2 逐封人审）**：严禁出现 `"Just following up"` / `"Just checking on payment"`，须写明「已完成 + 当前卡点 + 需客户确认的 1–3 项具体动作 + 内部已核预计日期 + 延误影响」。发送前须经 `python3 os/bin/pre_send_check.py --mode inquiry --file "<草稿文件路径>" --client "<客户名>" --to "<收件人邮箱>"` 校验，重大付款变更或争议另过 `red-team`。
    - *模板 A（催款与启动包材，用于 PI 后锁排产）*：`Current order status for Demo Trading LLC (fictional): PI issued for 500 pcs CD-20 brushless drill (sample figure, not real). To keep the planned production slot, we need your confirmation on: 1) bank copy for deposit; 2) gift box artwork V2. Production lead time starts after deposit receipt and final artwork approval.`
    - *模板 B（分批推进，用于单柜或部分单证待定）*：`Attached are the updated CI/PL with SKU numbers and the BL copy for Lot 1. Lot 2 vessel schedule is delayed; we will send its BL copy once issued, estimated by [Date]. You may proceed with Lot 1 balance verification first.`
    - *模板 C（沉默超期挂钩后果，用于审批卡点）*：`We are holding final assembly for Example Buyer GmbH (fictional) pending your written approval on rating label V3. Any delay past [Date] will shift the ETD accordingly. Please confirm or share revisions.`
-4. **CRM 更新草案**：列出待记录的触点与承诺（真实送达后才执行 `python3 os/bin/customer.py log "示例客户" "已确认真实沟通" --ch email`，主人明确承诺时执行 `python3 os/bin/customer.py promise "示例客户" "主人确认的承诺" --due 2026-12-07`），未获执行回执前不宣称已写入。
+4. **CRM 更新草案**：列出待记录的触点与承诺（真实送达后才执行 `python3 os/bin/customer.py log "<客户名>" "已确认真实沟通" --ch email`，主人明确承诺时执行 `python3 os/bin/customer.py promise "<客户名>" "主人确认的承诺" --due "<YYYY-MM-DD>"`），未获执行回执前不宣称已写入。
 
 ## 反模式
 
@@ -111,7 +119,7 @@ description: 用于外贸 B2B 订单全流程跟进，覆盖样品单、PI/PO �
 
 ## 交接
 
-- 需重算报价或重开新版 PI → 交 `ft-quotation-pi`（先跑 `python3 os/bin/quote_calc.py --term EXW --unit-price 18.60 --qty 260`）。
+- 需重算报价或重开新版 PI → 交 `ft-quotation-pi`（先跑 `python3 os/bin/quote_calc.py --term "<贸易术语>" --unit-price "<已批单价>" --qty "<数量>"`）。
 - 涉及铭牌参数修改、认证标志、电池/危险品运输报告核验 → 交 `ft-cert-quality`。
 - 客户要求赊账/特殊信保、违约金、重验扣款或条款修改 → 交 `ft-legal-contract` 与 `ft-negotiation`。
 - 到港后质量投诉、少货破损、退赔或拒付（chargeback） → 交 `ft-claims-aftersales`。

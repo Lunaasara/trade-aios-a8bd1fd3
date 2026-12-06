@@ -37,3 +37,28 @@
 - research/market.md
 - run-state.md
 - work-log.md
+
+## 入口与依赖适配（2026-12-06）
+
+- 来源署名和 `source_sha256` 保留不动；仅刷新 `installed_sha256`。未联网、未更新上游包。
+- 两个技能入口补齐第四反射：流程卡、主人画像、全层知识检索与上专家触发检查；客户分级统一价值 A/B/C/D ＋ 温度 T1–T5，实验 A/B、字段权限分类及来源历史日期不改。
+- 开发模板旧 clients/wiki/privacy/知识治理指针改为本仓部署后的 trade/campaigns、os/knowledge、数据边界和反馈入口；未随包的 ops 评分检查器、check.sh 与 schema 执行要求删除，改为逐项证据核验与回读记录，不冒称自动验收。
+- 外部官方 Agent 契约源码与工具仅作来源定位，执行前必须核验该外包实际安装与能力；不把来源路径当本壳可执行文件。示例客户、产品、计划 ID 与请求邮箱改为明确占位，空缺产品数值用 null，避免示例成为事实。
+
+本目录本轮正文改动：
+- `run-state.md`
+- `README.md`
+- `memory.md`
+- `products.md`
+- `brief.md`
+- `account-analysis.md`
+- `feedback.md`
+- `effect-diagnosis.md`
+- `products/_template/index.md`
+- `archive/README.md`
+- `prospect_lists/list-rules.md`
+- `campaigns/_template/ai-rating-execution-packet.md`
+- `campaigns/_template/send-log.md`
+- `campaigns/_template/plan.md`
+- `campaigns/_template/review.md`
+- `raw/_index.md`

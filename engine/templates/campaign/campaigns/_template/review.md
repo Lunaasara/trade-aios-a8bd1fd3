@@ -17,10 +17,10 @@ owner: 原维护者
 
 | 字段 | 内容 |
 |---|---|
-| 客户 slug | client-a |
-| 产品 ID | prod-a |
-| 全局产品键 | client-a/prod-a |
-| 产品索引 | ../../products/prod-a/index.md |
+| 客户 slug | <client-slug> |
+| 产品 ID | <product-id> |
+| 全局产品键 | <client-slug>/<product-id> |
+| 产品索引 | ../../products/<product-id>/index.md |
 | campaign | 待补 |
 
 | 指标 | 数值 | 口径 | 来源 |
@@ -40,10 +40,10 @@ owner: 原维护者
 
 | 项 | 内容 |
 |---|---|
-| 客户 slug | client-a |
-| 产品 ID | prod-a |
-| 全局产品键 | client-a/prod-a |
-| 产品索引 | ../../products/prod-a/index.md |
+| 客户 slug | <client-slug> |
+| 产品 ID | <product-id> |
+| 全局产品键 | <client-slug>/<product-id> |
+| 产品索引 | ../../products/<product-id>/index.md |
 | 本轮新增客群 | 待补 |
 | 本轮模板/计划 | 待补 |
 | 本轮效果结论 | 待补 |
@@ -100,4 +100,4 @@ owner: 原维护者
 | 类型 | 发现 | 证据 | 适用范围 | 不适用范围 | 是否脱敏 | 复核人 | 回填位置 | 状态 |
 |---|---|---|---|---|---|---|---|---|
 
-类型可用：`行业洞察` / `买家角色洞察` / `邮件送达经验` / `可复用话术` / `可复用问题模式`。只有已脱敏、写清证据、适用范围、不适用范围并经复核的内容，才可以从 campaign review 回填全局；证据必须是结构化可追溯指针，并精确绑定当前 campaign，例如 `campaign:<campaign-id>`、`campaigns/<campaign-id>/send-log.md`、`[send-log](campaigns/<campaign-id>/send-log.md)` 或以当前 campaign ID 作为完整 token 的 review 指针，且每个 `campaign:<campaign-id>` 都必须存在于本客户 `campaigns/<campaign-id>/plan.md`，每个 `review:<campaign-id>` 都必须存在于本客户 `campaigns/<campaign-id>/review.md`，每个 `diagnosis:<来源诊断键>` 都必须存在于本客户 `effect-diagnosis.md` 的「诊断总览」，每个 `feedback:<feedback-id>` 都必须存在于本客户 `feedback.md` 的「反馈台账」。`campaign:` / `review:` / `feedback:` / `diagnosis:` 后面的 ID 必须是完整精确 token，不能追加 `.extra`、`/extra`、`:extra` 或其他后缀冒充真实记录。平台外部指针如 `thread:<id>` / `list:<id>` / `view:<id>` / `inbox:<id>` / `run:<id>` 必须写真正可反查的 ID；同一证据里每个外部平台指针都必须合格，不能用一个真实 ID 夹带空值、`todo`、`待补`、`unknown`、`placeholder`、`sample`、`test`、`demo`、这些占位词的后缀变体、尖括号占位、路径或上跳路径。URL 证据必须指向真实外部页面，不能用根域名、`localhost`、`127.0.0.1`、私网地址、`example.*` / `.example` / `test.*` / `.test` 示例或保留域，不能带 userinfo、`%40` 编码 @、方括号 IPv6 或反斜杠伪装，也不能用 `/todo`、`/unknown`、`/placeholder`、`/sample` 等占位首段路径及其子路径；同一证据里的每个 URL 都必须合格。不得写成“客户验证过”“campaign 2026-06-xx”这类自然语言，也不得用前缀相同、后缀追加或混入其他 campaign/review 指针的证据冒充。若证据写本地 `.md` 路径或 Markdown 链接，同一证据里的每个本地 `.md` 都必须真实存在，不能用一个合法指针夹带悬空路径、绝对路径、外部路径或上跳路径。回填位置只能是全局 `wiki/`，或唯一的治理入口 `ops/knowledge-growth-governance.md`，不得把客户经验直接回填到 `ops/check.sh`、隐私规则、执行 SOP 或其他规则/脚本。状态只用：`待评估` / `待回填` / `已回填` / `不回填`；状态为 `已回填` 时，目标文件必须已经存在，并包含 `ops/check.sh` 对该回填行提示的 `backfill:<hash>` 追踪码。
+类型可用：`行业洞察` / `买家角色洞察` / `邮件送达经验` / `可复用话术` / `可复用问题模式`。只有已脱敏、写清证据、适用范围、不适用范围并经复核的内容，才可以从 campaign review 回填全局；证据必须是结构化可追溯指针，并精确绑定当前 campaign，例如 `campaign:<campaign-id>`、`campaigns/<campaign-id>/send-log.md`、`[send-log](campaigns/<campaign-id>/send-log.md)` 或以当前 campaign ID 作为完整 token 的 review 指针，且每个 `campaign:<campaign-id>` 都必须存在于本客户 `campaigns/<campaign-id>/plan.md`，每个 `review:<campaign-id>` 都必须存在于本客户 `campaigns/<campaign-id>/review.md`，每个 `diagnosis:<来源诊断键>` 都必须存在于本客户 `effect-diagnosis.md` 的「诊断总览」，每个 `feedback:<feedback-id>` 都必须存在于本客户 `feedback.md` 的「反馈台账」。`campaign:` / `review:` / `feedback:` / `diagnosis:` 后面的 ID 必须是完整精确 token，不能追加 `.extra`、`/extra`、`:extra` 或其他后缀冒充真实记录。平台外部指针如 `thread:<id>` / `list:<id>` / `view:<id>` / `inbox:<id>` / `run:<id>` 必须写真正可反查的 ID；同一证据里每个外部平台指针都必须合格，不能用一个真实 ID 夹带空值、`todo`、`待补`、`unknown`、`placeholder`、`sample`、`test`、`demo`、这些占位词的后缀变体、尖括号占位、路径或上跳路径。URL 证据必须指向真实外部页面，不能用根域名、`localhost`、`127.0.0.1`、私网地址、`example.*` / `.example` / `test.*` / `.test` 示例或保留域，不能带 userinfo、`%40` 编码 @、方括号 IPv6 或反斜杠伪装，也不能用 `/todo`、`/unknown`、`/placeholder`、`/sample` 等占位首段路径及其子路径；同一证据里的每个 URL 都必须合格。不得写成“客户验证过”“campaign 2026-06-xx”这类自然语言，也不得用前缀相同、后缀追加或混入其他 campaign/review 指针的证据冒充。若证据写本地 `.md` 路径或 Markdown 链接，同一证据里的每个本地 `.md` 都必须真实存在，不能用一个合法指针夹带悬空路径、绝对路径、外部路径或上跳路径。回填位置只能是全局 `os/knowledge/`，或唯一的治理入口 `os/kernel/feedback-return.md`，不得把客户经验直接回填到检查脚本、隐私规则、执行 SOP 或其他规则/脚本。状态只用：`待评估` / `待回填` / `已回填` / `不回填`；状态为 `已回填` 时，目标文件必须已经存在，并记录本次回填的来源指针、目标位置、复核人和回读结果；未取得维护者收编回执的共享内容只能记「待回填」，不以本地写入代替共享收编。

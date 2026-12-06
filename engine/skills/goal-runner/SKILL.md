@@ -17,7 +17,7 @@ description: 目标执行编排：当主人明确要求进入「目标模式 / G
 
 ## 开工先做
 
-1. **读规则底线**：对齐 `os/kernel/trade-rules.md`（三反射、球权与发没发判据、事实锁）、`os/kernel/send-gate.md`（L0/L1/L2 权限隔离）、`os/kernel/compliance.md`（外发合规门）与 `os/kernel/review-gates.md`（两档审查与红队门）。
+1. **读规则底线**：对齐 `os/kernel/trade-rules.md`（四反射、球权与发没发判据、事实锁）、`os/kernel/send-gate.md`（L0/L1/L2 权限隔离）、`os/kernel/compliance.md`（外发合规门）与 `os/kernel/review-gates.md`（两档审查与红队门）。
 2. **查纠正记忆**：运行 `python3 os/bin/kb_lookup.py "<任务或客户场景词>" --layer feedback --evidence -n 3`，同型任务优先沿用主人已纠正的偏好与禁忌。
 3. **判域并盘点公司事实**：把目标归入四域之一——`sales`（客户推进/转化/大单闭环）、`build`（页面/物料/文档构建）、`system`（流程/规则/台账架构）、`research`（市场/竞品/供应链研究）；混合目标取主结果定主域，次域写入范围边界。按域核对 `trade/company-profile/` 下的 `company-basics.md`、`product-master.md`、`caliber-table.md`、`cert-master-table.md`；**禁止在读询盘/聊天阶段读取 `os/answers.json` 中 `price_file` 指向的 `price-tiers.md`**，底价与报价仅在独立报价步交 `ft-quotation-pi` 读取。
 4. **命中客户先读卡**：目标涉及具体买家（如 `Example Buyer GmbH（虚构）`）时，先执行 `python3 os/bin/customer.py show "<客户名>"`（无卡则 `new` 建卡），并核对邮箱/主渠道最后一条往来与球权归属，不凭印象判断。
@@ -46,7 +46,7 @@ description: 目标执行编排：当主人明确要求进入「目标模式 / G
 ### 第 4 拍：分步推进、实测验证与实时记账
 - **输入**：当前待执行的单一步骤及对应业务技能。
 - **动作**：一次推进一步，按分工路由给对应 `ft-*` 或通用技能（如产品核对交 `ft-product-facts`，认证合规交 `ft-cert-quality`，报价单交 `ft-quotation-pi` 并用 `quote_calc.py` 算账，客户正文定稿交 `ft-outreach-writing` / `ft-inquiry-conversion` / `ft-chat-reply`）。每完成关键一步必须做**真实端到端验证**：
-  - 客户面文字必须运行 `python3 os/bin/pre_send_check.py --mode inquiry --file "draft.txt"`（将 draft.txt 换为真实草稿路径；报价用 `--mode quote`，有客户和收件人则补 `--client`、`--to`）并逐条核对事实锁；
+  - 客户面文字必须运行 `python3 os/bin/pre_send_check.py --mode inquiry --file "<草稿文件路径>"`（将 draft.txt 换为真实草稿路径；报价用 `--mode quote`，有客户和收件人则补 `--client`、`--to`）并逐条核对事实锁；
   - 价格与术语换算先查 `python3 os/bin/quote_calc.py --help` 确认参数，再用本次已批单价、数量、条款等实际数据运行计算并核对结果；查看帮助不算验证；
   - 文档、页面或数据脚本必须实查输出文件与渲染结果，**禁止说「应该可以 / 逻辑上没问题」**。
   验证后立刻往 `GOAL.md` 追加一条 `Progress Log`（写了什么、实测结果、关键取舍及依据、剩余风险），并对照原始目标自检是否发生范围蔓延或偏航。

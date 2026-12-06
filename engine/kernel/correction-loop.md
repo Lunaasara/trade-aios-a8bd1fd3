@@ -21,7 +21,7 @@
    ```
    ---
    reader: 两者
-   date: 2026-01-01
+   date: <YYYY-MM-DD>
    tag: 对外文字
    status: candidate
    ---

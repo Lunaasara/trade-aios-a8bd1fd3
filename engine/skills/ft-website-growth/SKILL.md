@@ -7,6 +7,9 @@ description: 指导 B2B 外贸独立站的站点规划、页面架构、产品�
 
 # 独立站与搜索增长（ft-website-growth）
 
+> 知识检索取方法；产品、认证、价格查 `trade/company-profile/` 事实主表及原件。价格只在主人发起的独立报价流程读取获批价目。
+
+
 ## 什么时候用 / 不用
 
 - **什么时候用**：新建 B2B 外贸官网或单页活动落地页、官网改版与域名迁移、现有独立站与 SEO/GEO 体检、站内产品页/关于页/买家指南重写、关键词与内容集群规划、AI 搜索可见度排查与纠偏、询盘表单接入企业邮箱与 CRM 闭环、投放落地页承接诊断。
@@ -14,11 +17,11 @@ description: 指导 B2B 外贸独立站的站点规划、页面架构、产品�
 
 ## 开工先做
 
-开工须执行 `os/kernel/trade-rules.md` 第一节第 4 条「知识与自适配反射」。
+开工须执行 `os/kernel/trade-rules.md` 第一节第 4 条「知识与自适配反射」（第四反射）：必读 `trade/流程卡.md` 与 `os/memory/profile.md`；必跑 `python3 os/bin/kb_lookup.py "<场景词>" --layer all -n 5` 并阅读命中材料；命中 `os/kernel/routing.md`「上专家触发总表」任一条，必须先走 `shang-zhuanjia` 再出结果。无命中如实记录，不得省略检索。
 
 先读 `trade/流程卡.md` 与 `os/memory/profile.md`，按主人渠道、市场、付款习惯调整做法；流程卡缺项时用安全默认并在交付末尾提示补，未确认的付款、价格、交期不作对客承诺。
 
-1. **读规则与公司档案**：先遵守 `os/kernel/trade-rules.md`（事实锁、三反射）、`os/kernel/send-gate.md`（三级自动与权限分离）、`os/kernel/compliance.md`（外发合规与数据最小化）和 `os/kernel/review-gates.md`。再读取 `trade/company-profile/company-basics.md`、`product-master.md`、`caliber-table.md`、`cert-master-table.md`；本技能严禁读取或对外暴露 `price-tiers.md` 的底价与折扣阈值（公开站如确需展示参考价格区间，须由主人明确授权并单独写进核准文件）。
+1. **读规则与公司档案**：先遵守 `os/kernel/trade-rules.md`（事实锁、四反射）、`os/kernel/send-gate.md`（三级自动与权限分离）、`os/kernel/compliance.md`（外发合规与数据最小化）和 `os/kernel/review-gates.md`。再读取 `trade/company-profile/company-basics.md`、`product-master.md`、`caliber-table.md`、`cert-master-table.md`；本技能严禁读取或对外暴露 `price-tiers.md` 的底价与折扣阈值（公开站如确需展示参考价格区间，须由主人明确授权并单独写进核准文件）。
 2. **查纠正卡**：每次开工先执行 `python3 os/bin/kb_lookup.py "独立站" --layer feedback --evidence -n 3`、`python3 os/bin/kb_lookup.py "SEO" --layer feedback --evidence -n 3`、`python3 os/bin/kb_lookup.py "表单" --layer feedback --evidence -n 3`，同型页面风格、禁词或合规口径按已纠正版本执行。
 3. **建或读站点台账与施工日志**：在当前工作目录建立站点台账（记录模式：新建/改版迁移/体检/运营、站型：B2B 工厂站/品牌官网/单页落地页/内容站、多语言计划、目标市场、域名与后台状态）及施工日志（每次关键动作记 3–6 行，不写密码、密钥与客户隐私，不放进公网部署目录）。同一站点同一时间只允许一个写手会话改动页面或后台，其余并行会话只做调研、写稿、出图。
 4. **首次使用缺资料处理（同行初次落地）**：按 `os/kernel/trade-rules.md` 第五节，先交 `intake` 整理旧目录册、报价表与旧邮件，抽取 `trade/company-profile/` 草稿，最低须齐备「产品、型号、起订量、交期区间」四项。四项未齐或缺少真实产品实拍图时，立即停在立项与素材盘点阶段，不编造参数与案例，只产出站点结构草图、待补资料清单与留空占位页，并明确提示同行按清单补齐后继续。
@@ -88,13 +91,18 @@ description: 指导 B2B 外贸独立站的站点规划、页面架构、产品�
 
 ## 输出格式
 
+内部交付末尾固定附以下两行（填实际采用内容，不放进客户正文）：
+
+参考知识：<文件名或无命中>
+专家留痕：<匹配谁/用了哪条判据/改了哪一处，或未触发>
+
 1. **给主人看的结构**：先给一句话结论（当前所处阶段/模式与是否达到出门条件），再列「已核验事实与证据状态」「本次产出或修改清单」「待主人拍板或补资料项（附推荐项与理由）」「下一步动作」。所有数字、证书与实测结果均标注来源或证据等级。
 2. **对访客展示/自动回执草稿（严格标明 L 级与脱敏示例）**：
    - **独立站表单自动回执模板（L0，主人一次确认后固定，不含价格与交期承诺）**：
      > 英文模板（用于表单提交后自动确认已收件）：`Thank you for contacting Example Hardware Tools Co. (fictional). We have received your inquiry regarding CD-20 Brushless Drill / AG-115 Angle Grinder / TK-86 Tool Kit and our sales team will reply within your stated business-hour SLA (示例，非真实，响应时效由同行在 caliber-table.md 自填).`
    - **独立站 About 首屏定位示例（需经主人审定上线，对外页面文案参考，非报价承诺）**：
      > 英文示范（用于 B2B 买家 5 秒看懂定位）：`Example Hardware Tools Co. (fictional) — OEM/ODM Manufacturing Partner for Cordless Power Tools (CD-20, AG-115, TK-86) Serving Importers & Distributors such as Example Buyer GmbH (fictional) and Demo Trading LLC (fictional) with Documented Process Control & Compliance Support (示例，非真实).`
-   - 若需针对单个买家回复其通过网站发来的具体询盘（含规格、交期或报价），转交对应技能起草 `L2` 邮件草稿并经 `python3 os/bin/pre_send_check.py --mode inquiry --file "draft.txt" --client "示例客户" --to "buyer@buyer.test"` 检查。
+   - 若需针对单个买家回复其通过网站发来的具体询盘（含规格、交期或报价），转交对应技能起草 `L2` 邮件草稿并经 `python3 os/bin/pre_send_check.py --mode inquiry --file "<草稿文件路径>" --client "<客户名>" --to "<收件人邮箱>"` 检查。
 
 ## 反模式
 
@@ -113,6 +121,6 @@ description: 指导 B2B 外贸独立站的站点规划、页面架构、产品�
 - **缺产品/质量/认证事实**：交 `ft-product-facts` 或 `ft-cert-quality` 补齐规格与有效证书清单后回流填页。
 - **需竞品调研与买方词库**：交 `ft-market-research` 输出竞品网站拆解与行业词表，用于内容集群与定位。
 - **需产品主图与场景视觉**：交 `ft-product-visual` 按页面位置输出真实保真图后再嵌入页面。
-- **需英文长文案与重点页润色**：交 `ft-outreach-writing`（仅取口吻与语言打磨），重要改版与上线前交 `red-team` 做独立对抗审查，重大方案选型可交 `shang-zhuanjia`。
+- **需英文长文案与重点页润色**：交 `ft-outreach-writing`（仅取口吻与语言打磨），重要改版与上线前交 `red-team` 做独立对抗审查，重大方案选型必须交 `shang-zhuanjia`。
 - **网站表单进来的商机与客户卡**：实时交 `ft-crm-system` 建档并触发 `ft-sales-router` 分流至 `ft-inquiry-conversion` 或 `ft-quotation-pi` 跟进转化。
 - **项目复盘与经验沉淀**：上线后复盘发现可复用规律，交 `casebook` 或 `knowledge-distillation` 沉淀为规则。

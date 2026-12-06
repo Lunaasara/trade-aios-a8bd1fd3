@@ -1,4 +1,6 @@
 # 外贸全链路拓客、扩户与谈判实战卡组
+
+> 知识检索取方法；产品、认证、价格查 `trade/company-profile/` 事实主表及原件。示例与教学数字不作公司事实依据；价格仅在主人发起的独立报价流程中读取获批价目。
 读者：两者｜类型：成品卡组（销售动作卡/判据卡/话术卡）｜来源：维护者实战知识脱敏改写，非原文
 
 ## A. 系统化拓客与客户扩户
@@ -17,7 +19,7 @@
 - **情形**：已知少量优质标杆买家，需在目标区域批量复制相似客户并精准触达拍板人。
 - **判据**：已有至少一家（示例）成交或高意向标杆买家画像，且目标公司员工规模达到中大型筛选门槛（例如约 900 人规模，示例）。
 - **动作**：
-  1. 在 `知识查询 os/bin/kb_lookup.py` 核对客户官网常用行业称谓，严禁直接套用工厂端或国内平台行话作检索关键词。
+  1. 直接查客户官网原文核对常用行业称谓，严禁直接套用工厂端或国内平台行话作检索关键词。
   2. 在 B2B 职业社交检索工具中使用四要素（行业、规模、地域、职位关键词）建立相似客户模型。
   3. 对目标企业如 `Example Buyer GmbH（虚构）` 做组织穿透，将初筛名单（如 58 名相关人员，示例）收窄至真正负责选品与采购的核心联系人（如 15 名，示例），并写入 `客户卡 os/bin/customer.py`。
 - **话术骨架**：`Hi [Name], saw your team at Example Buyer GmbH（虚构） manages the [Client-Side Category Name] line. Curious how you evaluate new suppliers for cordless tools—happy to exchange notes without a sales pitch.`（用买家官网原词称呼品类，先建立同行对话感）
@@ -29,7 +31,7 @@
 - **动作**：
   1. 按五步链路依次取数：国际贸易流向数据库 → 行业统计平台 → 搜索热度趋势工具 → 头部品牌官网与渠道结构拆解 → 社媒评价与网页存档核验。
   2. 以欧洲某国电动工具市场为例，拆解当地龙头品牌的SKU定价带与卖点，对比 `CD-20 无刷电钻` 与 `AG-115 角磨机` 的定位空档。
-  3. 将结构化结论沉淀至 `知识查询 os/bin/kb_lookup.py`，供后续报价与开发复用。
+  3. 将结构化结论沉淀至 对应资料层（方法归 `trade/knowledge/`；产品、认证、价格归 `trade/company-profile/` 事实主表并关联原件），供后续报价与开发复用。
 - **话术骨架**：`Based on recent retail search trends in [Target Region], compact brushless models are outpacing heavy corded units—here is how our AG-115 角磨机 fills the mid-tier gap.`（用公开市场趋势引出产品切入点，不主观臆断需求）
 - **边界**：单一数据来源不可直接下结论，必须交叉比对贸易数据与终端社媒声量；未经核实的第三方推测不得作为对客承诺依据。
 
@@ -77,12 +79,12 @@
 - **话术骨架**：`Hi [Name], your shipment should have settled into your warehouse about a week ago（示例）. How did the initial inspection and shelf placement go? To hit your next peak window in [Target Region], we’d need to lock raw materials around [Date].`（用倒推交期替客户操心断货风险，而不是空洞催单）
 - **边界**：严禁在货物尚在海运途中高频催问下一单；所有交期倒推数字须预留清关与物流冗余（示例）。
 
-### 卡 08｜客户三层分级与双通道协同跟进
+### 卡 08｜客户两轴判断与双通道协同跟进
 - **情形**：多客户并行报价后，常出现邮件石沉大海、重点客户与低意向询盘精力错配的问题。
-- **判据**：依据年采购潜力、决策链清晰度与当前阶段，将客户划分为 VIP、高潜、潜在三层（示例）并在 `客户卡 os/bin/customer.py` 打标。
+- **判据**：价值 A/B/C/D 与温度 T1–T5 分开记录，按 `os/kernel/trade-rules.md` 第六节判定。空值、关键证据缺失或来源冲突写「待评估」，补证后再分级；未知不等于低价值，风险疑点先暂停核验。 在 `客户卡 os/bin/customer.py` 分别记录两轴及证据。
 - **动作**：
-  1. 对 VIP 与高潜客户执行“邮件+即时通讯/社媒私信”双层跟进：邮件发出正式报价单后，在 1 分钟内（示例）通过即时通讯工具发一条短提醒。
-  2. 潜在客户则采用标准邮件节奏追踪，不占用过多即时人工精力。
+  1. 对已明确约定使用双渠道的客户执行“邮件+即时通讯/社媒私信”双层跟进：邮件发出正式报价单后，在 1 分钟内（示例）通过即时通讯工具发一条短提醒。
+  2. T3 客户先澄清需求，T4/T5 低频联系；长期价值缺证先补证，不按未成交身份判低价值。
   3. 每次双通道触达后即时更新客户卡状态，确保跟进闭环。
 - **话术骨架**：即时提醒短句：`Hi [Name], just sent the updated quote for AG-115 角磨机 to your inbox—included two packaging options on page 2 for your quick review.`（只报信与指路，不在聊天窗口堆砌大段参数）
 - **边界**：禁止在未获许可的深夜时段或休息日使用私人即时通讯高频打扰；普通低匹配度询盘不做无休止双通道追击。
@@ -91,7 +93,7 @@
 - **情形**：客户报价后陷入沉默，常规“Checking in / Any update?”完全失效且容易被拉黑。
 - **判据**：距离上次有效互动已有一段间隔（如 2 至 3 周，示例），且目标客户具备扩品或持续采购价值（如 `示例连锁买手（虚构）`）。
 - **动作**：
-  1. 停止空洞问候，从 `知识查询 os/bin/kb_lookup.py` 调取市场、竞品、原材料波动、新品趋势四维素材，整理成一页精简情报简报。
+  1. 停止空洞问候，从 公司事实主表及原件 `trade/company-profile/` 调取市场、竞品、原材料波动、新品趋势四维素材，整理成一页精简情报简报。
   2. 借情报分享重启对话，顺势植入关联产品（如由已询盘的 `CD-20 无刷电钻` 延展至 `TK-86 工具套装`）。
   3. 记录客户对报告哪一维度的反馈，更新其核心关切标签至 `客户卡 os/bin/customer.py`。
 - **话术骨架**：`No rush on the previous quote—sharing a brief 4-point market update we compiled on [Region] power tool trends and freight shifts this month（示例）. Thought item #2 might help your Q-planning on TK-86 工具套装.`（先提供信息增量，再轻推产品关联）
@@ -102,7 +104,7 @@
 - **判据**：收到客诉初期，问题根因（制造缺陷、运输损毁或买方误操作）尚未完成双方共同核验。
 - **动作**：
   1. 第一时间表达对反馈的感谢与重视，稳定对方情绪，绝不先入为主写“Sorry for our fault”导致法律与赔付被动。
-  2. 迅速索要批次号、现场图片或视频，对照 `知识查询 os/bin/kb_lookup.py` 中的质保边界与排查标准进行核查。
+  2. 迅速索要批次号、现场图片或视频，对照 公司事实主表及原件 `trade/company-profile/` 中的质保边界与排查标准进行核查。
   3. 若属实，给出换货、补件或下批抵扣等保合作方案，争取将一次性赔付风险转化为长期复购留存（示例：曾通过事实拆解与阶梯补救方案将某次示例高额索赔降至零现金赔付并保住后续订单）。
 - **话术骨架**：`Thank you for bringing this to our attention right away—this feedback helps us protect your brand reputation. Could you share the batch code and a quick clip of the unit so our engineers can isolate the exact cause within 24 hours（示例）?`（先肯定对方反馈价值，再引导取证定位）
 - **边界**：绝不逃避已证实的制造质量问题，但未核实前严禁口头承认全责或答应无条件退款；涉及合规安全或人身风险投诉须立即上报处理。
@@ -139,7 +141,7 @@
 - **动作**：
   1. 将产品线区分为走量引流机型（如基础款 `CD-20 无刷电钻`）与高附加值利润机型（如升级款 `AG-115 角磨机` 或 `TK-86 工具套装`）。
   2. 对单买引流款设定较高起订量或标准价，而对“引流款+利润款”组合打包采购给予综合让利或拼柜优先排期。
-  3. 在 `知识查询 os/bin/kb_lookup.py` 提前配好各型号搭配规则。
+  3. 在 公司事实主表及原件 `trade/company-profile/` 提前配好各型号搭配规则。
 - **话术骨架**：`On standalone orders of CD-20 无刷电钻, our margin is tight at the standard MOQ. However, if bundled with AG-115 角磨机 in the same container, we can offer a combined package rate that lowers your landed cost per SKU.`（用拼柜与整单综合成本说服客户搭配采购）
 - **边界**：捆绑方案须切实降低买方的综合采购或物流成本，避免强买强卖引起反感。
 
@@ -147,7 +149,7 @@
 - **情形**：报价后收到买家常见挡箭牌：仅询价试探、嫌太贵、别家更便宜、我考虑一下、已有稳定供应商、再找两家竞标、老客户续单压价。
 - **判据**：先判断异议类型属于“信息不足”“风险顾虑”还是“纯粹压价试探”，切忌千篇一律直接降价。
 - **动作**：
-  1. 从 `知识查询 os/bin/kb_lookup.py` 调取对应异议的拆解逻辑与真实底牌。
+  1. 从 公司事实主表及原件 `trade/company-profile/` 调取对应异议的拆解逻辑与真实底牌。
   2. 对“已有供应商/再找竞标”定位为备选替补或差异化互补方案；对“太贵/别家便宜”核对同口径规格与隐性售后成本；对“我考虑一下”限定具体顾虑点（价格、交期或付款）并约好回访节点。
   3. 把客户真实反对理由归档到 `客户卡 os/bin/customer.py`。
 - **话术骨架**：应对“已有供应商”：`Totally understand keeping your primary partner—most buyers like Example Buyer GmbH（虚构） keep a qualified backup on AG-115 角磨机 to hedge peak-season delays. Would testing a small backup batch make sense?`（不抢正宫位子，先切入备选池）
@@ -209,7 +211,7 @@
 - **动作**：
   1. 用标准清晰语言完成一次 `CD-20 无刷电钻` 或 `AG-115 角磨机` 的实拍讲解与脚本校验。
   2. 借助 AI 多语种配音与口型视频工具批量生成多语种版本，重点用于独立站产品页与定向开发信附件。
-  3. 脚本底稿统一存入 `知识查询 os/bin/kb_lookup.py` 核对术语一致性。
+  3. 脚本底稿统一存入 对应资料层（方法归 `trade/knowledge/`；产品、认证、价格归 `trade/company-profile/` 事实主表并关联原件） 核对术语一致性。
 - **话术骨架**：视频脚本结尾：`Need localized spec sheets or retail packaging mockups for [Local Market]? Reach out to 示例五金工具有限公司（虚构） for a tailored sample kit.`（引导本地化合作请求）
 - **边界**：生成的各语种字幕与配音必须经过母语校验或专业翻译复核，避免出现技术参数翻译错误或文化忌讳词；工具会随时代更迭，仅保留“一源多语”工作流骨架。
 

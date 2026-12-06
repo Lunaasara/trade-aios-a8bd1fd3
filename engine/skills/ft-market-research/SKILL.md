@@ -7,6 +7,9 @@ description: 用于外贸全品类穿透、目标市场与国别进入评估、�
 
 # 市场品类与竞品研究（ft-market-research）
 
+> 知识检索取方法；产品、认证、价格查 `trade/company-profile/` 事实主表及原件。价格只在主人发起的独立报价流程读取获批价目。
+
+
 ## 什么时候用 / 不用
 
 本技能服务于外贸前端决策与竞争定位，目标不是「写一份很长的调研报告」，而是把任务收敛到可拍板的结论与可发出的第一步动作（发出询价 RFQ 或首封切入草稿）。适用以下四类场景：
@@ -24,14 +27,14 @@ description: 用于外贸全品类穿透、目标市场与国别进入评估、�
 
 ## 开工先做
 
-开工须执行 `os/kernel/trade-rules.md` 第一节第 4 条「知识与自适配反射」。
+开工须执行 `os/kernel/trade-rules.md` 第一节第 4 条「知识与自适配反射」（第四反射）：必读 `trade/流程卡.md` 与 `os/memory/profile.md`；必跑 `python3 os/bin/kb_lookup.py "<场景词>" --layer all -n 5` 并阅读命中材料；命中 `os/kernel/routing.md`「上专家触发总表」任一条，必须先走 `shang-zhuanjia` 再出结果。无命中如实记录，不得省略检索。
 
 先读 `trade/流程卡.md` 与 `os/memory/profile.md`，按主人渠道、市场、付款习惯调整做法；流程卡缺项时用安全默认并在交付末尾提示补，未确认的付款、价格、交期不作对客承诺。
 
-1. **先读底线规则**：加载 `os/kernel/trade-rules.md`（三反射与事实锁）、`os/kernel/send-gate.md`（L0/L1/L2 权限分级）、`os/kernel/compliance.md`（外发与数据合规）和 `os/kernel/review-gates.md`（审查门）。
+1. **先读底线规则**：加载 `os/kernel/trade-rules.md`（四反射与事实锁）、`os/kernel/send-gate.md`（L0/L1/L2 权限分级）、`os/kernel/compliance.md`（外发与数据合规）和 `os/kernel/review-gates.md`（审查门）。
 2. **检索历史纠正卡**：运行 `python3 os/bin/kb_lookup.py "市场调研" --layer feedback --evidence -n 3` 与 `python3 os/bin/kb_lookup.py "竞品对标" --layer feedback --evidence -n 3`，同类纠偏规则必须在开工前套用。
 3. **检查公司档案与权限隔离**：读取 `trade/company-profile/company-basics.md`（确认自产工厂、工贸一体还是纯贸易/SOHO 身份、己方域名与产能约束）、`trade/company-profile/product-master.md`、`trade/company-profile/caliber-table.md` 与 `trade/company-profile/cert-master-table.md`。按 `os/kernel/send-gate.md` 隔离要求，读取外部不可信网页或买家页面时，**禁止同会话读取 `trade/company-profile/price-tiers.md`**，待需要内部核算或报价时再由主人另开独立会话核对。
-4. **触发客户反射（如涉及具体买家）**：若任务挂钩特定老客户或对标客户，先执行 `python3 os/bin/customer.py show "示例客户"` 读卡并补读最近往来，确认主渠道与历史口径。
+4. **触发客户反射（如涉及具体买家）**：若任务挂钩特定老客户或对标客户，先执行 `python3 os/bin/customer.py show "<客户名>"` 读卡并补读最近往来，确认主渠道与历史口径。
 5. **新同行缺档案处理**：若 `trade/company-profile/` 尚未建档，或缺失最低四项基础（产品、型号、起订量、交期区间）以及经营身份/目标市场信息，**立即停在步骤 1 之前**：提示主人先用 `intake` 整理历史目录册、报价单和旧邮件生成档案草稿。补齐前仅允许做纯外部市场与竞品客观扫描，严禁输出我方优势对标、FOB 倒推利润或任何对客数字承诺。
 
 ## 步骤
@@ -58,7 +61,7 @@ description: 用于外贸全品类穿透、目标市场与国别进入评估、�
 
 5. **竞争性假设（ACH）、算钱账与宏观/风险筛查**
    - 输入：`short_list` 与 `finalist` 候选证据、`product-master.md`、`caliber-table.md`。
-   - 动作：每个关键裁决列出 ≥3 个互斥竞争假设（必须含「以上都不是」），按「被证据反驳最少者胜出」淘汰，防止确认偏误导致名单漂移。算两条经济账：我方链（BOM → FOB → 到岸成本）与客户链（我方 FOB → 运费关税 → 平台佣金/履约/退货/广告 → 终端零售价），并用国内批发价、报关单价、终端零售价三锚三角验证，差距过大标 `CONFLICTED`；术语与汇率换算调用 `python3 os/bin/quote_calc.py --term EXW --unit-price 18.60 --qty 260`。对 `finalist` 必查失信、制裁、专利诉讼、环保与劳资红旗，所有红旗显性上报。遇关税、第三国原产地、海外建厂或第三方/离岸付款，必须实时查核官方现行规则并交客户清关行或我方财务复核，严禁用旧资料直接拍板或承诺避税通道。
+   - 动作：每个关键裁决列出 ≥3 个互斥竞争假设（必须含「以上都不是」），按「被证据反驳最少者胜出」淘汰，防止确认偏误导致名单漂移。算两条经济账：我方链（BOM → FOB → 到岸成本）与客户链（我方 FOB → 运费关税 → 平台佣金/履约/退货/广告 → 终端零售价），并用国内批发价、报关单价、终端零售价三锚三角验证，差距过大标 `CONFLICTED`；术语与汇率换算调用 `python3 os/bin/quote_calc.py --term "<贸易术语>" --unit-price "<已批单价>" --qty "<数量>"`。对 `finalist` 必查失信、制裁、专利诉讼、环保与劳资红旗，所有红旗显性上报。遇关税、第三国原产地、海外建厂或第三方/离岸付款，必须实时查核官方现行规则并交客户清关行或我方财务复核，严禁用旧资料直接拍板或承诺避税通道。
    - 产出：ACH 裁决表 + 双向单位经济测算表 + 风险红旗清单 + 含我方定位的三张对比表（我 vs 候选 / 我 vs 头部 / 我 vs 同行 OEM）。
 
 6. **竞品深度追踪与产品对标表交付**
@@ -73,7 +76,7 @@ description: 用于外贸全品类穿透、目标市场与国别进入评估、�
 
 8. **激活物料产出、沉默客重启与交接进线**
    - 输入：终版 `finalist` 名单、卖点工作台、或沉默老客户档案。
-   - 动作：将调研直接转化为可执行物料——同口径 RFQ 骨架、Top 供应商/买家首封切入角、视频验厂清单与线下待查清单；若服务于沉默老客户重启，整理其本地门店/同城竞争/价格带与网站缺口做成 1 页市场简报。为每个推进对象绑定「状态 + 负责人 + 期限（SLA）+ 下一步动作」，超期只准三选一：换动作、降级或关闭。所有客户面文字仅出草稿，转外发前交 `ft-outreach-writing` 定稿并跑 `python3 os/bin/pre_send_check.py --mode inquiry --file "draft.txt" --client "示例客户" --to "buyer@buyer.test"`；同时设定月度监控触发线，后续仅跟踪变更。
+   - 动作：将调研直接转化为可执行物料——同口径 RFQ 骨架、Top 供应商/买家首封切入角、视频验厂清单与线下待查清单；若服务于沉默老客户重启，整理其本地门店/同城竞争/价格带与网站缺口做成 1 页市场简报。为每个推进对象绑定「状态 + 负责人 + 期限（SLA）+ 下一步动作」，超期只准三选一：换动作、降级或关闭。所有客户面文字仅出草稿，转外发前交 `ft-outreach-writing` 定稿并跑 `python3 os/bin/pre_send_check.py --mode inquiry --file "<草稿文件路径>" --client "<客户名>" --to "<收件人邮箱>"`；同时设定月度监控触发线，后续仅跟踪变更。
    - 产出：激活物料包 + 管道台账 + 监控触发规则。
 
 ## 判据与门槛
@@ -92,6 +95,11 @@ description: 用于外贸全品类穿透、目标市场与国别进入评估、�
 - **政策与合规盲区**：遇关税税率、原产地实质转型、离岸或第三方收款及目标国强制准入缺少官方现行核验时，一律标 `UNVERIFIED` 或「待核」，转交 `ft-cert-quality`、`ft-legal-contract` 或交由客户清关行与我方财务确认。
 
 ## 输出格式
+
+内部交付末尾固定附以下两行（填实际采用内容，不放进客户正文）：
+
+参考知识：<文件名或无命中>
+专家留痕：<匹配谁/用了哪条判据/改了哪一处，或未触发>
 
 给主人的输出默认为 **L0 内部研判包**，按下列结构呈现；所有对客文字仅作 **L2 草稿** 附于文末，严禁自动发送：
 1. **核心结论与建议**：`enter / test / wait / reject` 结论、最关键改变判断的 1–3 条发现。
@@ -119,7 +127,7 @@ description: 用于外贸全品类穿透、目标市场与国别进入评估、�
 
 ## 交接
 
-- 锁定具体买家或建档深挖单客 → `ft-prospect-diligence`，同步运行 `python3 os/bin/customer.py note "示例客户" "已完成研究，未发送"` 归档进 `ft-crm-system`。
+- 锁定具体买家或建档深挖单客 → `ft-prospect-diligence`，同步运行 `python3 os/bin/customer.py note "<客户名>" "已完成研究，未发送"` 归档进 `ft-crm-system`。
 - 进入批量搜客、制定多轮触达节奏 → `ft-customer-development`；将草稿打磨为正式开发信或 RFQ 邮件 → `ft-outreach-writing`（须跑 `pre_send_check.py`）。
 - 确认型号规格、样品范围与开发可行性 → `ft-product-facts`；实质认证与实验室报告核查 → `ft-cert-quality`。
 - 买家给出明确需求进入报价与条款博弈 → `ft-quotation-pi`、`ft-negotiation`、`ft-legal-contract`；后续试单推进 → `ft-order-fulfillment`。

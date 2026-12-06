@@ -169,7 +169,7 @@ flowchart TD
 | 收信打标总口径／收信处置链／询盘种子扩池 | `references/operations.md#OP-INQUIRY` |
 | 每日主动开发定时任务（F1）／定每日目标／每日量口径／分会话引导／每日收尾巡检 | `references/operations.md#OP-REVIEW-F1` |
 | 结果汇报被拦与大批量结果交付／派发即拦与平台通知处置 | `references/operations.md#OP-DELIVERY-BLOCK` |
-| 异常留证与自动反馈链／反馈账本与状态机／脱敏清单 | `references/governance.md#GOV-FEEDBACK-CHAIN` |
+| 异常留证与反馈审批链／反馈账本与状态机／脱敏清单 | `references/governance.md#GOV-FEEDBACK-CHAIN` |
 | 精发激活前置（硬闸）／授权清单／激活呈报格式 | `references/governance.md#GOV-AUTH-LIST` |
 | 标签停发机制／退订处理细则／合规与风控 | `references/governance.md#GOV-COMPLIANCE` |
 | 选项呈现通则 | `SKILL.md#HR-03` |

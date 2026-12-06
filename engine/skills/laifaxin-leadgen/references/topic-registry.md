@@ -55,7 +55,7 @@
 | GOV-AUTH-LIST | 授权清单与激活前置硬闸 | references/governance.md#GOV-AUTH-LIST | 发送／排障 | 现行 |
 | GOV-COMPLIANCE | 发送合规与名单处置边界 | references/governance.md#GOV-COMPLIANCE | 发送／跟进／排障 | 现行 |
 | GOV-RECOVERY-PRIVACY | 异常自愈与隐私处置 | references/governance.md#GOV-RECOVERY-PRIVACY | 排障／台账与备份 | 现行 |
-| GOV-FEEDBACK-CHAIN | 异常分类、升级条件与自动反馈链 | references/governance.md#GOV-FEEDBACK-CHAIN | 排障 | 现行 |
+| GOV-FEEDBACK-CHAIN | 异常分类、升级条件与反馈审批链 | references/governance.md#GOV-FEEDBACK-CHAIN | 排障 | 现行 |
 | IU-PRECHECK | 装机更新前置：先核版本与来源 | references/installation-update.md#IU-PRECHECK | 装机/更新 | 现行 |
 | IU-TRIGGER-TRIAGE | 装机触发点与装前目的分诊 | references/installation-update.md#IU-TRIGGER-TRIAGE | 装机/更新 | 现行 |
 | IU-VERSION-3READ | 版本三读、异常统一口径与四种比对结果 | references/installation-update.md#IU-VERSION-3READ | 装机/更新 | 现行 |

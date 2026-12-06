@@ -1,4 +1,6 @@
 # 高意向 RFQ 快单推进卡组
+
+> 知识检索取方法；产品、认证、价格查 `trade/company-profile/` 事实主表及原件。示例与教学数字不作公司事实依据；价格仅在主人发起的独立报价流程中读取获批价目。
 读者：两者｜类型：成品卡组｜来源：维护者实战知识脱敏改写，非原文
 
 ## 结论
@@ -7,7 +9,7 @@
 
 本卡组提炼了一套“高意向快反但不跳关（gate）”的可迁移执行结构：以卖方「示例五金工具有限公司（虚构）」主营的 CD-20 无刷电钻、AG-115 角磨机、TK-86 工具套装，以及欧洲某国「Example Buyer GmbH（虚构）」、北美「Demo Trading LLC（虚构）」、「示例连锁买手（虚构）」等虚构场景为例，将快单推进拆解为可执行的判据、动作、话术骨架与风险边界。
 
-本卡组不替代询盘首响与报价准入、价格边界与重报价风控、催款与放行控制或报价/PI 商业单证等专项卡组，而是负责在快单场景下把各道控制关口串成闭环。使用前，先通过 `客户卡 os/bin/customer.py` 核查客户历史与主体信息，再通过 `知识查询 os/bin/kb_lookup.py` 调取现行产品规格、包装参数、认证适用范围与报价规则，严禁凭旧记录拍脑袋承诺。
+本卡组不替代询盘首响与报价准入、价格边界与重报价风控、催款与放行控制或报价/PI 商业单证等专项卡组，而是负责在快单场景下把各道控制关口串成闭环。使用前，先通过 `客户卡 os/bin/customer.py` 核查客户历史与主体信息，再通过 公司事实主表及原件 `trade/company-profile/` 调取现行产品规格、包装参数、认证适用范围与报价规则，严禁凭旧记录拍脑袋承诺。
 
 ## 快单全链路与版本控制
 
@@ -78,7 +80,7 @@
 | 身份缺口 | 缺少完整公司注册信息、官网、采购人职务或企业邮箱 | 必须通过 `客户卡 os/bin/customer.py` 查重并补做最小背调 |
 
 - 标准动作：
-  1. 先查 `客户卡 os/bin/customer.py` 确认是否为老客户或重复线索，再查 `知识查询 os/bin/kb_lookup.py` 锁定可售型号与市场准入状态。
+  1. 先查 `客户卡 os/bin/customer.py` 确认是否为老客户或重复线索，再查 公司事实主表及原件 `trade/company-profile/` 锁定可售型号与市场准入状态。
   2. 将缺口拆成两类：影响首轮参考报价的（如电压插头、目的港、包装）必须先标假设并追问；不影响首轮框算的（如详细开票抬头）可在报价同时顺带收集。
 - 话术骨架：
   > Thank you for the detailed RFQ for [CD-20 / AG-115 / TK-86]. Based on your target quantity of [示例数量] and destination [目的国/城市], we have prepared a structured reference quote package (V1) with itemized accessories and freight assumptions. To finalize the exact landed cost and compliance fit, could you confirm [1-2个关键缺口，如目标市场认证/目的港]?
@@ -136,7 +138,7 @@ RFQ 意向评级: 高 / 中 / 低
 | 有效期与前提 | 报价、运费与交期的各自有效期及汇率/原材料波动前提 |
 | 下一步动作 | 明确买方确认哪几项即可转出正式 PI 或锁定产线排期 |
 
-- 标准动作：从 `知识查询 os/bin/kb_lookup.py` 核对现行包装箱规与交期基线，按上表逐项填齐后再发。
+- 标准动作：从 公司事实主表及原件 `trade/company-profile/` 核对现行包装箱规与交期基线，按上表逐项填齐后再发。
 - 话术骨架：
   > Attached is our V1 Reference Quote for [示例数量] pcs of [型号]. To help your internal review, we itemized: (1) unit & optional spare-part pricing, (2) estimated carton specs & freight to [目的地] under [贸易术语], (3) lead time counted from deposit and final artwork approval, and (4) payment options. Valid until [示例日期].
 - 边界与停手条件：箱规、重货/带电产品运输规则或最新货代报价尚未核实前，运费栏必须明确标为“预估参考（Subject to recheck）”，不得写成包死价。
@@ -154,7 +156,7 @@ RFQ 意向评级: 高 / 中 / 低
 | 交期是否可控 | 常规排产周期拆解、物料准备节点说明、常见运输方案时效对比 |
 | 预算是否好向内部解释 | 分项报价明细、选配与删减对比表、不同包装或物流渠道的成本差异表 |
 
-- 标准动作：每一份外发 proof 都必须通过 `知识查询 os/bin/kb_lookup.py` 做“事实与授权锁定”（source-lock）：确认**当前有效、严格匹配所询型号与市场、已脱敏且允许对外发送**。
+- 标准动作：每一份外发 proof 都必须通过 公司事实主表及原件 `trade/company-profile/` 做“事实与授权锁定”（source-lock）：确认**当前有效、严格匹配所询型号与市场、已脱敏且允许对外发送**。
 - 话术骨架：
   > To support your internal approval on [合规/交付/性能], we compiled a focused proof pack for [型号]: [1. 合规范围摘要; 2. 实测/结构说明; 3. 交付节点表]. All documents are specific to the quoted configuration and target market.
 - 边界与停手条件：严禁发送过期认证、张冠李戴的其他型号测试报告、未经客户授权的真实过往订单/水单截图。若买方要求的特定市场报告尚未核实，如实标注待核或提供合规替代路径，绝不伪造或模糊代指。

@@ -7,6 +7,9 @@ description: 基于真实产品图与产品事实生产 B2B 外贸产品视觉�
 
 # 产品视觉资产生产（ft-product-visual）
 
+> 知识检索取方法；产品、认证、价格查 `trade/company-profile/` 事实主表及原件。价格只在主人发起的独立报价流程读取获批价目。
+
+
 ## 什么时候用 / 不用
 
 - **什么时候用**：需要为外贸 B2B 产品规划或批量生产主图、场景图、官网 hero、电商详情页、细节图、目录册配图、演讲 deck 配图、展会印刷海报、可编辑图文源文件、产品 3D 爆炸图与动效关键帧，或对已有产品图进行保真 QA、竞品视觉机制拆解与文案排版规划时使用。
@@ -18,11 +21,11 @@ description: 基于真实产品图与产品事实生产 B2B 外贸产品视觉�
 
 ## 开工先做
 
-开工须执行 `os/kernel/trade-rules.md` 第一节第 4 条「知识与自适配反射」。
+开工须执行 `os/kernel/trade-rules.md` 第一节第 4 条「知识与自适配反射」（第四反射）：必读 `trade/流程卡.md` 与 `os/memory/profile.md`；必跑 `python3 os/bin/kb_lookup.py "<场景词>" --layer all -n 5` 并阅读命中材料；命中 `os/kernel/routing.md`「上专家触发总表」任一条，必须先走 `shang-zhuanjia` 再出结果。无命中如实记录，不得省略检索。
 
 先读 `trade/流程卡.md` 与 `os/memory/profile.md`，按主人渠道、市场、付款习惯调整做法；流程卡缺项时用安全默认并在交付末尾提示补，未确认的付款、价格、交期不作对客承诺。
 
-1. **三反射与规则读取**：
+1. **四反射与规则读取**：
    - 若任务绑定具体买家（如定制贴牌效果图、专场海报、客户专属目录），先执行客户反射：`python3 os/bin/customer.py show "<客户名>"` 读客户卡与近期往来，无卡先建卡。
    - 执行纠正反射：`python3 os/bin/kb_lookup.py "视觉" --layer feedback --evidence -n 3` 与 `python3 os/bin/kb_lookup.py "产品图" --layer feedback --evidence -n 3`，同型任务必须继承已纠正的规则。
    - 遵守 `os/kernel/trade-rules.md` 事实锁与 `os/kernel/compliance.md` 合规门。
@@ -81,7 +84,12 @@ description: 基于真实产品图与产品事实生产 B2B 外贸产品视觉�
 
 ## 输出格式
 
-给主人汇报使用高密度中文结构（客户可见英文文案与 prompt 单独分块，不混入中文判断）；涉及对外发送的图文草稿须标注发送等级（**L0 内部方案/manifest/空场景探索；L2 含产品承诺、规格对比、认证或公开交付物——须主人逐件核对原件与运行 `python3 os/bin/pre_send_check.py --mode inquiry --file "draft.txt"`（替换为实际草稿；报价用 `--mode quote`，有收件人则补 `--to`，查看帮助不算预检） 后亲手发送**）：
+内部交付末尾固定附以下两行（填实际采用内容，不放进客户正文）：
+
+参考知识：<文件名或无命中>
+专家留痕：<匹配谁/用了哪条判据/改了哪一处，或未触发>
+
+给主人汇报使用高密度中文结构（客户可见英文文案与 prompt 单独分块，不混入中文判断）；涉及对外发送的图文草稿须标注发送等级（**L0 内部方案/manifest/空场景探索；L2 含产品承诺、规格对比、认证或公开交付物——须主人逐件核对原件与运行 `python3 os/bin/pre_send_check.py --mode inquiry --file "<草稿文件路径>"`（替换为实际草稿；报价用 `--mode quote`，有收件人则补 `--to`，查看帮助不算预检） 后亲手发送**）：
 
 ```text
 结论：<本轮处于哪个模式与阶段、能否出图、核心卡点>

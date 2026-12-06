@@ -18,10 +18,10 @@ owner: 原维护者
 | 项 | 内容 |
 |---|---|
 | 战役名称 | 待补 |
-| 客户 slug | client-a |
-| 产品 ID | prod-a |
-| 全局产品键 | client-a/prod-a |
-| 产品索引 | ../../products/prod-a/index.md |
+| 客户 slug | <client-slug> |
+| 产品 ID | <product-id> |
+| 全局产品键 | <client-slug>/<product-id> |
+| 产品索引 | ../../products/<product-id>/index.md |
 | campaign | 待补 |
 | 产品/产品线 | 待补（单产品客户填主产品） |
 | 时间 | 待补 |

@@ -147,7 +147,7 @@
 - **零安装版做不到的事**：不能自动整理电脑里的散乱文件夹、不能读取本地价目表自动出报价单与 PI、不能每天定时发早报或自动提醒到期跟进提醒的客户。
 - **如果想升级到完整版**：
   - 当前只承诺支持 **macOS 电脑版** 与**本零安装版**；Windows 电脑**未实测**，暂不承诺支持。
-  - 模板仓 `sharon-aios-trade`。目前为邀请制私有仓：需要维护者邀请才能访问。许可协议：代码 MIT、文字内容 CC BY 4.0。
+  - 模板仓 `sharon-aios-trade`。目前为邀请制私有仓：需要维护者邀请才能访问。
   - macOS 安装命令：`git clone https://github.com/Lunaasara/sharon-aios-trade && cd sharon-aios-trade && python3 install/setup.py --target ~/TradeOS`（无交互安装可加参数 `--answers examples/trade-answers.example.json`）。
   - 升级方式：重新拉取最新仓库代码后，在安装命令后加上 `--upgrade`（升级逐文件更新官方文件，不覆盖主人自己的公司档案与纠正记录）。
 

@@ -7,17 +7,20 @@ description: 用于外贸客户卡建档与台账纪律、互动与承诺记录�
 
 # 客户卡与台账纪律（ft-crm-system）
 
+> 知识检索取方法；产品、认证、价格查 `trade/company-profile/` 事实主表及原件。价格只在主人发起的独立报价流程读取获批价目。
+
+
 ## 什么时候用 / 不用
 - 什么时候用：对话出现真实客户或新旧线索；需要记录邮件、WhatsApp、微信、阿里国际站 TM、领英或电话/会议互动；抓取主人时间承诺；判断漏斗阶段、球权与客户健康度；生成每日推进清单（今天该跟谁）、红灯预警、周扫数据复盘或团队交接卡。
 - 什么时候不用：只做一次性公司背调去 `ft-prospect-diligence`；只做报价与 PI 核算去 `ft-quotation-pi`；只写开发信或客户终稿去 `ft-outreach-writing` / `ft-inquiry-conversion` / `ft-chat-reply`；只处理单证验货跟单去 `ft-order-fulfillment`；处理客诉赔偿去 `ft-claims-aftersales`；系统首次建档整理旧文件去 `intake`。
 
 ## 开工先做
 
-开工须执行 `os/kernel/trade-rules.md` 第一节第 4 条「知识与自适配反射」。
+开工须执行 `os/kernel/trade-rules.md` 第一节第 4 条「知识与自适配反射」（第四反射）：必读 `trade/流程卡.md` 与 `os/memory/profile.md`；必跑 `python3 os/bin/kb_lookup.py "<场景词>" --layer all -n 5` 并阅读命中材料；命中 `os/kernel/routing.md`「上专家触发总表」任一条，必须先走 `shang-zhuanjia` 再出结果。无命中如实记录，不得省略检索。
 
 先读 `trade/流程卡.md` 与 `os/memory/profile.md`，按主人渠道、市场、付款习惯调整做法；流程卡缺项时用安全默认并在交付末尾提示补，未确认的付款、价格、交期不作对客承诺。
 1. 核对基础档案：先读 `trade/company-profile/company-basics.md`（确认我方公司发件域名以判定球权）与 `trade/company-profile/caliber-table.md`（确认分层标准、跟进周期与超期阈值）。若 `trade/company-profile/` 尚未备齐最低四项（产品、型号、起订量、交期区间），先停手并提示先走 `intake` 建档，严禁凭空补数字。
-2. 触发客户反射（`os/kernel/trade-rules.md`）：遇到具名客户立即执行 `python3 os/bin/customer.py show "示例客户"` 读卡；无卡先运行 `python3 os/bin/customer.py new "示例客户" --domain buyer.test` 建卡；查看「今天该跟谁」时执行 `python3 os/bin/customer.py today`。
+2. 触发客户反射（`os/kernel/trade-rules.md`）：遇到具名客户立即执行 `python3 os/bin/customer.py show "<客户名>"` 读卡；无卡先运行 `python3 os/bin/customer.py new "<客户名>" --domain "<客户域名>"` 建卡；查看「今天该跟谁」时执行 `python3 os/bin/customer.py today`。
 3. 触发纠正反射：执行 `python3 os/bin/kb_lookup.py "CRM" --layer feedback --evidence -n 3` 与 `"跟进"`，同型按已纠正口径执行。
 4. 缺口停手触发：找不到最近往来（收件与已发均不可见）、客户主渠道未标明、或主人仅口头提及未给边界的报价/交期承诺，先标「待补」并停手询问，不靠猜推进阶段。
 
@@ -32,16 +35,16 @@ description: 用于外贸客户卡建档与台账纪律、互动与承诺记录�
    - 产出：经核验的真实触点事件、`ball`（我方 / 客户 / `unconfirmed`）及发件证据口径。
 3. **定阶段、算健康度与识别老客户动作类型**
    - 输入：双边往来事实、产品需求与商务进展。
-   - 动作：对照阶段退出硬门定当前 `stage`；阶段变化时更新入阶日期，未变则保留原日期以计算停留天数；按五维（Recency 最近触达、Frequency 往来节奏、Monetary/Potential 订单或年量潜力、Intent 购买推进信号、Fit 渠道/市场/合规匹配）评估 A/B/C/D 等级与红/黄/绿/灰信号灯；抓取阻塞点与禁止承诺边界。若为已成交老客户，必须明确本次互动属于 `retain`（常规复购维护）、`repair`（问题修复，闭环前不催新单）、`expand`（相邻型号/新市场/新渠道扩单）还是 `pause`（暂停降级），并补齐当前价值、扩张路径、服务预算、历史风险记忆与下次复盘日。
+   - 动作：对照阶段退出硬门定当前 `stage`；阶段变化时更新入阶日期，未变则保留原日期以计算停留天数；按五维（Recency 最近触达、Frequency 往来节奏、Monetary/Potential 订单或年量潜力、Intent 购买推进信号、Fit 渠道/市场/合规匹配）分别评估价值 A/B/C/D、温度 T1–T5 与红/黄/绿/灰信号灯（健康提示，不是客户等级）；抓取阻塞点与禁止承诺边界。若为已成交老客户，必须明确本次互动属于 `retain`（常规复购维护）、`repair`（问题修复，闭环前不催新单）、`expand`（相邻型号/新市场/新渠道扩单）还是 `pause`（暂停降级），并补齐当前价值、扩张路径、服务预算、历史风险记忆与下次复盘日。
    - 产出：带证据支撑的阶段、健康度、阻塞点及升级清单。
 4. **最小差异写回、承诺抓取与审计留痕（Delta Write-back）**
    - 输入：核验后的状态变化与主人后续动作。
    - 动作：仅写最小真实变更，严格区分字段写入权限：
      - 新来信或外部观察可更新 `current_situation`、`ball`、`next_action`、`last_inbound` 与证据定位，**绝不更新 `last_touch`**。
      - 内部分析或待发草稿可记内部 `next_action`，**绝不更新 `last_touch`**。
-     - 真实触达落地后，立即运行 `python3 os/bin/customer.py log "示例客户" "已确认真实沟通" --ch email` 更新 `last_touch`；若拟写状态与客户卡一致，独立回读返回 `VERIFIED / NO_CHANGE`，不重复追加时间线。
-     - **发送证据**：只有主人明确确认已发或看到已发送记录才算发出；所有草稿只用 `python3 os/bin/customer.py note "示例客户" "草稿待审，未确认发送"` 记工作记录，不更新 last_touch。
-     - 主人说出「我明天回他 / 周五前给回复」等承诺时，当场执行 `python3 os/bin/customer.py promise "示例客户" "确认资料后回复" --due 2026-12-07`。
+     - 真实触达落地后，立即运行 `python3 os/bin/customer.py log "<客户名>" "已确认真实沟通" --ch email` 更新 `last_touch`；若拟写状态与客户卡一致，独立回读返回 `VERIFIED / NO_CHANGE`，不重复追加时间线。
+     - **发送证据**：只有主人明确确认已发或看到已发送记录才算发出；所有草稿只用 `python3 os/bin/customer.py note "<客户名>" "草稿待审，未确认发送"` 记工作记录，不更新 last_touch。
+     - 主人说出「我明天回他 / 周五前给回复」等承诺时，当场执行 `python3 os/bin/customer.py promise "<客户名>" "确认资料后回复" --due "<YYYY-MM-DD>"`。
      - 收到退订请求（如回复 unsubscribe）时，立即在客户卡标 `do_not_contact`，确保 `python3 os/bin/customer.py today` 自动排除。
    - 产出：更新后的 `trade/clients/<客户名>.md`；独立回读确认 `VERIFIED` 后才向主人汇报「客户状态已核验回落」。
 5. **生成今日推进清单、周扫数据闭环与交接**
@@ -59,13 +62,13 @@ description: 用于外贸客户卡建档与台账纪律、互动与承诺记录�
    - `Contacted` → `Replied`：只回 `"Thanks"` / `"Noted"` 不算 `Replied`，须包含需求、问题或业务反馈。
    - `Replied` → `Qualified`：须补齐型号、数量、贸易术语、目的港或核心约束，缺关键字段不得急着报价。
    - `Quoted` / `Sample` → `Negotiation`：寄出或收到样品不能自动进谈判，必须有测试结果、决策人与下一商业动作。
-   - `PI Sent`：PI 发出未付款不可标高意向，超过约定付款日仍未收款须标 `Payment Pending` 与逾期风险。
+   - `PI Sent`：PI 发出未付款不等于成交或到账；明确推进 PI 可依证据评温度 T1，价值另判。超过约定付款日仍未收款须标 `Payment Pending` 与逾期风险。
    - `Shipped`：出货完成不能只结案，必须新建售后跟进、复购或扩单 `next_action`。
 3. **分层跟进与超期门槛**：具体天数与等级划分由**同行在 `trade/company-profile/caliber-table.md` 里自填**。若尚未自填，先按以下行业通用参考阈值起跑并提示主人确认：
    - 价值 A 客户：建议每 7 天必须有明确下一步或等待理由，可配优先支持与定期复盘（须对齐真实交付能力，不空承诺）。
-   - A / 高潜客户：建议每 14 天检查一次；需求明确时转为每周推进（邮件发正式资料/报价，1 分钟内领英轻提醒 `"I just sent you an email with the quotation details—please take a look when convenient."`，无回复 2–4 天后个性化二次提醒，均须以草稿交人审）。
+   - 温度 T1–T2 客户：按双方已确认的采购节点推进，不能等待价值层的例行复盘日；具体跟进先查主渠道与最后往来。资料实际发送后，才可起草提醒；提醒时间与授权按当次情形确定。
    - 价值 B 客户：建议每 30 天检查一次，补齐资格问题并限定跟进窗口。
-   - B/C 低频培育：建议每 60–90 天低频触达，不抢占一线时间；D 类噪音或高风险错配客户暂停主动投入。
+   - T4–T5 低频培育（价值单列）：建议每 60–90 天低频触达，不抢占一线时间；已确认价值 D 的不匹配或无效客户暂停主动投入。
    - **例外铁律**：处于 `Order Execution`、`Aftersales / Repair`、付款、出货或质量争议中的客户，**不按分层周期等，按风险当天处理**。
 4. **信号灯判据**
    - 红灯：球权在我方（客户等回复）、存在付款/出货/质量/合同/售后风险、交接缺少 `owner` 或 `due_date`、超过 `caliber-table.md` 自填超期阈值。
@@ -90,12 +93,17 @@ description: 用于外贸客户卡建档与台账纪律、互动与承诺记录�
 4. **写回未回读验证**：未拿到客户卡 `VERIFIED` 回读结果前，停止并如实报告「待核验/待补」，不得宣称已落库。
 
 ## 输出格式
+
+内部交付末尾固定附以下两行（填实际采用内容，不放进客户正文）：
+
+参考知识：<文件名或无命中>
+专家留痕：<匹配谁/用了哪条判据/改了哪一处，或未触发>
 ### 1. 每日推进 / 日报格式（给主人）
 - **结论**：今日先推进 Top 3 客户（示例，非真实：`Example Buyer GmbH（虚构）` 核对 CD-20 无刷电钻样品反馈）、红灯预警与潜在断点。
 - **1. 今日完成**：客户名｜真实进展｜渠道与证据定位（如 `邮件主题 / 截图路径`）。
 - **2. 今日判断**：阶段与停留天数｜球权（我方/客户/`unconfirmed`）｜健康度与信号灯｜客户真实意图。
 - **3. 风险与升级**：阻塞点｜禁止承诺边界｜需主人或工厂/财务/物流/QC 确认事项。
-- **4. 明日与承诺计划**：Top 3 `next_action`｜`owner`｜`due_date`｜已通过 `python3 os/bin/customer.py promise "示例客户" "主人确认的承诺" --due 2026-12-07` 抓取的承诺。
+- **4. 明日与承诺计划**：Top 3 `next_action`｜`owner`｜`due_date`｜已通过 `python3 os/bin/customer.py promise "<客户名>" "主人确认的承诺" --due "<YYYY-MM-DD>"` 抓取的承诺。
 - **5. 台账写回状态**：`客户状态已核验回落（VERIFIED / NO_CHANGE）` 或 `待补字段清单`。
 
 ### 2. 单客户状态卡 / 团队交接格式（示例，非真实）
@@ -106,7 +114,7 @@ description: 用于外贸客户卡建档与台账纪律、互动与承诺记录�
 - 未完成事项与阻塞点：工厂排产交期未批复；等待客户确认目标认证要求。
 - 不可承诺边界：未获批交期前不得写具体出货日，草稿只写 `"I cannot confirm shipment for that date"` 或 `"I'll confirm and get back to you"`（用于交期未定时的克制表态）。
 - 下一步与负责人：`owner=业务员A`｜`due_date=见 caliber-table.md 周期或具体日期`｜动作：内部锁交期后转交报价复核。
-- 若附带客户跟进文字：**仅输出草稿，标明「L2 逐封人审草稿（AI 不直接发送；发前须跑 `python3 os/bin/pre_send_check.py --mode inquiry --file "draft.txt" --client "示例客户" --to "buyer@buyer.test"`）」**。
+- 若附带客户跟进文字：**仅输出草稿，标明「L2 逐封人审草稿（AI 不直接发送；发前须跑 `python3 os/bin/pre_send_check.py --mode inquiry --file "<草稿文件路径>" --client "<客户名>" --to "<收件人邮箱>"`）」**。
 
 ## 反模式
 1. **流水账式记录**：只写「已跟进」「客户未回」「继续跟进」，没有具体动作、负责人、日期和证据定位，导致团队无法接手、周复盘看不出卡点。
@@ -120,7 +128,7 @@ description: 用于外贸客户卡建档与台账纪律、互动与承诺记录�
 ## 交接
 - 首次落地缺少 `trade/company-profile/` 基础资料：交给 `intake` 整理历史文件并抽取最低四项。
 - 新线索缺少公司背景、渠道属性或决策人路径：交给 `ft-prospect-diligence` 补齐背调后回写客户卡。
-- 确定 `next_action` 需要对外发信或消息回复：按渠道分别交给 `ft-outreach-writing`（开发信）、`ft-inquiry-conversion`（平台询盘）、`ft-chat-reply`（WhatsApp/微信）或 `ft-outreach-writing`（英文润色）；发前须过 `python3 os/bin/pre_send_check.py --mode inquiry --file "draft.txt" --client "示例客户" --to "buyer@buyer.test"`。
-- 进入正式报价/PI、条款博弈或高风险交付：交给 `ft-quotation-pi`（先跑 `python3 os/bin/quote_calc.py --term EXW --unit-price 18.60 --qty 260`）、`ft-negotiation`、`ft-legal-contract`、`ft-cert-quality`，重大对外报价与首封另交 `red-team` 审查。
+- 确定 `next_action` 需要对外发信或消息回复：按渠道分别交给 `ft-outreach-writing`（开发信）、`ft-inquiry-conversion`（平台询盘）、`ft-chat-reply`（WhatsApp/微信）或 `ft-outreach-writing`（英文润色）；发前须过 `python3 os/bin/pre_send_check.py --mode inquiry --file "<草稿文件路径>" --client "<客户名>" --to "<收件人邮箱>"`。
+- 进入正式报价/PI、条款博弈或高风险交付：交给 `ft-quotation-pi`（先跑 `python3 os/bin/quote_calc.py --term "<贸易术语>" --unit-price "<已批单价>" --qty "<数量>"`）、`ft-negotiation`、`ft-legal-contract`、`ft-cert-quality`，重大对外报价与首封另交 `red-team` 审查。
 - 订单落地、售后或老客户增长：分别交给 `ft-order-fulfillment`、`ft-claims-aftersales`、`ft-account-expand`；会议前后交给 `ft-meeting`。
 - 可复用判断规律与团队短板：沉淀交给 `casebook` / `knowledge-distillation`，新人日报与台账训练交给 `ft-team-training`；多意图复杂请求先交 `ft-sales-router`。

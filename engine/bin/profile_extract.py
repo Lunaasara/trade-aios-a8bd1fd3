@@ -3,9 +3,7 @@
 import sys
 sys.dont_write_bytecode = True
 import re
-import csv
-import io
-from trade_common import ROOT, TEXT_SUFFIXES, inside, unique, main_guard
+from trade_common import ROOT, read_document, inside, unique, main_guard
 from customer import ChineseParser
 
 PATTERNS = {
@@ -28,8 +26,11 @@ def extract():
     def table_candidates(table, path):
         header = None
         for n, values in table:
-            normalized = [str(x or '').strip().lower() for x in values]
+            normalized = [('' if x is None else str(x)).strip().lower().rstrip(':：') for x in values]
             matched = {i:aliases[x] for i,x in enumerate(normalized) if x in aliases}
+            if len(values) == 2 and 0 in matched and 1 not in matched:
+                emit(matched[0], values[1] if values[1] is not None else '', path, n)
+                continue
             if matched:
                 header = matched; continue
             if header and any(v.strip('-: ') for v in normalized):
@@ -40,25 +41,15 @@ def extract():
             if not p.is_file() or p.is_symlink() or any(q.is_symlink() for q in p.parents): continue
             if p in seen or any(x.startswith('_') for x in p.relative_to(ROOT / folder).parts): continue
             seen.add(p)
-            if p.suffix.lower() == '.xlsx':
-                try:
-                    import openpyxl
-                except ImportError:
-                    skipped.append(str(p.relative_to(ROOT)) + '（可选 openpyxl 未安装）'); continue
-                workbook = openpyxl.load_workbook(p, read_only=True, data_only=True)
-                try:
-                    for sheet in workbook:
-                        table_candidates(((str(sheet.title) + '!' + str(n), list(row)) for n,row in enumerate(sheet.values,1)), p)
-                finally: workbook.close()
-                continue
-            if p.suffix.lower() not in TEXT_SUFFIXES:
-                skipped.append(str(p.relative_to(ROOT))); continue
-            text = p.read_text(encoding='utf-8-sig', errors='replace')
-            if p.suffix.lower() in {'.csv', '.tsv'}:
-                table_candidates(enumerate(csv.reader(io.StringIO(text), delimiter='\t' if p.suffix.lower()=='.tsv' else ','),1), p)
-            elif p.suffix.lower() == '.md':
+            text, tables, warning = read_document(p)
+            if warning:
+                skipped.append(str(p.relative_to(ROOT)) + '：' + warning)
+                print(str(p.relative_to(ROOT)) + '：' + warning)
+            for title, table in tables:
+                table_candidates(((f'{title}!{n}' if title else n, values) for n, values in table), p)
+            if p.suffix.lower() == '.md':
                 table_candidates(((n,[v.strip() for v in line.strip().strip('|').split('|')]) for n,line in enumerate(text.splitlines(),1) if line.strip().startswith('|')),p)
-            for n, line in enumerate(text.splitlines(), 1):
+            for n, line in enumerate(text.splitlines() if not tables or p.suffix.lower() == '.docx' else [], 1):
                 if line.strip().startswith('|'): continue
                 for label, pattern in PATTERNS.items():
                     m = re.search(pattern, line, re.I)
@@ -70,7 +61,7 @@ def extract():
     out.write_text('# 公司资料抽取草稿（读者：两者）\n\n只含文本候选，不代表已核实；主人确认后才可更新正式档案。表格列头与跨行关系须人工核对。\n\n'
                    '| 字段 | 候选值 | 来源 | 状态 |\n|---|---|---|---|\n' + '\n'.join(rows) +
                    '\n\n' + ('未识别到候选，请补充可读文本。\n' if not rows else '') +
-                   '\n未解析的非文本文件（需另行转文本）：\n' + '\n'.join('- ' + x for x in skipped) + '\n', encoding='utf-8')
+                   '\n未读取项与处理建议：\n' + ('\n'.join('- ' + x for x in skipped) if skipped else '无') + '\n', encoding='utf-8')
     print(f'候选 {len(rows)} 条；正式档案未修改\n{out}')
 
 

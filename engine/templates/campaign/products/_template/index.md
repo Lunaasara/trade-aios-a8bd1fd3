@@ -13,7 +13,7 @@ owner: 原维护者
 
 # 产品开发索引
 
-本文件是一客户一产品的作战首页。一个客户可以有多个产品，每个产品一个 `clients/<slug>/products/<product-id>/index.md`。这里不保存联系人明细，只汇总平台指针、聚合数据和判断。
+本文件是一客户一产品的作战首页。一个客户可以有多个产品，每个产品一个 `trade/campaigns/<slug>/products/<product-id>/index.md`。这里不保存联系人明细，只汇总平台指针、聚合数据和判断。
 
 本文件不是流水账。流水账仍在 `daily-log.md`、`work-log.md`、campaign `send-log.md` 和 `review.md`；本文件只把它们压缩成“这个产品做过什么、对哪些客群做过、效果如何、下一步是什么”。
 
@@ -21,9 +21,9 @@ owner: 原维护者
 
 | 字段 | 内容 |
 |---|---|
-| 客户 slug | client-a |
-| 产品 ID | prod-a |
-| 全局产品键 | client-a/prod-a |
+| 客户 slug | <client-slug> |
+| 产品 ID | <product-id> |
+| 全局产品键 | <client-slug>/<product-id> |
 | 产品名称 | 待补 |
 | 所属产品总表 | `../../products.md` |
 | 对应 ICP | 待补 |

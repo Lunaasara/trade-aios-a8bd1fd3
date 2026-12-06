@@ -19,10 +19,10 @@ owner: 原维护者
 
 | 字段 | 内容 |
 |---|---|
-| 客户 slug | client-a |
-| 产品 ID | prod-a |
-| 全局产品键 | client-a/prod-a |
-| 产品索引 | ../../products/prod-a/index.md |
+| 客户 slug | <client-slug> |
+| 产品 ID | <product-id> |
+| 全局产品键 | <client-slug>/<product-id> |
+| 产品索引 | ../../products/<product-id>/index.md |
 | campaign | 待补 |
 | run id | 待补 |
 | 受众来源 | tag/view/list/save_task |
@@ -85,7 +85,7 @@ owner: 原维护者
 | 日期时间 | run id | 类型 | route | API endpoint | request shape | response shape | 聚合结果 | 任务/报告指针 | 隐私检查 |
 |---|---|---|---|---|---|---|---|---|---|
 
-类型只用 `mass_count` / `mass_preview` / `mass_final_settings_pre_submit` / `mass_task_create` / `mass_task_status` / `sequence_add_customer_select_count` / `sequence_create` / `sequence_add_customer` / `sequence_activate` / `sequence_report` / `tracks_show` / `mails_search` / `mails_classification` / `mails_folder`。`request shape` 只写字段名、页码、数量、状态和脱敏条件，例如 `current=1/pageSize=20/filter.status=""`、`match_count=1/exclusions=true`，不要写真实标签名、视图名、模板名、任务名或联系人行。`response shape` 只写 `data_keys`、`list_length`、`total`、`count`、`creditCount`、`status` 等聚合字段。`任务/报告指针` 只能写客户本地可反查指针，例如 `mass_task:<id>`、`sequence:<id>`、`report:<id>`、`tracks:<filter>`、`inbox:<search>`；不要把全局 wiki 当作客户任务指针。
+类型只用 `mass_count` / `mass_preview` / `mass_final_settings_pre_submit` / `mass_task_create` / `mass_task_status` / `sequence_add_customer_select_count` / `sequence_create` / `sequence_add_customer` / `sequence_activate` / `sequence_report` / `tracks_show` / `mails_search` / `mails_classification` / `mails_folder`。`request shape` 只写字段名、页码、数量、状态和脱敏条件，例如 `current=1/pageSize=20/filter.status=""`、`match_count=1/exclusions=true`，不要写真实标签名、视图名、模板名、任务名或联系人行。`response shape` 只写 `data_keys`、`list_length`、`total`、`count`、`creditCount`、`status` 等聚合字段。`任务/报告指针` 只能写客户本地可反查指针，例如 `mass_task:<id>`、`sequence:<id>`、`report:<id>`、`tracks:<filter>`、`inbox:<search>`；不要把全局知识库 当作客户任务指针。
 
 普通群发类型细分建议：`mass_count` 只证明收件人聚合和点数预估；`mass_preview` 只证明 `task-preview` 返回预览；`mass_final_settings_pre_submit` 只证明账号选择和其他设置到提交前；`mass_task_create` 只能在点击 `提交` 或 `定时` 并有创建/提交证据后填写。优质通道免费验证、自动过滤无效和 AI 智能拦截不扣点，未真实提交前只能写 `visible_claim_only`。
 
@@ -133,7 +133,7 @@ owner: 原维护者
 | 日期时间 | run id | 问题类型 | route / API | 指针 | 读取聚合 | 写回目标 |
 |---|---|---|---|---|---|---|
 
-问题类型只用 `open_rate_low` / `cta_low` / `audience_wrong` / `timing_wrong` / `reply_low` / `bounce_high` / `inquiry_slow` / `sample_too_small` / `other`。`指针` 写 `mass_task:<id>`、`sequence:<id>`、`report:<id>`、`tracks:<filter>`、`inbox:<search>`、`review:<campaign>` 或客户目录内真实 `.md` 证据文件。`写回目标` 固定指向本 campaign 的 `review.md` 或客户 `effect-diagnosis.md`；进入全局 wiki 前必须走脱敏和复核，不得把客户私有效果结论直接写全局。
+问题类型只用 `open_rate_low` / `cta_low` / `audience_wrong` / `timing_wrong` / `reply_low` / `bounce_high` / `inquiry_slow` / `sample_too_small` / `other`。`指针` 写 `mass_task:<id>`、`sequence:<id>`、`report:<id>`、`tracks:<filter>`、`inbox:<search>`、`review:<campaign>` 或客户目录内真实 `.md` 证据文件。`写回目标` 固定指向本 campaign 的 `review.md` 或客户 `effect-diagnosis.md`；进入全局知识库 前必须走脱敏和复核，不得把客户私有效果结论直接写全局。
 
 复盘入口必须优先写 `mass_task:<id>` 或 `sequence:<id>`；`tracks:<filter>` 和 `inbox:<search>` 是补充证据，不能单独替代发送任务/计划指针。若只能读到当前空态 API，`读取聚合` 写 `tasks_show_total=0/tracks_total=0/current_empty_sample=true/request_response_pairing=requestId+request_body`；如果没配对成功，写 `response_body_unpaired`。指针写 `missing_task_pointer`，`写回目标` 指向 `effect-diagnosis.md` 的待补项。
 

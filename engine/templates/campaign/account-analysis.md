@@ -43,6 +43,6 @@ owner: 原维护者
 
 ## 复用沉淀
 
-- 哪些诊断结论可脱敏后回填全局 `wiki/20_outreach_playbooks/email-deliverability.md` 或 `wiki/10_laifaxin/points-and-cost.md`：
-- 可复用的**通用运营问题**脱敏后回落 `wiki/80_issues/ops-issues.md`。
+- 哪些诊断结论可脱敏后回填全局 `os/skills/knowledge-distillation/SKILL.md` 指定的知识库正本页：
+- 可复用的**通用运营问题**脱敏后回落 `os/kernel/feedback-return.md` 指定的本地反馈草稿入口。
 - 待补。

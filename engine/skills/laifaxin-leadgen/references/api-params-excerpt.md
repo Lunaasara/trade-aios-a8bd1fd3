@@ -9,7 +9,7 @@ owner: 贸知事
 ---
 # API 参数摘录（laifaxin-leadgen 常用接口）
 
-> **来源**：摘录自来发信开放服务包 `references/api-params.md`（现行版），冲突以真源为准。
+> **来源**：摘录自来发信开放服务包的 API 参数文档；下文契约源码路径、`scripts/laifaxin.py`、工作流和接口原表均是外部官方 Agent 包的来源定位，不是本壳已安装文件。本壳仅提供本摘录与 `references/agent-channel.md`；执行前须按后者核验外包实际安装位置和当前文档，未安装或读不到时保持待核，不执行虚构本地路径。冲突以核验后的官方真源为准。
 >
 > **硬规矩**：
 > 1. 拼请求参数前先查本摘录与真源；
@@ -275,7 +275,7 @@ owner: 贸知事
 - **正例（关键词检索）**：
 
 ```json
-{"keyword": "john@example.com"}
+{"keyword": "<已核实联系人邮箱>"}
 ```
 
 ```json
@@ -295,7 +295,7 @@ owner: 贸知事
 ```
 
 ```json
-{"email": "john@example.com"}
+{"email": "<已核实联系人邮箱>"}
 ```
 
 实测确认缺失 `keyword` 键时不报错且返回与 `keyword="a"` 逐行一致（限本次缺键时的默认结果表现，不作服务端忽略未知键的一般性结论；依据：发布线实测记录）；契约未对 `keyword` 做非空拦截或 `escapeRegExp` 转义，空串、极短串、含正则元字符输入及误用 `email` / `name` 等非契约键在服务端的响应与是否报错**待核**（契约依据：`references/contracts/packages/api-client/src/follow.ts` 中 `searchContacts`）。
@@ -727,7 +727,7 @@ owner: 贸知事
 | `POST /profile/inference-product-add` | `{ product_name: string }` | 契约声明返回 `InferenceProduct`；契约常量 `INFERENCE_COST = 2`（契约注记称扣 2 点、实际扣费待核；成功后客户端刷新 `inference-products` 与 `account-current`）；实际扣点数值、点数不足错误码、方案数量上限、同步生成耗时及空／超长 `product_name` 校验**待核** | `references/contracts/apps/web/src/api/refine.ts`（`InferenceProduct` L222–L233、`INFERENCE_COST` L258–L259、`addInferenceProduct` L273–L274）；`references/contracts/apps/web/src/api/hooks.ts`（`useAddInferenceProduct` L253–L263） |
 | `POST /profile/inference-product-save` | `{ product_id: string, product_zh?: string, product_en?: string, product_desc_zh?: string, product_exclusions?: string }`（展开 `patch: InferenceProfile`） | 契约声明返回 `unknown`；更新推演方案产品档案；部分字段增量更新抑或全量覆盖、字段长度限制及保存后是否影响既有已生成客群**待核** | `references/contracts/apps/web/src/api/refine.ts`（`InferenceProfile` L235–L240、`saveInferenceProfile` L279–L280）；`references/contracts/apps/web/src/api/hooks.ts`（`useSaveInferenceProfile` L276–L286） |
 | `POST /profile/inference-segment-list` | `{ product_id: string }` | `postEnvelope` 的 data 泛型为 `SegmentItem[] \| undefined`，`listSegments` 返回数组、data 缺值时返回 `[]`，单项含 `{ _id?, segment_name?, segment_definition?, ai_reason?, query_en? }`（契约注记称 `query_en` 为写回检索框的唯一字段）；返回顺序、上限与无客群时的空值形态**待核** | `references/contracts/apps/web/src/api/refine.ts`（`SegmentItem` L242–L249、`listSegments` L289–L294）；`references/contracts/apps/web/src/api/hooks.ts`（`useSegments` L235–L241） |
-| `POST /profile/inference-segment-generate` | `{ product_id: string }` | 契约声明返回 `unknown`；为指定推演方案生成细分客群；契约常量 `INFERENCE_COST = 2`（契约注记称扣 2 点、实际扣费待核；成功后客户端刷新 `inference-segments` 与 `account-current`）与 `SEGMENT_LIMIT = 100`；单次生成条数、达到 `100` 上限时的拦截错误码、点数不足报错及是否追加或覆盖已有客群**待核** | `references/contracts/apps/web/src/api/refine.ts`（`INFERENCE_COST` L258–L259、`SEGMENT_LIMIT` L261–L262、`generateSegments` L296–L297）；`references/contracts/apps/web/src/api/hooks.ts`（`useGenerateSegments` L265–L274） |
+| `POST /profile/inference-segment-generate` | `{ product_id: string }` | 契约声明返回 `unknown`；为指定推演方案生成细分客群；契约常量 `INFERENCE_COST = 2`（契约注记称扣 2 点、实际扣费待核；成功后客户端刷新 `inference-segments` 与 `account-current`）与 `客群数量上限常量 = 100`；单次生成条数、达到 `100` 上限时的拦截错误码、点数不足报错及是否追加或覆盖已有客群**待核** | `references/contracts/apps/web/src/api/refine.ts`（`INFERENCE_COST` L258–L259、`客群数量上限常量` L261–L262、`generateSegments` L296–L297）；`references/contracts/apps/web/src/api/hooks.ts`（`useGenerateSegments` L265–L274） |
 
 ## 第三十五章 谷歌搜索云端数据与域名背调（`/clouds/*`＋`/domain/*`）
 

@@ -679,6 +679,17 @@ def _sha(b: bytes) -> str:
     return hashlib.sha256(b).hexdigest()
 
 
+def flow_text(data):
+    values = [("主营产品", data.get("main_products") or "待补"),
+              ("目标市场", data.get("target_markets") or data.get("market") or "待补"),
+              ("询盘渠道", data.get("channels") or "邮箱（默认，待补）"),
+              ("常用贸易术语", data["trade_terms"]), ("付款方式", data["payment_terms"]),
+              ("样品政策", data["sample_policy"]), ("团队人数", data["team_size"]),
+              ("成交阶段", data["deal_stages"])]
+    template = (ENGINE / 'templates/trade-flow.md.tmpl').read_text(encoding='utf-8')
+    return template.replace('{{FIELDS}}', '\n'.join(f'- {k}：{v}' for k, v in values))
+
+
 class Writer:
     """受管文件写入器：只覆盖「自上次安装后没被改过」的文件；改过的写成 .new 并提示。"""
 
@@ -1080,7 +1091,19 @@ def _install(data: dict, target: Path, w: "Writer"):
     w.text(osdir / "local" / "README.md",
            "# 本机私密覆盖（读者：两者）\n\n放密钥（secrets.env）、真实业务资料、只属于这台机器的设置。本目录被 .gitignore 排除，永不提交。\n")
     for _pf in sorted((ENGINE / "templates" / "profile-layer").glob("*.md")):
-        w.text(osdir / "memory/methods" / _pf.name, render(_pf.read_text(encoding="utf-8"), ctx_base))
+        if _pf.name == 'expert-map.md':
+            legacy = osdir / 'memory/methods' / _pf.name
+            canonical = osdir / 'profile' / _pf.name
+            if not canonical.exists() and legacy.is_file():
+                old_hash = w.old.get(str(legacy.relative_to(target)))
+                if old_hash != _sha(legacy.read_bytes()):
+                    canonical.parent.mkdir(parents=True, exist_ok=True)
+                    canonical.write_bytes(legacy.read_bytes())
+            w.text(osdir / 'profile' / _pf.name, render(_pf.read_text(encoding='utf-8'), ctx_base))
+            w.text(osdir / 'memory/methods' / _pf.name,
+                   '# 专家表入口（读者：AI）\n\n专家表正本在 `os/profile/expert-map.md`。本文件仅为旧路径兼容入口，不维护第二份专家表。\n')
+        else:
+            w.text(osdir / "memory/methods" / _pf.name, render(_pf.read_text(encoding="utf-8"), ctx_base))
     w.text(osdir / "local" / "overrides" / "README.md",
            render((ENGINE / "templates" / "overrides-readme.md").read_text(encoding="utf-8"), ctx_base))
     # P6 成员说明书（基础版）：成员面一页纸，落 os/member-guide.md，随包更新。
@@ -1101,15 +1124,25 @@ def _install(data: dict, target: Path, w: "Writer"):
         (osdir / "inbox" / rel).mkdir(parents=True, exist_ok=True)
     w.tree(ENGINE / "templates/campaign", target / "trade/campaigns/_template")
     flow = target / "trade/流程卡.md"
-    if not flow.exists():
-        values = [("主营产品", data.get("main_products") or "待补"),
-                  ("目标市场", data.get("target_markets") or data.get("market") or "待补"),
-                  ("询盘渠道", data.get("channels") or "邮箱（默认，待补）"),
-                  ("常用贸易术语", data["trade_terms"]), ("付款方式", data["payment_terms"]),
-                  ("样品政策", data["sample_policy"]), ("团队人数", data["team_size"]),
-                  ("成交阶段", data["deal_stages"])]
-        flow.write_text("# 外贸流程卡（读者：两者）\n\n可由主人修改。缺项用安全默认并在交付末尾提示补充；价格、付款、交期待确认时不得据默认对客承诺。\n\n" +
-                        "\n".join(f"- {k}：{v}" for k,v in values) + "\n", encoding="utf-8")
+    rel = str(flow.relative_to(target))
+    # 旧版没有登记流程卡哈希，仅逐字匹配旧回答生成物才承认为未修改。
+    previous = target / "os/answers.json"
+    if flow.exists() and rel not in w.old and previous.exists():
+        old_data = json.loads(previous.read_text(encoding="utf-8"))
+        try:
+            baseline = flow_text(old_data).encode("utf-8")
+        except KeyError:
+            baseline = None
+        if baseline is not None and flow.read_bytes() == baseline:
+            w.old[rel] = _sha(baseline)
+    desired = flow_text(data)
+    w.text(flow, desired)
+    if any(name == rel for name, _ in w.kept):
+        import difflib
+        print("  流程卡配置差异（正文保留，请合并待合并稿）：")
+        print("".join(difflib.unified_diff(
+            flow.read_text(encoding="utf-8").splitlines(keepends=True),
+            desired.splitlines(keepends=True), fromfile=rel, tofile=rel + ".new")), end="")
     # 5b. 按常做的工作生成技能草稿（名字用 task-1… 以符合开放标准的命名规则）
     skel = (ENGINE / "skills" / "_skeleton" / "SKILL.md").read_text(encoding="utf-8")
     for i, task in enumerate(_tasks(data), 1):
