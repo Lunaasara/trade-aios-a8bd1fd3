@@ -3,7 +3,7 @@
 **结论：不会电脑命令行、主要用手机或网页聊天的外贸人，直接用「零安装版」就行——10 分钟就能把这套外贸工作方法装进 Claude、ChatGPT、豆包或 Kimi 里开始接询盘。**
 
 先把预期说透，不画饼：
-- 这套东西装的是 Sharon 的外贸工作方法和防错底线，不是她的个人经验。
+- 这套东西装的是 维护者的外贸工作方法和防错底线，不是她的个人经验。
 - 第一天它还不懂你的产品和报价习惯。
 - 零安装版不会自己记住你的每次纠正；目标：用得越多、纠正越多，越贴近你的做法（无保证）。
 
@@ -169,10 +169,10 @@
 
 ### 完整版参考信息（供需要时对照）
 
-- **模板仓**：`Sharon AI Sales OS · 外贸版`（`sharon-aios-trade`）。目前为邀请制私有仓：需要维护者邀请才能访问。
+- **模板仓**：`Trade AI Sales OS · 外贸版`（`trade-aios-template`）。目前为邀请制私有仓：需要维护者邀请才能访问。
 本仓暂不附许可证，使用条款由维护方另定。
 - **目前支持平台**：目前仅承诺 **macOS** 电脑与本篇介绍的 **零安装版**；**Windows 系统目前未实测**，暂不做可用承诺。
 - **安装命令（macOS 终端中运行）**：
-  - 交互安装：`git clone https://github.com/Lunaasara/sharon-aios-trade && cd sharon-aios-trade && python3 install/setup.py --target ~/TradeOS`
+  - 交互安装：`git clone <模板仓地址> && cd trade-aios-template && python3 install/setup.py --target ~/TradeOS`
   - 跳过提问直接按示例配置安装：`--answers examples/trade-answers.example.json`
 - **后续升级**：在电脑上重新拉取最新仓库代码后，在安装命令后面加上 `--upgrade` 参数运行；升级只会更新系统自带的方法层，不会覆盖你保存在本地的公司档案和纠正记录。

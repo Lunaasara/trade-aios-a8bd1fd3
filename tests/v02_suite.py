@@ -164,7 +164,7 @@ def suite(t, instance):
 
     expect('dashboard 生成',run(instance,'dashboard'),includes=('看板.html',))
     html=(instance/'trade/outputs/看板.html').read_text()
-    verify('dashboard 五项齐全',all(s in html for s in ('今天该跟谁','到期承诺','球在我方','本周新纠正卡','收件门待处理')))
+    verify('dashboard 五项齐全',all(s in html for s in ('今天该跟谁','到期承诺','系统健康','Muse 同步与心跳','成长曲线')))
     expect('exam 列题',run(instance,'exam','list'),includes=('回放题',))
     card=next((instance/'os/memory/feedback').glob('*.md'))
     expect('exam 场景回放',run(instance,'exam','run',card.name),includes=('场景：','应做什么','不应做什么'))
@@ -217,7 +217,7 @@ def migration_suite(t, work):
     for rel,text in paths.items():p=instance/rel;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(text)
     def install():
         return subprocess.run([sys.executable,'-B',str(ROOT/'install/setup.py'),'--target',str(instance),'--upgrade'],cwd=ROOT,capture_output=True,text=True,timeout=120)
-    t.expect('0.1.0→0.2 真实安装器迁移',install(),includes=('已迁移旧目录','0.2.0-trade'))
+    t.expect('0.1.0→0.2 真实安装器迁移',install(),includes=('已迁移旧目录',(ROOT/'VERSION').read_text().strip()))
     for old,new in [('company-profile/product-master.md','trade/company-profile/product-master.md'),('os/clients/old.md','trade/clients/old.md'),('os/knowledge/old.md','trade/knowledge/old.md'),('outputs/quotes/old.md','trade/outputs/quotes/old.md'),('原始资料/旧件.txt','trade/原始资料/旧件.txt'),('departments/开发/projects/old.md','trade/campaigns/旧部门/开发/projects/old.md')]:
         t.verify('迁移复制且旧位置保留 '+old,(instance/old).read_bytes()==(instance/new).read_bytes())
     t.verify('迁移清单有内容',(instance/'os/state/migration-0.2.md').read_text().count('旧位置保留')>=6)

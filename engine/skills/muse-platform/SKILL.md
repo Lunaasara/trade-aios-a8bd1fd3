@@ -1,25 +1,17 @@
 ---
 name: muse-platform
-description: "Muse 平台落地：主人在 Muse 里说「把复盘提醒定上」「到点提醒我」「数据放好了自动出复盘」「把这周安排对着我日历排」「帮我读一下那张表」「来信帮我起草」时使用。把定时任务、主动推送、事件触发、连接器工作流按 os/kernel/muse-platform.md 的口径接上；其他引擎不用本技能，按降级口径办。"
+description: "Muse 安装、同步、设置渲染、回显核验、心跳训练和设备写回；连接器与定时任务能力现场验证。"
 ---
 
 # Muse 平台落地（读者：AI）
 
-先遵守 `os/kernel/` 全部规则，尤其是 `os/kernel/muse-platform.md`（平台原语映射与边界）和 `os/kernel/data-boundary.md`。本技能只管 Muse 专属落地；能力在主人账号里没有或未开通时，第一行写明「降级：本账号没有 <能力>」并给出照做步骤，不假装接上。
+先读 os/muse/MUSE.md、os/muse/MUSE-CORE.md 和 os/kernel/muse-platform.md。模板安装说明见 docs/MUSE-INSTALL.md；实例无需模板文档也能按以下入口执行。
 
-## 参考文件（随本技能出厂）
+1. 安装问答确认 engines、muse_channel、muse_can_read_prices、muse_role。默认不启桥、不读价目。
+2. os/bin/muse_setup.py render；写三段设置，再回显运行 status --echo-dir。DRIFT 重渲染重写，不以复制导出文件冒充平台回读。
+3. 本地 os/bin/muse_bridge.py publish；Muse 工作副本 refresh；交件放 outbox，本地 pull 校六类并收进 pending。投递不等于入库。
+4. 每次任务 os/bin/muse_gate.py start、check；本地 verify。设备配对先 checkpoint、write 后本地 os/bin/muse_review.py。
+5. 建建议任务按 os/muse/cron.md，现场回读任务 ID 与启用状态。L2-only 不建发送任务，全部只读与起草。
+6. 每周 train、自测结果随 heartbeat 回交，独立复核后才计入正式成绩。没有电脑时每周提醒完整备份，有电脑后 adopt。
 
-- `references/cron-definitions.md`：三个默认定时任务的定义（上手复盘、每周选题、月度倦怠检查）——建法口径在前门「仅 Muse 适用」节，本文件给的是每个任务的触发、动作与边界。
-- `references/feed-triggers.md`：主动推送的触发清单与话术——什么时候推、推什么、怎么说、什么时候不许推。
-- `references/connector-workflows.md`：邮件起草、表格直读、日历排期三个工作流的入口、边界与降级。
-- `references/review-page-spec.md`：复盘与拍板材料的成品页结构。
-- `references/data-drop-hook.md`：数据导出落进目录即触发复盘草稿的事件触发说明与轮询脚本模板。
-- `references/ops-loop.md`：运营闭环——选题库状态流与对账、复盘回喂留痕、月度检查触发锚点、承诺到期回写。这是系统自己运转的底盘，不是可选优化；四个闭环的二值验收在那份文件末尾。
-
-## 通用边界（每个工作流都适用）
-
-1. 定时与触发类只做两件事：只读地备料、出草稿。永不自动发送、发布、付款、删除。
-2. 每次新建定时任务或事件触发后，当场报回：名字、触发时间或条件、会做什么、不会做什么、怎么关。主人说关就关，不劝。
-3. 主动推送一次只推一件待拍板的事；同一件事推过一次没回音，不连推，记进承诺清单等主人打开系统时再提。
-4. 连接器逐个接：用之前查状态、说清读写范围；没授权的当不存在。
-5. 接上之后要留证据：定时任务建完列一遍确认在册；成品页交出可打开的页面而不是路径；语音交出可播放的文件。没有证据不说「已接上」。
+旧参考文件仅作平台呈现与连接器补充，不得扩大新开工卡边界。缺工具、设置权限或远端授权时如实降级，不报告已接通。

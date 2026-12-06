@@ -12,7 +12,8 @@ from trade_common import ROOT, stamp, save_json, main_guard
 
 PREFIX = 'local.tradeos.' + hashlib.sha256(str(ROOT).encode()).hexdigest()[:12]
 SPECS = {'morning': {'Hour':8,'Minute':30}, 'backup': {'Hour':23,'Minute':30},
-         'review': {'Weekday':1,'Hour':9,'Minute':0}}
+         'review': {'Weekday':1,'Hour':9,'Minute':0},
+         'growth': {'Weekday':1,'Hour':9,'Minute':15}, 'prune': {'Day':1,'Hour':9,'Minute':30}}
 
 
 def command(*args):
@@ -29,12 +30,18 @@ def main():
         if a.job == 'morning':
             for tool in ['morning_brief.py','dashboard.py']:
                 subprocess.run([sys.executable,'-B',str(ROOT/'os/bin'/tool)],check=True)
+        elif a.job == 'growth':
+            subprocess.run([sys.executable,'-B',str(ROOT/'os/bin/health.py')],check=False)
+            subprocess.run([sys.executable,'-B',str(ROOT/'os/bin/grow.py'),'weekly'],check=True)
+        elif a.job == 'prune':
+            subprocess.run([sys.executable,'-B',str(ROOT/'os/bin/grow.py'),'monthly'],check=True)
         elif a.job == 'backup': print('备份提醒：请备份完整实例与外部价目；此任务不执行备份。')
         else: print('每周纠正复盘提醒：运行 exam.py list，选纠正卡回放并登记结果。')
         return
     domain='gui/'+str(os.getuid()); agents=Path.home()/'Library/LaunchAgents'
     results={}
     for job,calendar in SPECS.items():
+        if a.action == 'enable' and not a.job and job in ('growth','prune'): continue
         if a.job and a.job != job: continue
         label=PREFIX+'.'+job; path=agents/(label+'.plist'); target=domain+'/'+label
         if a.action=='status':
@@ -59,7 +66,10 @@ def main():
             if path.exists():
                 dest=state/(label+'.disabled-'+stamp()+'.plist'); path.rename(dest)
             results[job]='未启用'
-    if a.action!='status': save_json(state/'schedules.json',{'updated':stamp(),'jobs':results})
+    if a.action!='status':
+        from muse_common import read_json
+        previous=read_json(state/'schedules.json').get('jobs',{}); previous.update(results)
+        save_json(state/'schedules.json',{'updated':stamp(),'jobs':previous})
     for job,status in results.items(): print(job+'：'+status)
 
 if __name__ == '__main__': sys.exit(main_guard(main))

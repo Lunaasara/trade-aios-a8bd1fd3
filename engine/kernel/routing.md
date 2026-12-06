@@ -64,3 +64,9 @@
 ft-sales-router 仍是总入口。批量获客、来发信平台操作、群发与跟进计划 → laifaxin-leadgen；铺 B2B 平台背书 → b2b-platforms；单客深挖背调 → ft-prospect-diligence；单封开发信与回复 → ft-outreach-writing。询盘、报价、谈判、合同、跟单、售后、CRM 使用对应 ft-* 技能。
 先读挂件 VENDOR.md；挂件的任何自动发送规定均服从 os/kernel/send-gate.md，本系统以 send-gate 为准。
 开发项目从 trade/campaigns/_template/ 复制独立工作副本；原模板中的外部工具路径仅作来源说明，未安装能力不可声称可用。批量平台发送须另接平台并按 send-gate 审核；本地安装不代表已登录或能发送。
+
+## 自维护与 Muse
+
+- 体检／健康 → `python3 os/bin/health.py`，技能 `self-maintenance`。
+- 成长周报 → `python3 os/bin/grow.py weekly`；月度修剪 → `python3 os/bin/grow.py monthly`。
+- Muse 安装／同步 → 技能 `muse-platform`，`os/bin/muse_setup.py`、`os/bin/muse_bridge.py`。

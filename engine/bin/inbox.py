@@ -23,7 +23,7 @@ def main():
     a = sub.add_parser('add'); a.add_argument('--source', required=True)
     g = a.add_mutually_exclusive_group(required=True); g.add_argument('--text'); g.add_argument('--file')
     sub.add_parser('list')
-    a = sub.add_parser('accept'); a.add_argument('id'); a.add_argument('--to', required=True)
+    a = sub.add_parser('accept'); a.add_argument('id'); a.add_argument('--to', required=True); a.add_argument('--decision', help='主表中主人确认的决定编号')
     a = sub.add_parser('reject'); a.add_argument('id'); a.add_argument('reason')
     a = p.parse_args()
     if a.cmd == 'add':
@@ -57,6 +57,13 @@ def main():
             dest = inside(a.to)
             if BASE.resolve() == dest or BASE.resolve() in dest.parents: raise ValueError('入库目标不能仍是收件门')
             if dest.is_dir(): dest = dest / safe_name(d['original_name'])
+            if d.get('requires_owner_confirmation') or str(dest.relative_to(ROOT)).startswith(('os/kernel/','os/skills/')):
+                from muse_common import text
+                import re
+                records=text(ROOT/'os/state/主表.md').splitlines()
+                ident=a.decision or ''
+                if not ident or not any(re.search(r'(?<![\w-])'+re.escape(ident)+r'(?![\w-])',line) and 'owner-confirmed' in line and 'scope:accept' in line and d['sha256'] in line for line in records):
+                    raise ValueError('需主表主人确认决定：编号、owner-confirmed、scope:accept 和交件 sha256')
             requested = str(dest.relative_to(ROOT))
             if d['status'] in ('processing', 'accepted'):
                 if d.get('requested_target') != requested:

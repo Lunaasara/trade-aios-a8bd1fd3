@@ -169,6 +169,12 @@ def cmd_search(a: argparse.Namespace) -> int:
     if not hits:
         print(f"无命中（已查 {FEEDBACK}，共 {len(_cards())} 张卡，标签路与字面路都查了）。无命中不等于没有纠正。")
         return 0
+    # 检索命中用于月度复核；只代表被取回，不冒充已采用或有效。
+    from muse_common import STATE, read_json, write_json, now
+    hit_log = read_json(STATE / 'correction-hits.json')
+    for _, _, path, _ in hits[: a.n]:
+        hit_log[path.name] = now()
+    write_json(STATE / 'correction-hits.json', hit_log)
     for tag_hit, score, p, text in hits[: a.n]:
         via = "标签命中" if tag_hit else "字面命中"
         print(f"== {p.name}（{via}，字面命中 {score}）")

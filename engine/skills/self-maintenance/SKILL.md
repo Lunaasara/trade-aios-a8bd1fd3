@@ -39,3 +39,7 @@ description: 日常维护全聊天化。主人在对话里说「改称呼」「�
 - 每件办完都要回读证据（改后的那一行、查到的日期、回执数字），不许只说「好了」。
 - 维护动作不碰红线：维护中发现要做的事越过红线（如替他发送），停下说明，走红线规定的路。
 - 主人说「算了不改了」就停，已改的按他意思回滚或保留，明说状态。
+
+## 自动体检与成长
+
+体检运行 `python3 os/bin/health.py`；仅可逆派生物用 `--fix`，不修规则、技能、主人资料。每周 `python3 os/bin/grow.py weekly`，每月 `python3 os/bin/grow.py monthly`，规则建议进收件门等主人确认。细则读 os/kernel/self-improvement.md。

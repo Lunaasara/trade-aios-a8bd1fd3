@@ -1,6 +1,6 @@
-# Sharon AI Sales OS · 外贸版
+# Trade AI Sales OS · 外贸版
 
-读者：两者。维护者：Sharon。版本：`0.2.0-trade`。
+读者：两者。维护者：Sharon。版本：`0.3.0-trade`。
 
 一套离线安装的外贸 AI 工作模板。一个控制塔管理规则、记忆和工具，一个外贸舱保存业务资料；Claude、Codex 与可选 Gemini 共用同一份规则正本。安装不表示已登录平台、已接通邮箱或具备发送权限。
 
@@ -76,3 +76,19 @@ python3 -B tests/verify_upgrade.py
 验收只使用 `./.tmp-test/` 的虚构实例，不运行 Git、不联网。操作说明见 [开始使用](docs/GETTING-STARTED.md)、[工具与技能](docs/SKILLS.md)、[架构](docs/ARCHITECTURE.md)、[升级与备份](docs/UPGRADE-AND-BACKUP.md)。
 
 本仓暂不附许可证，使用条款由维护方另定。
+
+## 在 Muse 上装
+
+本地为唯一正本，Muse 为工作副本；没有电脑可使用「试用模式：云端暂为正本」。复制下面这段给 Muse：
+
+> 用 GitHub 连接器克隆我提供的本仓到云电脑，按安装问答生成 answers.json，engines 含 muse；运行 `python3 install/setup.py --answers answers.json --target ~/trade-os`。已有电脑选 muse_role: cloud-copy，否则 cloud-only；muse_channel 默认 none，启用桥优先 github，muse_can_read_prices 默认否。在实例运行 `python3 os/bin/muse_setup.py render`，把生成的 Soul、Memory、动态指令三段全文写进设置，再从设置回显到同名三文件，运行 `python3 os/bin/muse_setup.py status --echo-dir <回显目录>` 核对 hash。按 os/muse/cron.md 建我确认的建议任务并回读任务 ID；缺能力如实报告。完成后跟我说「开始上手」。
+
+给本地 Claude Code / Codex：
+
+> 在本仓运行 `python3 install/setup.py --answers answers.json --target ~/trade-os`，问答填写我的真实情况，engines 含本地引擎与 muse，muse_role 为 local。按 docs/MUSE-INSTALL.md 建私有镜像与收件通道，先验证再带我「开始上手」。
+
+完整步骤、三种桥通道、设备回滚、Muse-only 接管与离线模拟边界见 [Muse 安装指南](docs/MUSE-INSTALL.md)。
+
+自维护命令：`python3 os/bin/health.py`、`python3 os/bin/health.py --fix`、`python3 os/bin/grow.py weekly`、`python3 os/bin/grow.py monthly`。安全修复只改可再生派生物；成长建议仍待主人确认。可选 `schedule.py enable growth` 与 `schedule.py enable prune`，不会随旧三个任务默认启用。
+
+离线真实升级验收可运行 `python3 -B tests/verify_upgrade.py --baseline /path/to/offline-0.2-package`；不提供旧发布包时只执行新装与布局迁移检查，不冒充真实旧版升级。

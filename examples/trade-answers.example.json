@@ -21,5 +21,8 @@
   "payment_terms": "待确认",
   "sample_policy": "逐单确认，不默认免费",
   "team_size": "1",
-  "deal_stages": "lead→inquiry→quoted→sample→negotiation→won→repeat"
+  "deal_stages": "lead→inquiry→quoted→sample→negotiation→won→repeat",
+  "muse_channel": "none",
+  "muse_can_read_prices": "否",
+  "muse_role": "local"
 }

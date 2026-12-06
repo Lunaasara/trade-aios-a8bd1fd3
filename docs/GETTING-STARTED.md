@@ -13,3 +13,7 @@
 扫描和资料抽取支持 PDF、XLSX、CSV、DOCX。PDF 优先用 pdftotext，未安装时用可选 pypdf；XLSX 需要可选 openpyxl。缺依赖会逐项提示未读类型及安装命令（`python3 -m pip install pypdf`、`python3 -m pip install openpyxl`），不会中断其余文件。DOCX 用标准库读取，无额外依赖；扫描版 PDF 需先做文字识别。
 
 以上 os/bin 命令均在安装后的实例根目录运行；尖括号参数须替换成真实值。
+
+## Muse 与自维护
+
+Muse 安装见 [MUSE-INSTALL.md](MUSE-INSTALL.md)。本地唯一正本；没有电脑可云端试用，每周备份，有电脑后 adopt。每天看 `python3 os/bin/health.py` 与 `python3 os/bin/dashboard.py`；每周 `python3 os/bin/grow.py weekly` 只出成长建议；规则技能由主人确认后改。

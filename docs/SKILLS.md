@@ -1,12 +1,12 @@
 # 技能与工具总览
 
-**结论：这套系统一共有 46 个技能和 16 个后台小工具，覆盖外贸从找客户到复购的全流程。**
+**结论：这套系统一共有 46 个技能和 23 个后台小工具，覆盖外贸从找客户到复购的全流程。**
 
 你不需要背技能名字。平时在对话里用大白话吩咐，系统总入口会自动派最合适的技能干活。
 
-- **不画饼**：装进去的是 Sharon 的工作方法和纠错机制，不是她的行业经验。目标：用得越多、纠正越多，越贴近你的做法（无保证）。
+- **不画饼**：装进去的是 维护者的工作方法和纠错机制，不是她的行业经验。目标：用得越多、纠正越多，越贴近你的做法（无保证）。
 - **平台说明**：完整版目前只实测支持 macOS，Windows 标「未实测」；不想敲命令可以先用网页**零安装版**（直接把规则和基础产品资料放进网页 AI 对话框即可接询盘，但不能放底价表，也做不了整理本地文件夹和定时提醒）。
-- **安装与升级**：完整版安装命令为 `git clone https://github.com/Lunaasara/sharon-aios-trade && cd sharon-aios-trade && python3 install/setup.py --target ~/TradeOS`（无交互安装加 `--answers examples/trade-answers.example.json`），升级只需重新拉取代码后加 `--upgrade`，升级不碰你的公司档案和个人记录。
+- **安装与升级**：完整版安装命令为 `git clone <模板仓地址> && cd trade-aios-template && python3 install/setup.py --target ~/TradeOS`（无交互安装加 `--answers examples/trade-answers.example.json`），升级只需重新拉取代码后加 `--upgrade`，升级不碰你的公司档案和个人记录。
 
 ---
 
@@ -169,3 +169,5 @@ PI JSON 示例（纯虚构，必须另有对应已批价目行；配置须与价
 | methods | 12 | `shang-zhuanjia`、`signal-capture`、`red-team`、`casebook`、`deep-reading`、`knowledge-distillation`、`visual-production`、`presentation-card`、`goal-runner`、`goal-shaping`、`jiejian-buqiang`、`skill-intake` |
 | trade | 24 | `ft-sales-router`、`ft-customer-development`、`ft-prospect-diligence`、`ft-market-research`、`ft-social-acquisition`、`ft-trade-show`、`ft-outreach-writing`、`ft-inquiry-conversion`、`ft-chat-reply`、`ft-quotation-pi`、`ft-negotiation`、`ft-business-english`、`ft-product-facts`、`ft-cert-quality`、`ft-legal-contract`、`ft-order-fulfillment`、`ft-claims-aftersales`、`ft-crm-system`、`ft-account-expand`、`ft-meeting`、`ft-team-training`、`ft-website-growth`、`ft-alibaba-ops`、`ft-product-visual` |
 | vendor | 2 | `laifaxin-leadgen`、`b2b-platforms` |
+
+0.3.0-trade：muse-platform 承接安装、同步、开工门与训练；self-maintenance 承接 health.py 和 grow.py。专家层见 os/profile/expert-map.md，客户稿仍需独立审查。

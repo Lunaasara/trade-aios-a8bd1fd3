@@ -1,0 +1,8 @@
+{
+  "reader": "AI",
+  "owner": "本地实例维护者",
+  "status": "trial",
+  "allowed_prefixes": ["os/inbox/pending/", "trade/outputs/muse-drafts/"],
+  "retire_if": "设备配对撤销或停用 Muse",
+  "review": "每次配对会话结束后由本地 muse_review.py 复查；不得在未审会话上重建基线"
+}

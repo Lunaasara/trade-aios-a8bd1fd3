@@ -63,6 +63,9 @@ QUESTIONS = [
     ("timezone", "你的时区（在中国直接回车就行；不在中国写 Asia/Tokyo、Europe/Lisbon 这样的标准时区名）", "Asia/Shanghai", False),
     ("style", "你喜欢的回复风格（例：结论先行、短句、少客套）", "结论先行，短句，先人话后细节", False),
     ("engines", "你在哪个 App 里用 AI（逗号分隔，可选 " + "、".join(ENGINE_BY_ID) + "；claude 也可以填中文叫法「克劳德」；只在手机上用的一般填 muse）", DEFAULT_ENGINES_STR, True),
+    ("muse_channel", "Muse 同步通道（github/folder/device/none）", "none", False),
+    ("muse_can_read_prices", "允许 Muse 读取 price-tiers 价目？是/否", "否", False),
+    ("muse_role", "实例角色（auto/local/cloud-copy/cloud-only）", "auto", False),
     ("red_lines", "你的红线，用分号隔开（例：不代发邮件；不编数字）", "不代我发送任何消息；不编造数字和案例", True),
     ("tasks", "你最常做的 3 件重复工作（逗号分隔，每件会生成一个技能草稿）", "", False),
     ("content_ops", "要不要「内容运营部」（帮你发朋友圈、发短视频、写文案出图那种）？填 是 或 否", "否", False),
@@ -380,6 +383,14 @@ def _check(key: str, val: str, data: dict):
             return val, "称呼里不能带引号、反斜杠或换行（会把画像文件写坏），请换个写法"
     if key == "automation_level" and val not in ("L0+L2", "L0+L1+L2", "L2-only"):
         return val, "只可填 L0+L2、L0+L1+L2 或 L2-only"
+    if key == "muse_channel" and val not in ("github", "folder", "device", "none"):
+        return val, "只可填 github/folder/device/none"
+    if key == "muse_role" and val not in ("auto", "local", "cloud-copy", "cloud-only"):
+        return val, "只可填 auto/local/cloud-copy/cloud-only"
+    if key == "muse_can_read_prices":
+        if val.lower() not in ("是", "否", "yes", "no", "true", "false"):
+            return val, "只可填是或否"
+        val = "是" if val.lower() in ("是", "yes", "true") else "否"
     if key == "timezone":
         tz_alias = {"中国": "Asia/Shanghai", "中国时间": "Asia/Shanghai", "北京时间": "Asia/Shanghai",
                     "北京": "Asia/Shanghai", "上海": "Asia/Shanghai", "成都": "Asia/Shanghai",
@@ -947,6 +958,13 @@ def _install(data: dict, target: Path, w: "Writer"):
 
     # 2. 工具与技能（只增不删；改过的不覆盖；你自建的技能不受影响）
     w.tree(ENGINE / "bin", osdir / "bin")
+    for src in sorted((ENGINE / "muse").rglob("*")):
+        if not src.is_file() or "__pycache__" in src.parts:
+            continue
+        dst = osdir / "muse" / src.relative_to(ENGINE / "muse")
+        if src.suffix == ".md": w.text(dst, render(src.read_text(encoding="utf-8"), ctx_base))
+        else: w.put(dst, src.read_bytes())
+    w.tree(ENGINE / "config", osdir / "config")
     # 公司档案归安装者所有：只补缺文件，已有文件及符号链接永不覆盖、不生成 .new。
     _cp = TEMPLATE_ROOT / "trade" / "company-profile"
     if _cp.exists():
@@ -1169,6 +1187,7 @@ def _install(data: dict, target: Path, w: "Writer"):
     # 系统地图是生成索引；迁移时旧地图先保全。
     w.text(target / "系统地图.md", _system_map(data))
 
+    old_answers = json.loads((osdir / "answers.json").read_text(encoding="utf-8")) if (osdir / "answers.json").exists() else {}
     # 6. 保存回答，便于重跑；.gitignore 守住燃料
     save = {k: v for k, v in data.items() if k != "engines_list"}
     save["edition"] = data.get("edition", "trade")  # 版本要存下来，升级重跑保持外贸版
@@ -1183,6 +1202,24 @@ def _install(data: dict, target: Path, w: "Writer"):
     for command in ("generate", "skills", "check"):
         args = ["--mode", sync_mode] if command == "skills" else []
         subprocess.run([sys.executable, "-B", str(osdir / "bin/sync_engines.py"), command, *args], check=True)
+    sync_file = osdir / "state/SYNC-STATUS.json"
+    role_changed = old_answers.get("muse_role", "auto") != data.get("muse_role", "auto")
+    if not sync_file.exists() or role_changed:
+        old_sync = json.loads(sync_file.read_text(encoding="utf-8")) if sync_file.exists() else {}
+        role = data.get("muse_role", "auto")
+        if role == "auto": role = "cloud-only" if data["engines_list"] == ["muse"] else "local"
+        authority = {"cloud-only": "cloud-trial", "cloud-copy": "cloud-copy"}.get(role, "local")
+        if role_changed and old_sync:
+            log = osdir / "state/muse-role-changes.jsonl"
+            with log.open("a", encoding="utf-8") as f:
+                f.write(json.dumps({"from": old_sync.get("authority"), "to": authority, "reason": "主人重配置问答", "time": _dt.datetime.now(_dt.timezone.utc).isoformat()}, ensure_ascii=False) + "\n")
+        old_sync.update(authority=authority, channel=data.get("muse_channel", "none"),
+            marked_at=_dt.datetime.now(_dt.timezone.utc).isoformat() if authority == "cloud-trial" else None)
+        old_sync.setdefault("backup_exported_at", None)
+        sync_file.write_text(json.dumps(old_sync, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if "muse" in data["engines_list"]:
+        subprocess.run([sys.executable, "-B", str(osdir / "bin/muse_setup.py"), "render"], check=True)
+        print("Muse 三段设置已生成；请写进设置并回显，status 核对 hash 后才可出客户稿。")
     if _yes(data.get("schedules")):
         if sys.platform == "darwin":
             subprocess.run([sys.executable, "-B", str(osdir / "bin/schedule.py"), "enable"], check=True)
@@ -1298,7 +1335,7 @@ def verify_package() -> None:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description="Sharon AI Sales OS · 外贸版安装问答")
+    ap = argparse.ArgumentParser(description="Trade AI Sales OS · 外贸版安装问答")
     ap.add_argument("--target", required=True, help="安装到哪个目录（建议一个新目录）")
     ap.add_argument("--reconfigure", action="store_true", help="显式允许以 --answers 覆盖实例配置；未给文件时重新问答")
     ap.add_argument("--answers", help="用 JSON 文件代替交互问答")

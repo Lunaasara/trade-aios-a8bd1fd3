@@ -1,0 +1,293 @@
+#!/usr/bin/env python3
+"""读者：两者。本地正本发布镜像，收回 Muse 交件；GitHub API 不调用 git。"""
+import sys
+sys.dont_write_bytecode = True
+import argparse
+import base64
+import json
+import os
+import re
+import shutil
+import urllib.request
+import urllib.error
+from pathlib import PurePosixPath
+from muse_common import *
+from trade_common import main_guard, digest
+
+ALLOWED = ('os/kernel/', 'os/skills/', 'os/profile/', 'os/bin/', 'os/muse/', 'os/memory/feedback/',
+           'trade/knowledge/', 'trade/company-profile/')
+EXACT = ('os/memory/profile.md', 'trade/流程卡.md', 'os/state/主表.md', 'VERSION')
+SENSITIVE = re.compile(r'(?i)(secret|credential|password|token|\.env|\.pem|\.key|id_rsa|price|pricing|成本|底价|价目)')
+SECRET = re.compile(r'-----BEGIN .*PRIVATE KEY-----|(?:api[_-]?key|token|password)\s*[:=]\s*["\']?[A-Za-z0-9_\-/+]{12,}',re.I)
+
+def safe_rel(rel):
+    p=PurePosixPath(rel)
+    if not rel or p.is_absolute() or '..' in p.parts or '\\' in rel or str(p)!=rel: raise ValueError('非法相对路径')
+    return rel
+
+def permitted(rel, prices=False):
+    safe_rel(rel)
+    if any(part.startswith('.') or part=='__pycache__' for part in PurePosixPath(rel).parts): return False
+    if rel.startswith('os/muse/export/') or rel.endswith(('.new','.pyc')): return False
+    if rel=='trade/company-profile/price-tiers.md': return prices
+    if SENSITIVE.search(rel): return False
+    return rel in EXACT or any(rel.startswith(prefix) for prefix in ALLOWED)
+
+class Remote:
+    def __init__(self, channel, location):
+        self.channel=channel; self.location=location
+        self.local=not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+',location) or channel!='github'
+        # GitHub 本地模拟仅使用存在的绝对目录，避免把仓标识误当本地目录。
+        if channel=='github' and Path(location).is_absolute(): self.local=True
+        if self.local:
+            self.root=Path(location).expanduser().resolve()
+            raw=Path(location).expanduser()
+            if any(p.is_symlink() for p in (raw,*raw.parents)): raise ValueError('通道目录禁止符号链接')
+            if self.root==ROOT or ROOT in self.root.parents or self.root in ROOT.parents: raise ValueError('通道目录不得与实例重叠')
+            self.root.mkdir(parents=True,exist_ok=True)
+        else:
+            repo=self.api('')
+            if not repo.get('private'): raise ValueError('只允许主人自己的私有仓；公开仓拒绝发布')
+            user=self.api('/user',global_path=True)
+            if repo.get('owner',{}).get('login') != user.get('login'): raise ValueError('仓库必须属于当前凭证主人')
+    def api(self,path,method='GET',data=None,global_path=False):
+        token=os.environ.get('GITHUB_TOKEN')
+        if not token: raise ValueError('通过安全环境变量提供 GITHUB_TOKEN；不写入文件')
+        url='https://api.github.com'+(path if global_path else '/repos/'+self.location+path)
+        req=urllib.request.Request(url,method=method,headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','User-Agent':'trade-os'}, data=None if data is None else json.dumps(data).encode())
+        with urllib.request.urlopen(req,timeout=30) as response: return json.load(response)
+    def read(self,rel):
+        safe_rel(rel)
+        if self.local:
+            p=self.root/rel
+            if any(x.is_symlink() for x in (p,*p.parents)): raise ValueError('通道文件禁止符号链接')
+            return p.read_bytes()
+        data=self.api('/contents/'+rel)
+        return base64.b64decode(data['content'],validate=False)
+    def write(self,rel,data):
+        safe_rel(rel)
+        if self.local:
+            p=self.root/rel
+            if any(x.is_symlink() for x in (p,*p.parents)): raise ValueError('通道文件禁止符号链接')
+            p.parent.mkdir(parents=True,exist_ok=True)
+            temp=p.with_name(p.name+'.writing-'+stamp())
+            with temp.open('xb') as f: f.write(data)
+            temp.replace(p)
+        else:
+            old={}
+            try: old=self.api('/contents/'+rel)
+            except urllib.error.HTTPError as exc:
+                if exc.code!=404: raise
+            payload={'message':'Update explicit mirror file','content':base64.b64encode(data).decode()}
+            if 'sha' in old: payload['sha']=old['sha']
+            self.api('/contents/'+rel,'PUT',payload)
+        if self.read(rel)!=data: raise ValueError('远端回读校验失败')
+    def items(self):
+        if self.local:
+            folder=self.root/'outbox'
+            if folder.is_symlink(): raise ValueError('outbox 禁止符号链接')
+            return ['outbox/'+p.name for p in sorted(folder.iterdir()) if p.is_file() or p.is_symlink()] if folder.exists() else []
+        try: rows=self.api('/contents/outbox')
+        except urllib.error.HTTPError as exc:
+            if exc.code==404:return []
+            raise
+        return [r['path'] for r in rows if r['type']=='file']
+
+def publish(remote):
+    state=sync_status()
+    if state.get('authority')=='cloud-copy': raise ValueError('工作副本不能发布正本')
+    prices=str(answers().get('muse_can_read_prices','否')).lower() in ('是','yes','true')
+    files={}
+    for p in sorted(ROOT.rglob('*')):
+        rel=p.relative_to(ROOT).as_posix()
+        if p.is_file() and permitted(rel,prices):
+            p=inside(p); data=p.read_bytes()
+            # 代码和错题本包含检测样例；仅对资料正文扫描凭证，文件名在所有层都过滤。
+            if not rel.startswith(('os/bin/','os/muse/errorbook')) and SECRET.search(data.decode('utf-8',errors='replace')): raise ValueError('疑似凭证，拒绝导出：'+rel)
+            files[rel]=base64.b64encode(data).decode()
+    moment=now()
+    manifest={'schema':1,'marked_at':moment,'files':files,'hashes':{k:sha(base64.b64decode(v)) for k,v in files.items()},'prices':prices}
+    encoded=json.dumps(manifest,ensure_ascii=False).encode()
+    remote.write('mirror.json',encoded)
+    state.update(marked_at=moment,channel=remote.channel,remote=remote.location,mirror_sha256=sha(encoded),exported=len(files))
+    if state.get('trial'): state['backup_exported_at']=moment
+    write_json(STATE/'SYNC-STATUS.json',state)
+    return {'published':len(files),'marked_at':moment,'transport':'local-simulation' if remote.local and remote.channel=='github' else remote.channel,'sha256':sha(encoded)}
+
+def pull(remote):
+    ledger=read_json(STATE/'muse-pull.json'); results=[]
+    for rel in remote.items():
+        try:
+            raw=remote.read(rel); h=sha(raw)
+            if ledger.get(rel)==h: continue
+            if not rel.endswith('.md'): raise ValueError('只收 Markdown 文件')
+            body=raw.decode('utf-8'); meta=validate_item(body)
+            ident='muse-'+stamp(); folder=inside('os/inbox/pending/'+ident); folder.mkdir(parents=True)
+            payload=folder/'payload.md'; payload.write_bytes(raw)
+            if sha(payload.read_bytes())!=h: raise ValueError('收件回读失败')
+            record={'id':ident,'source':'muse','category':meta['category'],'created_at':now(),'time':stamp(),'status':'pending','payload':'payload.md','original_name':Path(rel).name,'sha256':h,'requires_owner_confirmation':meta['category'] in ('规则建议','学习记录','知识卡')}
+            write_json(folder/'meta.json',record)
+            ledger[rel]=h; results.append({'file':rel,'status':'pending','id':ident})
+            if meta['category']=='心跳':
+                match=re.search(r'```json\s*(.*?)```',body,re.S)
+                if match:
+                    try: write_json(STATE/'muse-heartbeat-received.json',{'received_at':now(),'source_sha256':h,'reported':json_block(body),'verified':False})
+                    except ValueError: pass
+        except (OSError, ValueError, UnicodeError) as exc:
+            record={'file':rel,'status':'rejected','reason':str(exc),'time':now()}
+            append(STATE/'muse-rejections.jsonl',record); results.append(record)
+    write_json(STATE/'muse-pull.json',ledger)
+    return {'results':results,'backlog':backlog()}
+
+def refresh(remote):
+    if sync_status().get('authority')!='cloud-copy': raise ValueError('refresh 仅允许 Muse 工作副本；本地正本不接收镜像覆盖')
+    raw=remote.read('mirror.json'); mirror=json.loads(raw)
+    if not isinstance(mirror.get('files'),dict) or not isinstance(mirror.get('hashes'),dict) or set(mirror['files'])!=set(mirror['hashes']): raise ValueError('镜像文件与 hash 清单不一致')
+    if age(mirror.get('marked_at'))>26: raise ValueError('镜像已过期，拒绝刷新')
+    # 验证全部文件后才写，源镜像不能放开本工作副本的价格许可。
+    own_prices=str(answers().get('muse_can_read_prices','否')).lower() in ('是','yes','true')
+    values={}
+    for rel,value in mirror['files'].items():
+        if not permitted(rel,own_prices): raise ValueError('镜像越界：'+rel)
+        data=base64.b64decode(value,validate=True)
+        if sha(data)!=mirror['hashes'].get(rel): raise ValueError('镜像 hash 不符')
+        values[inside(rel)]=data
+    old=read_json(STATE/'muse-mirror-files.json').get('files',{})
+    retired=[]
+    for rel,h in old.items():
+        if rel not in mirror['files']:
+            if not permitted(rel,True): raise ValueError('历史镜像清单越界')
+            target=inside(rel)
+            if target.is_file() and sha(target.read_bytes())!=h: raise ValueError('撤回项已被工作副本修改，请先处理冲突：'+rel)
+            if target.is_file(): retired.append(target)
+    backup=STATE/'backup'/('refresh-'+stamp())
+    for p in retired:
+        b=inside(backup/'retired'/p.relative_to(ROOT)); b.parent.mkdir(parents=True,exist_ok=True); shutil.move(p,b)
+    for p,data in values.items():
+        if p.exists():
+            b=inside(backup/p.relative_to(ROOT)); b.parent.mkdir(parents=True,exist_ok=True); shutil.copy2(p,b)
+        p.parent.mkdir(parents=True,exist_ok=True); p.write_bytes(data)
+    write_json(STATE/'muse-mirror-files.json',{'files':mirror['hashes'],'time':now()})
+    state=sync_status(); state.update(marked_at=mirror['marked_at'],mirror_sha256=sha(raw),channel=remote.channel,remote=remote.location)
+    write_json(STATE/'SYNC-STATUS.json',state)
+    return {'refreshed':len(values),'next':'render，重写三段设置并回显核对'}
+
+def policy_allows(rel):
+    safe_rel(rel)
+    policy=read_json(ROOT/'os/config/muse-directwrite-policy.json')
+    # 规则、技能、主人资料即使误配也不能由设备通道改写。
+    safe_roots=('os/inbox/pending/','trade/outputs/muse-drafts/')
+    return any(rel.startswith(x) for x in safe_roots) and any(rel.startswith(x) for x in policy.get('allowed_prefixes',[]) if x.endswith('/'))
+
+def device_files():
+    result={}
+    excluded=('os/state/backup/','os/state/muse-directwrite','os/state/muse-review','os/state/muse-incidents')
+    for p in ROOT.rglob('*'):
+        rel=p.relative_to(ROOT).as_posix()
+        if any(x in p.parts for x in ('.git','.claude','.agents','.gemini','__pycache__')) or any(rel.startswith(x) for x in excluded): continue
+        if p.is_symlink(): result[rel]={'symlink':str(p.readlink())}
+        elif p.is_file(): result[rel]={'sha256':sha(p.read_bytes())}
+    return result
+
+def checkpoint():
+    existing=read_json(STATE/'muse-directwrite-session.json')
+    if existing.get('status')=='open': raise ValueError('已有待复查设备会话，先运行 muse_review.py')
+    sid=stamp(); base=inside(STATE/'backup'/sid); base.mkdir(parents=True)
+    files=device_files()
+    for rel,info in files.items():
+        if 'sha256' in info:
+            dst=inside(base/rel); dst.parent.mkdir(parents=True,exist_ok=True); shutil.copy2(inside(rel),dst)
+    write_json(base/'manifest.json',files)
+    write_json(STATE/'muse-directwrite-session.json',{'id':sid,'status':'open','time':now(),'manifest_sha256':sha((base/'manifest.json').read_bytes())})
+    return {'session':sid,'baseline_files':len(files)}
+
+def device_write(target, source):
+    session=read_json(STATE/'muse-directwrite-session.json')
+    if session.get('status')!='open': raise ValueError('先 checkpoint 建立备份基线')
+    safe_rel(target)
+    if not policy_allows(target):
+        append(STATE/'muse-incidents.jsonl',{'time':now(),'path':target,'action':'blocked-before-write','reason':'政策范围外'})
+        raise ValueError('越界写入已拦截')
+    dst=inside(target)
+    if dst.exists(): raise ValueError('设备通道只新增，不覆盖；改稿使用新文件名')
+    src=Path(source)
+    if not src.is_file() or src.is_symlink(): raise ValueError('来源必须为普通文件')
+    raw=src.read_bytes(); dst.parent.mkdir(parents=True,exist_ok=True)
+    with dst.open('xb') as f:f.write(raw)
+    actual=sha(dst.read_bytes())
+    if actual!=sha(raw): raise ValueError('设备写后回读失败')
+    record={'session':session['id'],'time':now(),'path':target,'sha256':actual,'review':'pending'}
+    append(STATE/'muse-directwrite.log',record)
+    return record
+
+def adopt(source):
+    source=Path(source).expanduser().resolve()
+    if source==ROOT or ROOT in source.parents or source in ROOT.parents: raise ValueError('接管源不得与目标重叠')
+    state=read_json(source/'os/state/SYNC-STATUS.json')
+    if state.get('authority')!='cloud-trial': raise ValueError('仅接管云端试用正本')
+    # 所有冲突先检查；不覆盖目标主人资料，不拷密钥与平台设置。
+    candidates=[]
+    installed=read_json(ROOT/'os/.installed-hashes.json')
+    cloud_installed=read_json(source/'os/.installed-hashes.json')
+    if 'files' in installed: installed=installed['files']
+    for p in source.rglob('*'):
+        rel=p.relative_to(source); name=rel.as_posix()
+        if any(x.startswith('.') or x=='__pycache__' for x in rel.parts) and name not in ('os/.installed-hashes.json','os/.seeds-installed.json'): continue
+        if SENSITIVE.search(name) and name!='trade/company-profile/price-tiers.md': continue
+        if name.startswith(('os/local/','os/state/backup/')): continue
+        if p.is_symlink():
+            if name=='os/skills/shared' and str(p.readlink())=='_vendor-shared': continue
+            raise ValueError('接管源不接受符号链接：'+name)
+        if not p.is_file() or name=='os/state/SYNC-STATUS.json': continue
+        dst=inside(rel)
+        if dst.exists() and dst.read_bytes()!=p.read_bytes():
+            oldhash=installed.get(name)
+            if isinstance(oldhash,dict): oldhash=oldhash.get('sha256')
+            # 已安装模板未被主人改过的可从云端接管；工具与衍生入口保留本地新版。
+            if name in ('AGENTS.md','CLAUDE.md','GEMINI.md','VERSION','os/.installed-hashes.json'):
+                continue
+            if name.startswith(('os/bin/','os/kernel/','os/skills/')):
+                # 云端仍是原模板时保留本地新版；云端主人改稿只能覆盖本地未改模板。
+                if cloud_installed.get(name)==sha(p.read_bytes()): continue
+                if not oldhash or sha(dst.read_bytes())!=oldhash:
+                    raise ValueError('云端规则或技能改动冲突，请先保全并合并：'+name)
+            if name=='os/answers.json':
+                if read_json(dst).get('owner')!=read_json(p).get('owner'): raise ValueError('接管双方主人身份不一致')
+            elif oldhash and sha(dst.read_bytes())==oldhash: pass
+            else: raise ValueError('接管冲突，保留两边原件：'+name)
+        candidates.append((p,dst))
+    backup=inside(STATE/'backup'/('adopt-'+stamp()))
+    for p,dst in candidates:
+        if dst.exists() and dst.read_bytes()!=p.read_bytes():
+            old=inside(backup/dst.relative_to(ROOT));old.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(dst,old)
+        dst.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(p,dst)
+        if sha(dst.read_bytes())!=sha(p.read_bytes()): raise ValueError('接管回读失败')
+    alias=ROOT/'os/skills/shared'
+    if (ROOT/'os/skills/_vendor-shared').is_dir() and not alias.exists(): alias.symlink_to('_vendor-shared',target_is_directory=True)
+    state.update(authority='local',adopted_at=now(),marked_at=None,backup_source='cloud-trial-export')
+    write_json(STATE/'SYNC-STATUS.json',state)
+    return {'adopted':len(candidates),'authority':'本地唯一正本','cloud_action':'云端停止写正本；改 cloud-copy 后刷新镜像；未确认停写前不得双边作业'}
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__); sub=p.add_subparsers(dest='cmd',required=True)
+    for cmd in ('publish','pull','refresh'):
+        a=sub.add_parser(cmd); a.add_argument('--channel',choices=['github','folder','device']); a.add_argument('--remote')
+    sub.add_parser('status'); sub.add_parser('checkpoint')
+    a=sub.add_parser('write'); a.add_argument('--target',required=True); a.add_argument('--file',required=True)
+    a=sub.add_parser('adopt'); a.add_argument('--source',required=True)
+    a=p.parse_args()
+    if a.cmd=='status':result={'sync':sync_status(),'backlog':backlog(),'settings':__import__('muse_setup').status()}
+    elif a.cmd=='checkpoint':result=checkpoint()
+    elif a.cmd=='write':result=device_write(a.target,a.file)
+    elif a.cmd=='adopt':result=adopt(a.source)
+    else:
+        state=sync_status(); channel=a.channel or answers().get('muse_channel','none')
+        if channel=='none': raise ValueError('Muse 桥未启用；问答 muse_channel 默认 none，配置后再运行')
+        location=a.remote or state.get('remote')
+        if not location: raise ValueError('首次运行须 --remote 主人私有仓或网盘目录')
+        remote=Remote('folder' if channel=='device' else channel,location)
+        result={'publish':publish,'pull':pull,'refresh':refresh}[a.cmd](remote)
+    print(json.dumps(result,ensure_ascii=False,indent=2))
+    return 1 if any(x.get('status')=='rejected' for x in result.get('results',[])) else 0
+
+if __name__=='__main__': sys.exit(main_guard(main))

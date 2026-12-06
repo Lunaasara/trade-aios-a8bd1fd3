@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 # 这些反引号词是状态、研究文件名或普通术语，不是技能引用。
-TERMS = set('no-reply contact-checked website-found not-imported copy-options generated-concept-only _vendor-shared shared benchmark-seeds cad-or-real channel-support concept-only content-ops do-not-send expert-map game-changer pixel-preserved qualify-light real-capture review-thresholds role-based route-finding long-line product-line sharon-aios-trade win-win owner-confirmed-sent'.split())
+TERMS = set('no-reply contact-checked website-found not-imported copy-options generated-concept-only _vendor-shared shared benchmark-seeds cad-or-real channel-support concept-only content-ops do-not-send expert-map game-changer pixel-preserved qualify-light real-capture review-thresholds role-based route-finding long-line product-line trade-aios-template win-win owner-confirmed-sent'.split())
 
 
 def references(line):

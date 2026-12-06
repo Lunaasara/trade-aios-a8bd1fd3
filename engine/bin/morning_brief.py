@@ -58,6 +58,11 @@ def pending_updates():
 def main(argv=None):
     ChineseParser(description='查看到期承诺、今日跟进、本周纠正卡和待合并更新').parse_args(argv)
     try:
+        from muse_common import read_json, STATE, sync_status, enabled
+        health = read_json(STATE / 'health-latest.json')
+        score = str(health['score']) + '/100' if 'score' in health else '未体检'
+        muse = ('镜像新鲜' if sync_status()['fresh'] else '待同步') if enabled() else '未启用'
+        print('健康：' + score + '｜Muse：' + muse)
         lines = format_today(*today_items())
         corrections = weekly_corrections()
         pending = pending_updates()

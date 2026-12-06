@@ -93,7 +93,7 @@ def suite(instance):
     old = (dt.date.today() - dt.timedelta(days=10)).isoformat()
     future = (dt.date.today() + dt.timedelta(days=5)).isoformat()
     expect('空实例早报只输出一句话', run(instance, 'morning_brief'), includes=('今天没有要你处理的事',))
-    verify('空早报无多余行', run(instance, 'morning_brief').stdout == '今天没有要你处理的事\n')
+    verify('空早报无多余行', run(instance, 'morning_brief').stdout == '健康：未体检｜Muse：未启用\n今天没有要你处理的事\n')
     expect('找不到卡提示先建卡', run(instance, 'customer', 'show', '不存在'), 1, ('new',))
     expect('新建客户', run(instance, 'customer', 'new', '海蓝采购', '--domain', 'buyer.test', '--country', '英国', '--channel', 'email'))
     expect('重复客户不会覆盖', run(instance, 'customer', 'new', '海蓝采购'), 1)
@@ -309,7 +309,7 @@ def suite(instance):
     for path in feedback_files:
         path.unlink()
     pending.write_text('现在没有待合并的更新，全部文件都是最新版。\n', encoding='utf-8')
-    verify('事项处理完早报恢复一句话', run(instance, 'morning_brief').stdout == '今天没有要你处理的事\n')
+    verify('事项处理完早报恢复一句话', run(instance, 'morning_brief').stdout == '健康：未体检｜Muse：未启用\n今天没有要你处理的事\n')
     for script in ['customer.py', 'pre_send_check.py', 'quote_calc.py', 'morning_brief.py', 'correction.py']:
         ast.parse((ROOT / 'engine' / 'bin' / script).read_text(encoding='utf-8'), feature_version=(3, 9))
     verify('脚本语法兼容 Python 3.9', True)
@@ -634,6 +634,9 @@ def main():
             suite(instance)
         with tempfile.TemporaryDirectory(dir=test_root, prefix='trade-install-selftest-') as tmp:
             installed_suite(Path(tmp))
+        import v03_suite
+        with tempfile.TemporaryDirectory(dir=test_root, prefix='trade-v03-') as tmp:
+            v03_suite.suite(sys.modules[__name__], Path(tmp))
         import v02_suite
         with tempfile.TemporaryDirectory(dir=test_root, prefix='trade-v02-') as tmp:
             inst = Path(tmp)
