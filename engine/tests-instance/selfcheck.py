@@ -71,7 +71,7 @@ import sys
 
 _guard = OS / "bin" / "drive_guard.py"
 _reg_candidates = [OS / "config" / "drive-master-registry.json",
-                   TARGET / "company-profile" / "drive-master-registry.json"]
+                   TARGET / "trade" / "company-profile" / "drive-master-registry.json"]
 _reg = next((p for p in _reg_candidates if p.exists()), None)
 if not _guard.exists():
     problems.append("回存守卫 drive_guard.py 不在（os/bin/）：回存 Drive 的保护件没装上，找邀请你的人看。")
@@ -97,9 +97,19 @@ else:
     except Exception:
         problems.append("母版登记表读不出来，可能损坏了，找邀请你的人看。")
 
+_sync = subprocess.run([sys.executable, "-B", str(OS / "bin/sync_engines.py"), "check"], capture_output=True, text=True)
+if _sync.returncode:
+    problems.append("前门或技能指纹校验失败：" + _sync.stdout.strip())
+else:
+    notes.append("三引擎共享前门与技能指纹一致。")
+for rel in ("trade/流程卡.md", "os/state/主表.md"):
+    if not (TARGET / rel).is_file(): problems.append("缺少 " + rel)
+
 print("== 系统健康自检 ==")
 for s in notes:
     print("  正常：" + s)
 for s in problems:
     print("  要处理：" + s)
 print("自检结论：" + ("有上面几件要处理，处理完再跑一次。" if problems else "都正常，放心用。"))
+
+raise SystemExit(1 if problems else 0)

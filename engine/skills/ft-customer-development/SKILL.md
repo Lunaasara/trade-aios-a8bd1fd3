@@ -14,15 +14,19 @@ description: 制定 B2B 外贸客户开发总策略、蓝海拓客、线索分�
 
 ## 开工先做
 
-1. **读公司事实基线**：读取 `company-profile/company-basics.md`、`company-profile/product-master.md`、`company-profile/caliber-table.md`、`company-profile/cert-master-table.md`。按 `os/kernel/send-gate.md` 权限隔离原则，开发线索阶段不读 `company-profile/price-tiers.md`。
-2. **查规则与纠正卡**：遵守 `os/kernel/trade-rules.md`、`os/kernel/send-gate.md`、`os/kernel/compliance.md` 与 `os/kernel/review-gates.md`；开工运行 `python3 os/bin/correction.py search "开发"` 与 `python3 os/bin/correction.py search "外发"`，同类问题按已纠正版执行。
+开工须执行 `os/kernel/trade-rules.md` 第一节第 4 条「知识与自适配反射」。
+
+先读 `trade/流程卡.md` 与 `os/memory/profile.md`，按主人渠道、市场、付款习惯调整做法；流程卡缺项时用安全默认并在交付末尾提示补，未确认的付款、价格、交期不作对客承诺。
+
+1. **读公司事实基线**：读取 `trade/company-profile/company-basics.md`、`trade/company-profile/product-master.md`、`trade/company-profile/caliber-table.md`、`trade/company-profile/cert-master-table.md`。按 `os/kernel/send-gate.md` 权限隔离原则，开发线索阶段不读 `trade/company-profile/price-tiers.md`。
+2. **查规则与纠正卡**：遵守 `os/kernel/trade-rules.md`、`os/kernel/send-gate.md`、`os/kernel/compliance.md` 与 `os/kernel/review-gates.md`；开工运行 `python3 os/bin/kb_lookup.py "开发" --layer feedback --evidence -n 3` 与 `python3 os/bin/kb_lookup.py "外发" --layer feedback --evidence -n 3`，同类问题按已纠正版执行。
 3. **执行客户反射**：若对话出现具体客户名、域名或邮箱，先运行 `python3 os/bin/customer.py show "示例客户"` 读客户卡并读至最近往来最后一封（无卡先跑 `python3 os/bin/customer.py new "示例客户" --domain buyer.test`）。核对主渠道与是否标有 `do_not_contact` 退订标记。
-4. **首次落地缺料检查**：按 `trade-rules.md` 首次落地顺序，若 `company-profile/` 尚缺「产品、型号、MOQ、交期区间」四项基本事实，立即停止生成具体客户开发数字与承诺策略，提示主人先用 `intake` 从目录册、报价表或旧邮件补齐档案，仅输出不含数字的方向建议并标「待补」。
+4. **首次落地缺料检查**：按 `trade-rules.md` 首次落地顺序，若 `trade/company-profile/` 尚缺「产品、型号、MOQ、交期区间」四项基本事实，立即停止生成具体客户开发数字与承诺策略，提示主人先用 `intake` 从目录册、报价表或旧邮件补齐档案，仅输出不含数字的方向建议并标「待补」。
 
 ## 步骤
 
 ### Step 1：明确市场假设与蓝海客户矩阵
-- **输入**：`company-profile/company-basics.md`、`company-profile/product-master.md`。
+- **输入**：`trade/company-profile/company-basics.md`、`trade/company-profile/product-master.md`。
 - **动作**：
   1. 确定目标国家、产品线、应用场景与标杆竞品，先在能力边界内匹配成熟产品或已有供货模式，不从「找邮箱、群发、加好友」直接开干。
   2. 检查潜在客户类型是否只剩「传统品牌+商超采购」两类；若是，按蓝海七类拓展至 6–10 类：供应链未覆盖环节（如区域渠道商做自有品牌或维护服务商）、行业新创业公司（搜 `品类词 + startups`）、D2C 短链品牌、跨行业卖搭边产品的渠道商、订阅或租赁等新模式公司、二三级区域品牌或联盟、头部达人自建品牌及做 0→1 方案的工业设计公司。
@@ -93,14 +97,14 @@ description: 制定 B2B 外贸客户开发总策略、蓝海拓客、线索分�
 展后仍分别记录价值 A/B/C/D 与温度 T1–T5；跟进以客户同意与真实承诺为先，不另设展会等级。
 
 ### 3. 节流、超期与验收门槛
-- **节流上限**（具体阈值若在 `company-profile/caliber-table.md` 另有更严登记则从严，否则执行通用底线）：所有发信渠道合计每日发送总量 ≤ 100 封（不设例外）；退信率 > 3% 立即暂停该域名排查名单；同一公司同一天 ≤ 3 封；同一客户同一周 ≤ 2 个渠道；批量序列走主邮箱，高价值人工邮件走辅邮箱。
+- **节流上限**（具体阈值若在 `trade/company-profile/caliber-table.md` 另有更严登记则从严，否则执行通用底线）：所有发信渠道合计每日发送总量 ≤ 100 封（不设例外）；退信率 > 3% 立即暂停该域名排查名单；同一公司同一天 ≤ 3 封；同一客户同一周 ≤ 2 个渠道；批量序列走主邮箱，高价值人工邮件走辅邮箱。
 - **每周开工时运行跟进扫描**：🔴今日必动（T1 到达约定跟进日期 / T2 到达约定跟进日期 / 己方承诺 deadline 未兑现 / 转介绍线索到期跟进提醒）；🟡本周动（T3 超 7 天未触达 / 到达序列下一触点 / 价值 A 客户超 30 天无动作 / 样品发出超 14 天无反馈）。
 - **一轮开发资产验收**（不以邮箱数量验收）：至少 5 个优质种子账号、20 个分组关键词、5 条记录命中与无效原因的搜索式、10 个带 fit 理由的合格账号、3 个 A 类账号完成角色图/置信度/切入点、1 条无效复盘转为排除词。
 - **脱敏虚构示例**：若为卖方「示例五金工具有限公司（虚构）/ Example Hardware Tools Co.（fictional）」开发「Example Buyer GmbH（虚构）」，针对 CD-20 无刷电钻（例：MOQ 260 台，示例，非真实），因发现其官网仅售手动螺丝刀而缺无刷电钻类目（`product-line gap`），定级 T4、采用 21 天四封制首触。
 
 ## 停手条件
 
-1. `company-profile/` 缺基本面或产品主表/口径表未填关键项：立即停手并标「待补」，提示先跑 `intake`。
+1. `trade/company-profile/` 缺基本面或产品主表/口径表未填关键项：立即停手并标「待补」，提示先跑 `intake`。
 2. 缺乏 Account Brief、企业主体未核实、或目标联系人置信度为 Guess：停止生成开发信，转 `ft-prospect-diligence` 核实。
 3. 命中 `do_not_contact` 退订标记、当周渠道数已满 2 个、当日全系统发信满 100 封或发件域名退信率 > 3%：停止排期，改为顺延分批或暂停排查。
 4. 涉及报价、交期、独家、账期或大客户首封，或主人未授权电话/视频邀约：严禁擅自承诺或自动发送，停在 **L2 逐封人审**草稿，先过 `pre_send_check.py` 与 `red-team`。
@@ -141,3 +145,8 @@ description: 制定 B2B 外贸客户开发总策略、蓝海拓客、线索分�
 分级统一以 `os/kernel/trade-rules.md` 第六节为准：每张判断卡分别填写客户价值 A/B/C/D、询盘温度 T1–T5 及依据；展会与即时聊天不另设等级。草稿使用 `python3 os/bin/customer.py note "示例客户" "草稿待审，尚未发送"`，真实发生后才用 log。
 
 提醒按日期与真实承诺生成；你说「早报」或开工时由 AI 运行 morning_brief.py / customer.py today。有定时能力的 AI 可自行设定时，本仓不自动安装定时任务。含价格的邮件交 ft-quotation-pi 在独立报价会话执行 quote 模式预检；书面终稿仍归 ft-outreach-writing。
+
+## 外贸工具与挂件分工（v0.2）
+ft-sales-router 仍是总入口。批量获客、来发信平台操作、群发与跟进计划 → laifaxin-leadgen；铺 B2B 平台背书 → b2b-platforms；单客深挖背调 → ft-prospect-diligence；单封开发信与回复 → ft-outreach-writing。询盘、报价、谈判、合同、跟单、售后、CRM 使用对应 ft-* 技能。
+先读挂件 VENDOR.md；挂件的任何自动发送规定均服从 os/kernel/send-gate.md，本系统以 send-gate 为准。
+开发项目从 trade/campaigns/_template/ 复制独立工作副本；原模板中的外部工具路径仅作来源说明，未安装能力不可声称可用。批量平台发送须另接平台并按 send-gate 审核；本地安装不代表已登录或能发送。

@@ -12,14 +12,18 @@ description: 用于外贸团队招聘面试、新人 30/90 天证据型带教、
 - **什么时候不用**：正在处理某位真实客户的实时消息或报价（交 `ft-sales-router`、`ft-inquiry-conversion`、`ft-chat-reply`、`ft-quotation-pi`）；只做个人单次复杂决策的案例归档（交 `casebook`）；首次整理凌乱的历史文件夹与资料建档（交 `intake`）；提炼纯资料知识摘要（交 `knowledge-distillation`）。
 
 ## 开工先做
+
+开工须执行 `os/kernel/trade-rules.md` 第一节第 4 条「知识与自适配反射」。
+
+先读 `trade/流程卡.md` 与 `os/memory/profile.md`，按主人渠道、市场、付款习惯调整做法；流程卡缺项时用安全默认并在交付末尾提示补，未确认的付款、价格、交期不作对客承诺。
 1. **读规则与公司基线档案**：
    - 先核对 `os/kernel/trade-rules.md`（事实锁与球权判据）、`os/kernel/send-gate.md`（新人训练与客户面放行分级）、`os/kernel/compliance.md`（外发与个人数据合规）与 `os/kernel/review-gates.md`。
-   - 检查 `company-profile/` 下的 `company-basics.md`、`product-master.md`、`caliber-table.md`、`cert-master-table.md`。**注意权限隔离**：带教与新人训练环节默认不读取 `price-tiers.md`，需要报价训练时一律使用虚构示例价格并标注「示例，非真实」。
+   - 检查 `trade/company-profile/` 下的 `company-basics.md`、`product-master.md`、`caliber-table.md`、`cert-master-table.md`。**注意权限隔离**：带教与新人训练环节默认不读取 `price-tiers.md`，需要报价训练时一律使用虚构示例价格并标注「示例，非真实」。
 2. **查纠正卡与客户/团队基线**：
-   - 执行 `python3 os/bin/correction.py search "团队培训"` 与 `python3 os/bin/correction.py search "标准话术"`，优先沿用主人已纠正过的带教口径、评分标准与禁用模板。
+   - 执行 `python3 os/bin/kb_lookup.py "团队培训" --layer feedback --evidence -n 3` 与 `python3 os/bin/kb_lookup.py "标准话术" --layer feedback --evidence -n 3`，优先沿用主人已纠正过的带教口径、评分标准与禁用模板。
    - 若复盘涉及具体客户样本，先用 `python3 os/bin/customer.py show "示例客户"` 调取记录并在输出给团队的训练材料中做客户名称、联系人、真实价格与邮箱脱敏。
 3. **同行首次落地缺资料怎么停**：
-   - 若 `company-profile/` 尚未建齐最低四项（公司基本面、产品与型号主表 `product-master.md`、起订量与交期口径 `caliber-table.md`、基础认证清单 `cert-master-table.md`），**立即停在“建库前准备”**：停止生成产品考题与标准话术库，输出缺项清单，提示同行先用 `intake` 整理历史目录、报价表与旧邮件补齐四项基线后再启动带教；若仅缺培训制度与提成口径，可先用虚构卖方「示例五金工具有限公司（虚构）/ Example Hardware Tools Co.（fictional）」、虚构产品 `CD-20 无刷电钻`、`AG-115 角磨机`、`TK-86 工具套装` 及虚构买方 `Example Buyer GmbH（虚构）`、`Demo Trading LLC（虚构）` 搭建带教框架，并在缺项处标 `NEEDS_INPUT`。
+   - 若 `trade/company-profile/` 尚未建齐最低四项（公司基本面、产品与型号主表 `product-master.md`、起订量与交期口径 `caliber-table.md`、基础认证清单 `cert-master-table.md`），**立即停在“建库前准备”**：停止生成产品考题与标准话术库，输出缺项清单，提示同行先用 `intake` 整理历史目录、报价表与旧邮件补齐四项基线后再启动带教；若仅缺培训制度与提成口径，可先用虚构卖方「示例五金工具有限公司（虚构）/ Example Hardware Tools Co.（fictional）」、虚构产品 `CD-20 无刷电钻`、`AG-115 角磨机`、`TK-86 工具套装` 及虚构买方 `Example Buyer GmbH（虚构）`、`Demo Trading LLC（虚构）` 搭建带教框架，并在缺项处标 `NEEDS_INPUT`。
 
 ## 步骤
 1. **定场景与目标分层（选人 / 训人 / 复盘 / 管机制）**：
@@ -65,7 +69,7 @@ description: 用于外贸团队招聘面试、新人 30/90 天证据型带教、
   - 消除三类断点：① 无主动反馈（交接后等对方催问）；② 负面空洞反馈（只说“客户没意向”而不给已报价次数与卡点）；③ 无方案反馈（只甩锅“工厂延期你去跟客户说”）。合格交接必须含：当前事实状态、已沟通的备选方案、Owner 与截止时间。
 
 ## 停手条件
-1. **公司事实缺失**：`company-profile/` 缺最低四项（公司基本面、产品主表、基础交期/MOQ 口径、认证总表）时，停止输出具体产品考题与对外标准话术，提示主人先跑 `intake` 补齐。
+1. **公司事实缺失**：`trade/company-profile/` 缺最低四项（公司基本面、产品主表、基础交期/MOQ 口径、认证总表）时，停止输出具体产品考题与对外标准话术，提示主人先跑 `intake` 补齐。
 2. **数据脱敏或隐私越界**：训练素材中出现未脱敏真实客户身份、真实底价/成本、员工个人敏感隐私（婚育、宗教、家庭住址等），或面试题包含隐私探询时，立即停手清洗，不写入培训材料。
 3. **越权代行 L2 发送或篡改权限**：要求 AI 直接把新人训练草稿发给真实客户、或在训练文档中开放底价表给无权限角色时，立即停手并拒绝，退回 L2 人工审核流程。
 4. **涉及劳动法与薪酬法律条款**：一旦进入「修改现有薪资结构、拆分绩效工资并设未达标扣款、设置罚款或竞业限制」的方案落地，**立即停手标注「必须交当地真人律师核实」**：AI 只提供结构参考与「合同修订→全员讨论→会议签字→制度公示→签收原件」五步合规程序，绝不替代法律拍板。

@@ -1,0 +1,12 @@
+[
+  {
+    "path": "backup-continuity-spec.md",
+    "source_sha256": "089ffae1e7ae28be1944d7693a8a3a8dc975400c28de0249a731a494bb924f8f",
+    "installed_sha256": "089ffae1e7ae28be1944d7693a8a3a8dc975400c28de0249a731a494bb924f8f"
+  },
+  {
+    "path": "rename-cleanup-contract.md",
+    "source_sha256": "e1a5141b7a3ab2cd75239810970eb867f0531ec118163eeb2b6d13411aa4339c",
+    "installed_sha256": "e1a5141b7a3ab2cd75239810970eb867f0531ec118163eeb2b6d13411aa4339c"
+  }
+]

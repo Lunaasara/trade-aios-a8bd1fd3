@@ -6,5 +6,4 @@ local/
 .ai-os-publish/
 denylist*.txt
 /manifest.json
-tests/UPGRADE-VERIFY.md
 .tmp-test/

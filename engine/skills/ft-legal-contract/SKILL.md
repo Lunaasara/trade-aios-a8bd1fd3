@@ -16,9 +16,13 @@ description: 外贸 B2B 合同与商业风险初审：先分级、再列必谈�
 
 ## 开工先做
 
+开工须执行 `os/kernel/trade-rules.md` 第一节第 4 条「知识与自适配反射」。
+
+先读 `trade/流程卡.md` 与 `os/memory/profile.md`，按主人渠道、市场、付款习惯调整做法；流程卡缺项时用安全默认并在交付末尾提示补，未确认的付款、价格、交期不作对客承诺。
+
 1. **客户反射（见 `os/kernel/trade-rules.md`）**：只要出现真实客户名、公司名、域名或邮箱，先运行 `python3 os/bin/customer.py show "示例客户"` 读客户卡（无卡先 `python3 os/bin/customer.py new "示例客户" --domain buyer.test`），并读该线程最后一封往来；未读完不判断、不落字。
-2. **纠正与案例反射**：先运行 `python3 os/bin/correction.py search "合同"` 及具体条款词（如 `"独家"` / `"NDA"` / `"LC"` / `"赔偿"`），有命中则按已纠正口径执行并在输出写明命中条目或 `无命中`；同时检索 `casebook` 既有决策案例。
-3. **读取公司档案与缺项停手**：读 `company-profile/company-basics.md`（签约与收款主体、公司域名）、`company-profile/caliber-table.md`（付款、交期、MOQ、质保、赔偿等对外口径）、`company-profile/product-master.md`（型号与规格边界）及 `company-profile/cert-master-table.md`（认证范围）。只读风控所需口径，不自编未登记数字。
+2. **纠正与案例反射**：先运行 `python3 os/bin/kb_lookup.py "合同" --layer feedback --evidence -n 3` 及具体条款词（如 `"独家"` / `"NDA"` / `"LC"` / `"赔偿"`），有命中则按已纠正口径执行并在输出写明命中条目或 `无命中`；同时检索 `casebook` 既有决策案例。
+3. **读取公司档案与缺项停手**：读 `trade/company-profile/company-basics.md`（签约与收款主体、公司域名）、`trade/company-profile/caliber-table.md`（付款、交期、MOQ、质保、赔偿等对外口径）、`trade/company-profile/product-master.md`（型号与规格边界）及 `trade/company-profile/cert-master-table.md`（认证范围）。只读风控所需口径，不自编未登记数字。
 4. **首次使用缺资料处理**：若同行尚未建档，缺 `company-basics.md` 或 `caliber-table.md` 中最低四项（签约主体、主营型号、起订量/交期区间、基本付款/质保底线），立即停在字段核验前，标 `NEEDS_INPUT` 并列出缺失档案清单，提示主人先用 `intake` 整理旧资料并补齐底盘表，不给出任何含数字承诺的修改建议。
 
 ## 步骤
@@ -29,7 +33,7 @@ description: 外贸 B2B 合同与商业风险初审：先分级、再列必谈�
 - **产出**：风险定级、表面要求与潜台词摘要。
 
 ### 2. 逐项核对 13 个必谈字段
-- **输入**：合同文本、`company-profile/` 档案。
+- **输入**：合同文本、`trade/company-profile/` 档案。
 - **动作**：按初审信息表逐项检查缺口与失衡点，标出缺失或单方不利项：
   1. `Counterparty`：公司全称、注册地、签约/付款/收货主体是否一致。
   2. `Deal scope`：产品、SKU、市场、渠道或项目范围。
@@ -84,7 +88,7 @@ description: 外贸 B2B 合同与商业风险初审：先分级、再列必谈�
 | Red | 无限赔偿、长期无保底独家、IP/模具所有权转移、长期账期、单方 chargeback、适用法或管辖明显不利 | 暂停对外承诺，列明替代方向并写「建议商业律师终审」 |
 | Black | 虚假报关/低报、规避强制认证、替客户担违法责任、隐瞒真实主体或伪造验厂/验货 | 立即拒绝，不出包装话术 |
 
-### 常见红线与我方底线（数字门槛由同行在 `company-profile/caliber-table.md` 自填）
+### 常见红线与我方底线（数字门槛由同行在 `trade/company-profile/caliber-table.md` 自填）
 | 风险条款 | 最坏情况 | 我方底线与替代方向 |
 |---|---|---|
 | 无限赔偿 / 连带补偿 | 小额订单引发远超货值的巨额索赔 | 仅赔经证实的直接损失，排除间接损失；责任上限按 `caliber-table.md` 自填（如示例五金工具有限公司（虚构）对 CD-20 无刷电钻订单设单笔合同金额 100% 为上限，示例，非真实） |

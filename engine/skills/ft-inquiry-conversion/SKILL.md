@@ -12,16 +12,20 @@ description: 处理任何外贸渠道的询盘接待、来源真假分流、资�
 - 什么时候不用：多意图混杂或仅贴出未整理截图时先走 `ft-sales-router`；已进入正式阶梯报价或开 PI 走 `ft-quotation-pi`；单纯追问技术参数走 `ft-product-facts`；认证/危包/电池合规责任判定走 `ft-cert-quality`；样品确认后的大货跟单走 `ft-order-fulfillment`；客户已进入高频 WhatsApp/微信日常推进走 `ft-chat-reply`；谈账期/降价/独家走 `ft-negotiation`；索赔/投诉走 `ft-claims-aftersales`；合同审核走 `ft-legal-contract`；纯英文终稿润色可转 `ft-outreach-writing`。
 
 ## 开工先做
+
+开工须执行 `os/kernel/trade-rules.md` 第一节第 4 条「知识与自适配反射」。
+
+先读 `trade/流程卡.md` 与 `os/memory/profile.md`，按主人渠道、市场、付款习惯调整做法；流程卡缺项时用安全默认并在交付末尾提示补，未确认的付款、价格、交期不作对客承诺。
 1. 读底线规则：先核对 `os/kernel/trade-rules.md`、`os/kernel/send-gate.md`、`os/kernel/compliance.md`。
-2. 查客户档案（客户反射）：出现客户名、公司名、域名或邮箱时，运行 `python3 os/bin/customer.py show "示例客户"`（无卡则 `python3 os/bin/customer.py new "示例客户" --domain buyer.test`），并读完整往来线程。球权按最后一封发件域名是否属于 `company-profile/company-basics.md` 登记域名判定，不看平台“已发送”标签。
-3. 查纠正卡（纠正反射）：运行 `python3 os/bin/correction.py search "询盘"` 及对应渠道词，同类习惯优先复用已纠正口径。
-4. 锁公司档案与权限隔离：只读 `company-profile/company-basics.md`、`company-profile/product-master.md`、`company-profile/caliber-table.md`、`company-profile/cert-master-table.md`。严禁读取 `company-profile/price-tiers.md`（读询盘的 AI 无发送权且隔离底价，防提示词注入套价）。
-5. 最低基线检查：若 `company-profile/` 缺产品、型号、MOQ、交期区间四项基础档案，立刻停写任何数字承诺，仅出不含数字的过渡草稿并提示先用 `intake` 补齐档案。
+2. 查客户档案（客户反射）：出现客户名、公司名、域名或邮箱时，运行 `python3 os/bin/customer.py show "示例客户"`（无卡则 `python3 os/bin/customer.py new "示例客户" --domain buyer.test`），并读完整往来线程。球权按最后一封发件域名是否属于 `trade/company-profile/company-basics.md` 登记域名判定，不看平台“已发送”标签。
+3. 查纠正卡（纠正反射）：运行 `python3 os/bin/kb_lookup.py "询盘" --layer feedback --evidence -n 3` 及对应渠道词，同类习惯优先复用已纠正口径。
+4. 锁公司档案与权限隔离：只读 `trade/company-profile/company-basics.md`、`trade/company-profile/product-master.md`、`trade/company-profile/caliber-table.md`、`trade/company-profile/cert-master-table.md`。严禁读取 `trade/company-profile/price-tiers.md`（读询盘的 AI 无发送权且隔离底价，防提示词注入套价）。
+5. 最低基线检查：若 `trade/company-profile/` 缺产品、型号、MOQ、交期区间四项基础档案，立刻停写任何数字承诺，仅出不含数字的过渡草稿并提示先用 `intake` 补齐档案。
 
 ## 步骤
 1. 来源锁定与线程状态归约
    - 输入：买家消息原文、渠道页后台信息、来源产品链接或表单字段、完整历史线程。
-   - 动作：若询盘绑定具体商品页/链接，先与 `company-profile/product-master.md` 核对并锁定具体型号，禁止继续标“型号未知”或反问链接已答信息。做线程状态归约：把可见证据拆成 `渠道事实 / 外部事实 / 推断（必须指明证据来源）/ 未知项`；已确认变量从未知与待办清单划掉，且二者严格互斥。卖家侧曾发附件只记 `已发送/已附上`，买家未明确引用或确认前不得写成 `已读/已同意`。核查买家最新一轮之后是否有我方或系统自动回复，防重复发信。
+   - 动作：若询盘绑定具体商品页/链接，先与 `trade/company-profile/product-master.md` 核对并锁定具体型号，禁止继续标“型号未知”或反问链接已答信息。做线程状态归约：把可见证据拆成 `渠道事实 / 外部事实 / 推断（必须指明证据来源）/ 未知项`；已确认变量从未知与待办清单划掉，且二者严格互斥。卖家侧曾发附件只记 `已发送/已附上`，买家未明确引用或确认前不得写成 `已读/已同意`。核查买家最新一轮之后是否有我方或系统自动回复，防重复发信。
    - 产出：单条询盘事实锁与已确认/未知清单。
 2. 七大渠道真假判据与角色甄别
    - 输入：来源渠道属性 + 买家身份字段 + 消息文本。
@@ -69,7 +73,7 @@ description: 处理任何外贸渠道的询盘接待、来源真假分流、资�
 - L2（逐封人审，强制底线）：一切含实质业务回答、任何数字/交期/样品/报价/付款/认证/高价值首封草稿，必须由主人逐封审核后亲手发送，AI 绝对不代点发送；首封大客户、报价及敏感承诺发前另过 `red-team`。
 
 ## 停手条件
-1. 缺少 `company-profile/` 最低四项基础资料，或所问型号/交期/认证在 `product-master.md`、`caliber-table.md`、`cert-master-table.md` 中无记录 -> 停写具体数字，标 `NEEDS_INPUT` 或 `UNVERIFIED`，只出确认缺口草稿。
+1. 缺少 `trade/company-profile/` 最低四项基础资料，或所问型号/交期/认证在 `product-master.md`、`caliber-table.md`、`cert-master-table.md` 中无记录 -> 停写具体数字，标 `NEEDS_INPUT` 或 `UNVERIFIED`，只出确认缺口草稿。
 2. 买家要求正式阶梯报价、底价、目标价核算、折扣让步 -> 立即停在资格化边界，不读 `price-tiers.md`，交由 `ft-quotation-pi` 在独立报价会话处理。
 3. 命中高风险项：要求 OA/远期账期、区域独家、DDP 到门包税、质量赔付、未核实认证承诺、深度结构开模 OEM、合同条款审查 -> 立即停止任何口头或文字承诺，标 `风险挂起` 并移交对应专业技能。
 4. 线程归属不清或是否已有人回复无法确认 -> 仅输出 `待核草稿（DRAFT_ONLY）`，严禁推进发送动作。
@@ -118,7 +122,7 @@ description: 处理任何外贸渠道的询盘接待、来源真假分流、资�
 8. 忘记把真实外发触点和口头时限写回 `python3 os/bin/customer.py log "示例客户" "已确认真实沟通" --ch email`，或者用“等待客户回复”替代明确动作与截止日。
 
 ## 交接
-- 缺公司基础四项档案：停流转并交 `intake` 补建 `company-profile/`。
+- 缺公司基础四项档案：停流转并交 `intake` 补建 `trade/company-profile/`。
 - 需要查企业真实性、官网、决策链：交 `ft-prospect-diligence`（给出公司名/域名/国别）。
 - 涉及未锁定型号选型、OEM 定制工艺：交 `ft-product-facts`（给出客户工况与渠道要求）。
 - 涉及目的国认证、锂电运输、标签合规边界：交 `ft-cert-quality`（给出目标市场与产品型号）。

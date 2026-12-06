@@ -11,7 +11,7 @@ from pathlib import Path
 from customer import ChineseParser, find_card, single_line
 
 ROOT = Path(__file__).resolve().parents[2]
-PROFILE = ROOT / 'company-profile'
+PROFILE = ROOT / 'trade' / 'company-profile'
 FREE_DOMAINS = set('gmail.com googlemail.com outlook.com hotmail.com live.com msn.com yahoo.com yahoo.co.uk yahoo.fr yahoo.de aol.com icloud.com me.com mac.com qq.com foxmail.com 163.com 126.com yeah.net sina.com sohu.com mail.com proton.me protonmail.com gmx.com gmx.de yandex.com yandex.ru'.split())
 CLICHES = ['i hope this email finds you well', 'just following up', 'just checking in',
            'dear sir', 'to whom it may concern', 'please find attached',
@@ -37,6 +37,14 @@ def price_values(text):
     for m in PRICE.finditer(text):
         currency = (m.group(1) or m.group(4)).upper()
         yield aliases.get(currency, currency), Decimal((m.group(2) or m.group(3)).replace(',', '')), m.group(0)
+
+
+class RegisteredPriceRow(str):
+    """Retain the exact column mapping alongside the source line for shared matching."""
+    def __new__(cls, line, fields):
+        obj = str.__new__(cls, line)
+        obj.fields = fields
+        return obj
 
 
 def registered_rows(text):
@@ -71,19 +79,28 @@ def registered_rows(text):
                 continue
         except ValueError:
             continue
-        values = {(c, v) for c, v, _ in price_values(line)}
+        # Only the registered currency/unit-price columns authorize a price.
+        # Fees or example amounts in another cell must never authorize the unit price.
+        values = set()
         if all(name in columns and columns[name] < len(cells) for name in ('币种', '单价')):
             currency, amount = cells[columns['币种']], cells[columns['单价']]
             if re.fullmatch(CURRENCY, currency, re.I) and re.fullmatch(NUMBER, amount):
                 values.update((c, v) for c, v, _ in price_values(currency + ' ' + amount))
-        yield line, values
+        yield RegisteredPriceRow(line, {name: cells[i] for name, i in columns.items() if i < len(cells)}), values
+
+
+def matching_price_rows(model, currency, value, rows):
+    """共享同一行型号、币种和单价匹配；PI 在此基础上严查当单条件。"""
+    return [row for row, values in rows
+            if re.match(r'^' + re.escape(model) + r'(?=\s|$)', row.fields.get('型号/配置', ''), re.I)
+            and (currency, value) in values]
 
 
 def price_text():
     """只在 quote 模式调用；相对路径以实例根为基准，失败不回退旧价目。"""
     answers = ROOT / 'os/answers.json'
     config = json.loads(answers.read_text(encoding='utf-8')) if answers.exists() else {}
-    value = config.get('price_file', 'company-profile/price-tiers.md')
+    value = config.get('price_file', 'trade/company-profile/price-tiers.md')
     if not isinstance(value, str) or not value.strip():
         raise ValueError('price_file 必须为非空路径')
     path = Path(value).expanduser()
@@ -145,10 +162,7 @@ def check(text, client=None, recipients=(), mode='inquiry'):
         for draft_line in text.splitlines():
             models = [m for m in re.findall(MODEL, draft_line) if any(c.isdigit() for c in m)]
             for currency, value, label in price_values(draft_line):
-                matched = bool(models) and all(any(
-                    re.search(r'(?<![\w-])' + re.escape(model) + r'(?![\w-])', row, re.I)
-                    and (currency, value) in values
-                    for row, values in rows) for model in models)
+                matched = bool(models) and all(matching_price_rows(model, currency, value, rows) for model in models)
                 if not matched:
                     add(2, 'REVIEW', '未找到同一行型号、币种与价格匹配的有效已批记录；演示标记、批准状态、有效期及适用条件缺项均须复核：' + label)
         if detected:
@@ -186,9 +200,9 @@ def check(text, client=None, recipients=(), mode='inquiry'):
             add(3, 'REVIEW', '量化说法未找到出处，请核对证据：' + match.group(0))
 
     business = [
-        (r'\b(?:in|within)\s+\d+\s+(?:business\s+|working\s+)?(?:days?|weeks?)\b|\blead[\s-]*time\b|\bships?\b|交期', '交期：请核对 company-profile/caliber-table.md 的起算条件和当单排程'),
-        (r'\bpayment\b|\bT/T\b|\bL/C\b|\bdeposit\b|\bnet[\s-]*\d+\b|\bterms?\b|付款', '付款：请核对 company-profile/caliber-table.md 的适用条件和审批'),
-        (r'\bcertified\b|\b(?:CE|FCC|UL|RoHS|ISO|CB|UKCA|ETL)\b.{0,40}\b(?:approved|compliant|compliance|conform\w*)\b|\b(?:approved|compliant|compliance|conform\w*)\b.{0,40}\b(?:CE|FCC|UL|RoHS|ISO|CB|UKCA|ETL)\b|认证', '认证：请核对 company-profile/cert-master-table.md 与认证原件的型号、主体及范围'),
+        (r'\b(?:in|within)\s+\d+\s+(?:business\s+|working\s+)?(?:days?|weeks?)\b|\blead[\s-]*time\b|\bships?\b|交期', '交期：请核对 trade/company-profile/caliber-table.md 的起算条件和当单排程'),
+        (r'\bpayment\b|\bT/T\b|\bL/C\b|\bdeposit\b|\bnet[\s-]*\d+\b|\bterms?\b|付款', '付款：请核对 trade/company-profile/caliber-table.md 的适用条件和审批'),
+        (r'\bcertified\b|\b(?:CE|FCC|UL|RoHS|ISO|CB|UKCA|ETL)\b.{0,40}\b(?:approved|compliant|compliance|conform\w*)\b|\b(?:approved|compliant|compliance|conform\w*)\b.{0,40}\b(?:CE|FCC|UL|RoHS|ISO|CB|UKCA|ETL)\b|认证', '认证：请核对 trade/company-profile/cert-master-table.md 与认证原件的型号、主体及范围'),
     ]
     for pattern, message in business:
         if re.search(pattern, text, re.I):

@@ -1,6 +1,6 @@
 ---
 name: ft-social-acquisition
-description: 规划与起草 LinkedIn、Facebook、Instagram 及短视频的 B2B 外贸社媒获客、个人 IP 内容、短视频脚本与有上下文私信破冰（AI 起草、本人执行，严禁自动操作账号）。触发词：社媒获客、LinkedIn、领英、Newsletter、个人 IP、Instagram、Facebook、短视频脚本、Reels、Shorts、社媒私信、social selling。不用于：纯粹开发信序列走 ft-outreach-writing；公司与买手深度背调走 ft-prospect-diligence；WhatsApp/微信即时聊天走 ft-chat-reply；成图与视频物料生成走 visual-production；官网页面与 SEO 落地走 ft-website-growth；正式报价与 PI 走 ft-quotation-pi。
+description: 规划与起草 LinkedIn、Facebook、Instagram 及短视频的 B2B 外贸社媒获客、个人 IP 内容、短视频脚本与有上下文私信破冰（AI 起草、本人执行，严禁自动操作账号）。触发词：社媒获客、LinkedIn、领英、Newsletter、个人 IP、Instagram、Facebook、短视频脚本、Reels、Shorts、社媒私信、social selling。不用于：纯粹开发信序列走 ft-outreach-writing；公司与买手深度背调走 ft-prospect-diligence；WhatsApp/微信即时聊天走 ft-chat-reply；产品成图与视频物料生成走 ft-product-visual，通用空场景走 visual-production；官网页面与 SEO 落地走 ft-website-growth；正式报价与 PI 走 ft-quotation-pi。
 ---
 
 读者：AI。
@@ -13,20 +13,24 @@ description: 规划与起草 LinkedIn、Facebook、Instagram 及短视频的 B2B
   1. 无社媒上下文的冷开发信序列与多轮邮件触达，转 `ft-outreach-writing`。
   2. 单家公司背景、决策链、邮箱格式核验，转 `ft-prospect-diligence`；全品类行业地图，转 `ft-market-research`。
   3. WhatsApp 或微信已建立沟通后的日常推进，转 `ft-chat-reply`；阿里国际站站内询盘，转 `ft-inquiry-conversion`。
-  4. 社媒配图、产品主图、海报及分镜渲染出图，转 `visual-production`；独立站落地页与 SEO 结构优化，转 `ft-website-growth`。
+  4. 产品主图、产品社媒配图、海报及分镜渲染出图，转 `ft-product-visual`；不含产品主体的通用空场景与信息图，转 `visual-production`；独立站落地页与 SEO 结构优化，转 `ft-website-growth`。
   5. 任何涉及具体单价、折扣、阶梯报价或 PI 出单，转 `ft-quotation-pi`；涉及老客二期复购商业方案，转 `ft-account-expand`。
 
 ## 开工先做
-1. 读合规与发送底线：遵循 `os/kernel/trade-rules.md`、`os/kernel/send-gate.md`、`os/kernel/compliance.md` 与 `os/kernel/review-gates.md`。本技能无发送权与账号操作权，禁止读取 `company-profile/price-tiers.md`，禁止在社媒或私信中给出底价与未批折扣。
-2. 读公司事实档案：依次检查 `company-profile/company-basics.md`（公司定位、域名、团队能力）、`company-profile/product-master.md`（在售型号与核心参数）、`company-profile/caliber-table.md`（交期、MOQ、质保、样品与产能对外口径）、`company-profile/cert-master-table.md`（认证清单与有效原件状态）。
-3. 查纠正卡：开工前执行 `python3 os/bin/correction.py search "社媒"` 与 `python3 os/bin/correction.py search "开发"`，命中历史语气、排版、禁用语或口径纠正时直接沿用已定版要求。
+
+开工须执行 `os/kernel/trade-rules.md` 第一节第 4 条「知识与自适配反射」。
+
+先读 `trade/流程卡.md` 与 `os/memory/profile.md`，按主人渠道、市场、付款习惯调整做法；流程卡缺项时用安全默认并在交付末尾提示补，未确认的付款、价格、交期不作对客承诺。
+1. 读合规与发送底线：遵循 `os/kernel/trade-rules.md`、`os/kernel/send-gate.md`、`os/kernel/compliance.md` 与 `os/kernel/review-gates.md`。本技能无发送权与账号操作权，禁止读取 `trade/company-profile/price-tiers.md`，禁止在社媒或私信中给出底价与未批折扣。
+2. 读公司事实档案：依次检查 `trade/company-profile/company-basics.md`（公司定位、域名、团队能力）、`trade/company-profile/product-master.md`（在售型号与核心参数）、`trade/company-profile/caliber-table.md`（交期、MOQ、质保、样品与产能对外口径）、`trade/company-profile/cert-master-table.md`（认证清单与有效原件状态）。
+3. 查纠正卡：开工前执行 `python3 os/bin/kb_lookup.py "社媒" --layer feedback --evidence -n 3` 与 `python3 os/bin/kb_lookup.py "开发" --layer feedback --evidence -n 3`，命中历史语气、排版、禁用语或口径纠正时直接沿用已定版要求。
 4. 查客户反射：若私信或访谈涉及具体买方或已建档联系人，先跑 `python3 os/bin/customer.py show "示例客户"` 读卡并核对主渠道；未建档且属实名潜在目标客户，先用 `python3 os/bin/customer.py new "示例客户" --domain buyer.test` 建卡并仅记录公开公司与职务字段。
-5. 缺料停手校验：同行首次启用若尚未整理 `company-profile/`（至少需具备主营产品、型号、MOQ 区间、交期区间四项基础事实），立即停在框架层，提示先运行 `intake` 补齐资料；缺认证原件或未核实交付数据时标 `待核` 或 `UNVERIFIED`，不得编造填充。
+5. 缺料停手校验：同行首次启用若尚未整理 `trade/company-profile/`（至少需具备主营产品、型号、MOQ 区间、交期区间四项基础事实），立即停在框架层，提示先运行 `intake` 补齐资料；缺认证原件或未核实交付数据时标 `待核` 或 `UNVERIFIED`，不得编造填充。
 
 ## 步骤
 
 ### 1. 赛道、人脉与渠道边界校准
-- 输入：`company-profile/company-basics.md`、`product-master.md`、目标市场与买家角色描述。
+- 输入：`trade/company-profile/company-basics.md`、`product-master.md`、目标市场与买家角色描述。
 - 动作：
   1. 明确目标赛道趋势、竞争集中度与切入点，提炼三类关键词库：产品/规格词、采购痛点词、替代方案词。
   2. 按四栏划分渠道职责，避免指标混用：个人号承接观点、个人商业名片与信任建立（走个人 IP 路线者以个人号为主阵地）；公司页承接品牌背书、产品清单与交付证据；私信 DM 承接有上下文的对话推进；短视频渠道承接直观演示与搜索入口。
@@ -57,7 +61,7 @@ description: 规划与起草 LinkedIn、Facebook、Instagram 及短视频的 B2B
 - 动作：
   1. 选定主投平台并差异化适配：LinkedIn 侧重采购避坑与专业判断；YouTube Shorts 侧重搜索关键词与清晰 FAQ 字幕；TikTok 与 Instagram Reels 侧重前 3 秒强画面动作与对比；独立站产品页嵌入时补足文字证据与表单引导。
   2. 编写 15–60 秒脚本，严格套用六段模板：Hook（第一屏抛冲突）→ Scene（产线/工况画面）→ Demonstration（实物动作证明）→ Insight（为何影响采购成本或售后）→ Proof（实测/认证原件/对比画面）→ CTA。
-  3. 检查无声可读性（完整字幕、清晰主体、干净背景，不露敏感工单与未授权买方商标），如需分镜视觉稿交 `visual-production` 生成参考物料。
+  3. 检查无声可读性（完整字幕、清晰主体、干净背景，不露敏感工单与未授权买方商标），如需含产品的分镜视觉稿交 `ft-product-visual` 生成参考物料，通用空场景交 `visual-production`。
 - 产出：《短视频分镜脚本与跨平台字幕/CTA 适配表》（L2 草稿）。
 
 ### 5. 评论互动沉淀与低压私信（DM）衔接
@@ -93,15 +97,15 @@ description: 规划与起草 LinkedIn、Facebook、Instagram 及短视频的 B2B
   1. 严禁 AI 直接或通过脚本、非官方协议自动登录、发帖、点赞、评论、加好友、私信、批量采集主页或换 IP 多开绕过关联检测；所有发布与私信必须由主人本人确认并在官方客户端执行。
   2. 严禁虚构案例、刷赞刷评论、购买名单或伪装已有合作；个人数据仅收集公开公司与职务，收到退订或拒扰立即标 `do_not_contact`。
 - 事实与口径门槛：
-  1. 产能、交付周期、MOQ、样品政策、质保条款等数字门槛一律以同行在 `company-profile/caliber-table.md` 里自填的口径为准；未填写字段禁止推算或写成确定承诺。
-  2. 帖子或脚本提及任何认证、测试报告、专利或研发人数，必须能在 `company-profile/cert-master-table.md` 或 `company-basics.md` 查到当前有效原件或核实记录，否则标 `UNVERIFIED` 并删除该表述。
+  1. 产能、交付周期、MOQ、样品政策、质保条款等数字门槛一律以同行在 `trade/company-profile/caliber-table.md` 里自填的口径为准；未填写字段禁止推算或写成确定承诺。
+  2. 帖子或脚本提及任何认证、测试报告、专利或研发人数，必须能在 `trade/company-profile/cert-master-table.md` 或 `company-basics.md` 查到当前有效原件或核实记录，否则标 `UNVERIFIED` 并删除该表述。
   3. 引用外部行业或课程演示的涨粉率、打开率、转化率时，必须标注 `行业/外部参考基线，非本司承诺`，不得充当自身战绩。
 - 内容质量与转化判据：
   1. 优质内容判据 = 命中明确赛道 + 含目标买手搜索关键词 + 带真实场景或去敏证据 + 有清晰条件式 CTA；无目标职位互动的高曝光判定为低效泛流量。
   2. 私信质量判据 = 有明确触发上下文 + 聚焦对方单一问题 + 不附带未经索取的报价单或硬推销链接。
 
 ## 停手条件
-1. 缺少基础业务档案：同行首次使用且 `company-profile/` 缺主营产品、型号、MOQ 区间、交期区间四项底料时，停止产出含具体卖点的终稿，只给通用结构框架并明确提示先补全档案。
+1. 缺少基础业务档案：同行首次使用且 `trade/company-profile/` 缺主营产品、型号、MOQ 区间、交期区间四项底料时，停止产出含具体卖点的终稿，只给通用结构框架并明确提示先补全档案。
 2. 涉价格或合同承诺：对方在评论或私信追问单价、折扣、账期、独家代理或赔偿条款时，立即停在内容承接层，转交 `ft-quotation-pi`、`ft-negotiation` 或 `ft-legal-contract`。
 3. 认证或交付事实存疑：草稿涉及具体合规标准（如 CE/UL/UN38.3 类电池与电器合规）或交期保证但无当次原件/排产批复时，停止写入正文，转 `ft-cert-quality` 或 `ft-product-facts` 核实。
 4. 需要主人授权动作：涉及账号建号/置顶、公开 `@` 客户、发出客户访谈邀约、使用真实客户画面或任何 L2 私信发布时，必须停在草稿态交主人本人确认并手动操作。
@@ -142,7 +146,7 @@ description: 规划与起草 LinkedIn、Facebook、Instagram 及短视频的 B2B
 ## 交接
 - 英文长文、Newsletter 终稿与首封高质量破冰私信需要去翻译腔并打磨语气时，交 `ft-outreach-writing`（即时简短社媒对话转多轮聊天时交 `ft-chat-reply`）。
 - 需要将帖文或脚本中的技术参数、认证合规描述做事实核查时，交 `ft-product-facts` 与 `ft-cert-quality`。
-- 需要配套高清产品图、对比信息图、短视频分镜视觉稿或 PDF 清单排版时，交 `visual-production` 或 `ft-order-fulfillment`。
+- 需要高清产品图或含产品的对比图、分镜视觉稿时交 `ft-product-visual`；通用空场景与信息图交 `visual-production`；PDF 清单排版交 `ft-order-fulfillment`。
 - 当社媒互动成功引出具体买手询盘或建档需求时，用 `python3 os/bin/customer.py log "示例客户" "已确认真实沟通" --ch email` 记录渠道来源后，转交 `ft-prospect-diligence` 做背景补全、`ft-inquiry-conversion` 承接需求，进入报价阶段时交 `ft-quotation-pi`；老客户访谈与复购报告后续深挖交 `ft-account-expand`；高表现长文沉淀为独立站页面时交 `ft-website-growth`；重要首篇与首封大客户私信发前交 `red-team` 独立审查。
 
 公开帖不传 --to，不虚构收件邮箱；收件项仅 INFO，正文检查照常。定向邮件须用实际 --client 与 --to，聊天账号另由人核对。

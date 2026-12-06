@@ -2,9 +2,9 @@
 
 # 认证原件入口与使用纪律
 
-唯一登记总表：company-profile/cert-master-table.md。
-按需取件索引：company-profile/resource-pack-index.md。
-文件版本与哈希：company-profile/assets-manifest.md。
+唯一登记总表：trade/company-profile/cert-master-table.md。
+按需取件索引：trade/company-profile/resource-pack-index.md。
+文件版本与哈希：trade/company-profile/assets-manifest.md。
 真实原件受控位置：同行自填；访问账号和权限由同行配置，不在模板存凭据。
 当前没有已核验原件，虚构型号均不能宣称具有任何认证。
 

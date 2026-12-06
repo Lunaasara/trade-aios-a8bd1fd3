@@ -14,10 +14,14 @@ description: 用于外贸 B2B 订单全流程跟进，覆盖样品单、PI/PO �
 
 ## 开工先做
 
-1. **执行客户反射（`os/kernel/trade-rules.md`）**：运行 `python3 os/bin/customer.py show "示例客户"` 调取 `os/clients/<客户名>.md` 与订单记录，并核对线程最后一封发件域名与主渠道，确认当前球权与最新约定；无客户卡先执行 `python3 os/bin/customer.py new "示例客户" --domain buyer.test` 建卡，严禁凭记忆跟单。
-2. **执行纠正反射**：运行 `python3 os/bin/correction.py search "订单跟进"` 及具体场景词（如 `"付款"`、`"电放"`、`"铭牌"`、`"样品"`），同类坑必须沿用已纠正口径。
-3. **锁定公共档案与安全门**：核查 `company-profile/company-basics.md`、`product-master.md`、`caliber-table.md`、`cert-master-table.md`，并遵守 `os/kernel/send-gate.md` 与 `os/kernel/compliance.md`（不冒充、不绕平台检测、站内不违规引流）。涉及报价换算仅在主人授权下调 `python3 os/bin/quote_calc.py --term EXW --unit-price 18.60 --qty 260`。
-4. **首用与缺料硬停**：若同行首次使用且 `company-profile/` 未达到最低四项（产品、型号、MOQ、交期区间），或本单缺 PI/PO 版本、付款条件、财务到账核实、认证运输资料，立即停手并标 `NEEDS_INPUT` / 「待补」，只输出内部核查清单与不含数字和承诺的过渡回执，不编造任何交期、费用、放货或合规结论。
+开工须执行 `os/kernel/trade-rules.md` 第一节第 4 条「知识与自适配反射」。
+
+先读 `trade/流程卡.md` 与 `os/memory/profile.md`，按主人渠道、市场、付款习惯调整做法；流程卡缺项时用安全默认并在交付末尾提示补，未确认的付款、价格、交期不作对客承诺。
+
+1. **执行客户反射（`os/kernel/trade-rules.md`）**：运行 `python3 os/bin/customer.py show "示例客户"` 调取 `trade/clients/<客户名>.md` 与订单记录，并核对线程最后一封发件域名与主渠道，确认当前球权与最新约定；无客户卡先执行 `python3 os/bin/customer.py new "示例客户" --domain buyer.test` 建卡，严禁凭记忆跟单。
+2. **执行纠正反射**：运行 `python3 os/bin/kb_lookup.py "订单跟进" --layer feedback --evidence -n 3` 及具体场景词（如 `"付款"`、`"电放"`、`"铭牌"`、`"样品"`），同类坑必须沿用已纠正口径。
+3. **锁定公共档案与安全门**：核查 `trade/company-profile/company-basics.md`、`product-master.md`、`caliber-table.md`、`cert-master-table.md`，并遵守 `os/kernel/send-gate.md` 与 `os/kernel/compliance.md`（不冒充、不绕平台检测、站内不违规引流）。涉及报价换算仅在主人授权下调 `python3 os/bin/quote_calc.py --term EXW --unit-price 18.60 --qty 260`。
+4. **首用与缺料硬停**：若同行首次使用且 `trade/company-profile/` 未达到最低四项（产品、型号、MOQ、交期区间），或本单缺 PI/PO 版本、付款条件、财务到账核实、认证运输资料，立即停手并标 `NEEDS_INPUT` / 「待补」，只输出内部核查清单与不含数字和承诺的过渡回执，不编造任何交期、费用、放货或合规结论。
 
 ## 步骤
 
@@ -72,7 +76,7 @@ description: 用于外贸 B2B 订单全流程跟进，覆盖样品单、PI/PO �
   - **Yellow**：客户文件未回、物料未齐、QC 待排或船期未锁，须写明责任人与截止日。
   - **Red**：冲击客户交期、出现付款/放货风险、验货不通过、单证冲突或供方无明确答复，当天升级。
   - **Frozen**：未付款、未书面批准、Late Change 未核算或质量争议未定责，暂停释放下一闸门。
-- **数字与条款门槛**：订舱提前量、首付款比例、信用证/信保适用额度、免费样品及运费政策、逾期提醒天数等具体数字门槛，一律以同行在 `company-profile/caliber-table.md` 自填口径及本单审批件为准，严禁脚本或 AI 自定。
+- **数字与条款门槛**：订舱提前量、首付款比例、信用证/信保适用额度、免费样品及运费政策、逾期提醒天数等具体数字门槛，一律以同行在 `trade/company-profile/caliber-table.md` 自填口径及本单审批件为准，严禁脚本或 AI 自定。
 
 ## 停手条件
 

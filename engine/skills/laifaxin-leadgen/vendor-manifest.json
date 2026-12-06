@@ -1,0 +1,132 @@
+[
+  {
+    "path": "SKILL.md",
+    "source_sha256": "498bbf0f4e531b5a6f40bc9d10b6c7fda630b561642ee8dbeb95ccab9bc42b13",
+    "installed_sha256": "42bc9dabeb7e8498613203f860727e7fd320f5f286e8a2f8ee5074d390719d64"
+  },
+  {
+    "path": "references/account.md",
+    "source_sha256": "6aec416c9ea4b3c14de007384bb539275a59906b7d25e258b46104de80528dea",
+    "installed_sha256": "1c23a35f8e8c78a69da2f7bb0b94b5cfcb98554d69f05050bc699c7d682eb308"
+  },
+  {
+    "path": "references/agent-channel.md",
+    "source_sha256": "1b59d02cf7800e8de160bfe8bcf0432a1523b7150605db8a566094dccdf1db2d",
+    "installed_sha256": "3b4274d1f935289b87ba360e1be0b250bc8a74cb0e705bee9c119f6cfda41a28"
+  },
+  {
+    "path": "references/api-params-excerpt.md",
+    "source_sha256": "f9957649d5d6f3dd6f117d42432f507a789302445422e247fd65bbba0aadcc5f",
+    "installed_sha256": "f9957649d5d6f3dd6f117d42432f507a789302445422e247fd65bbba0aadcc5f"
+  },
+  {
+    "path": "references/backup-continuity-spec.md",
+    "source_sha256": "089ffae1e7ae28be1944d7693a8a3a8dc975400c28de0249a731a494bb924f8f",
+    "installed_sha256": "089ffae1e7ae28be1944d7693a8a3a8dc975400c28de0249a731a494bb924f8f"
+  },
+  {
+    "path": "references/beginner-guide.md",
+    "source_sha256": "d161319be671ef9bdae46cff3e7e9beaf74031f9c9cbfdeb2773dff3d6673a85",
+    "installed_sha256": "d161319be671ef9bdae46cff3e7e9beaf74031f9c9cbfdeb2773dff3d6673a85"
+  },
+  {
+    "path": "references/content.md",
+    "source_sha256": "c9f891288e1280dc3f2fe1d9f1cb605293a315cfd0db464570fce9d6a404a5fb",
+    "installed_sha256": "10d8110e3794c31334416ba1ee1567d8ad1b2b16050d3c5c7ac2843bceaaf143"
+  },
+  {
+    "path": "references/data-ledger.md",
+    "source_sha256": "08f56a04d9cdb85ea8ca322d8f81e2e7c22f30325dff475f61108e802e1ae0dc",
+    "installed_sha256": "ab05bba54fda4292b7e13728f0cee244e6fbdc5a514abc98f21c62e701e56588"
+  },
+  {
+    "path": "references/governance.md",
+    "source_sha256": "7603f701c7581b12d4dcd23aa6fda5710bf8f806d0b4f8576ae231dd8b59d7fb",
+    "installed_sha256": "c91e94c9b1f8329b57d1851b3d516817256cdce5e9aef2f9aa09152ab6e060a9"
+  },
+  {
+    "path": "references/installation-update.md",
+    "source_sha256": "fe0aa4235db1ffcb0972094886116e74f55f16db4daba52b47d0e278265410eb",
+    "installed_sha256": "fe0aa4235db1ffcb0972094886116e74f55f16db4daba52b47d0e278265410eb"
+  },
+  {
+    "path": "references/known-issues.md",
+    "source_sha256": "c767a98f49847850507c8683a2a716a9433151a1096fb06a662332c90dac649a",
+    "installed_sha256": "c822b6d7efb00d783ebfdcece1cbaf95e67df435b4943e48e80d1b256714e946"
+  },
+  {
+    "path": "references/laifaxin-platform-guide.md",
+    "source_sha256": "54d0bce7537b6f7882d91986618efdc60e4ce31d5c2725192ad845a35338d44a",
+    "installed_sha256": "54d0bce7537b6f7882d91986618efdc60e4ce31d5c2725192ad845a35338d44a"
+  },
+  {
+    "path": "references/leadgen.md",
+    "source_sha256": "4705a855fe2a405072a36628c61b85b12ea6e99180b182d0b3b87bd42703a86d",
+    "installed_sha256": "5abd36e6833f1b63e1051215ed1a5c0e4b8b20841cc80b2deea134b11f726c42"
+  },
+  {
+    "path": "references/mailbox-binding-guide.md",
+    "source_sha256": "edf0769066caeb678c6ec360796a0ef0095c2b9085b5ef9d5be712a842db4877",
+    "installed_sha256": "edf0769066caeb678c6ec360796a0ef0095c2b9085b5ef9d5be712a842db4877"
+  },
+  {
+    "path": "references/onboarding-auth-channel.md",
+    "source_sha256": "db061bd385a0f44a8fd175eb4051fa699dc3a56f677542d4a7376134b65cc379",
+    "installed_sha256": "4bb286dce9e3acb42d10e2d286a0da15c35ba82fad7d9740fb9e0e352918d4c5"
+  },
+  {
+    "path": "references/onboarding-wizard.md",
+    "source_sha256": "28f40c86266b29dfeaab0731ea61ee21c2744eae5ef1199a5243c6070e99855a",
+    "installed_sha256": "64e3cbeaecd4dbac8fee6e5bd72aafe797fa7470b8e17d7f1609dab03f81a13c"
+  },
+  {
+    "path": "references/operations.md",
+    "source_sha256": "c2774768714b15fbcc0a83fa87f44ee056cb608d0af6e3b10e8eedcd17460c9d",
+    "installed_sha256": "e1becefa9f82e0412b237bf0a20905bca467c43f8ee1607e71d4c8e5b73239d2"
+  },
+  {
+    "path": "references/post-install-checklist.md",
+    "source_sha256": "74d332a612385f3803a03db0d8ed9185dc3b6e78e7cf94561a0f217b41ce6d64",
+    "installed_sha256": "74d332a612385f3803a03db0d8ed9185dc3b6e78e7cf94561a0f217b41ce6d64"
+  },
+  {
+    "path": "references/rename-cleanup-contract.md",
+    "source_sha256": "e1a5141b7a3ab2cd75239810970eb867f0531ec118163eeb2b6d13411aa4339c",
+    "installed_sha256": "e1a5141b7a3ab2cd75239810970eb867f0531ec118163eeb2b6d13411aa4339c"
+  },
+  {
+    "path": "references/section-resolution/archive-v1.6.10.md",
+    "source_sha256": "6cdd250f202e04ec070862850905e13d36d39119746de38569d4d54813a6d85e",
+    "installed_sha256": "341eed079d0e8135cbc7a0099fc0467d4855c7049807644adbc548f1dc2afef9"
+  },
+  {
+    "path": "references/section-resolution/current.md",
+    "source_sha256": "67a0d31a56be5591ae696e321b5612204f067a98525f5b9f73cf25eba9592802",
+    "installed_sha256": "67a0d31a56be5591ae696e321b5612204f067a98525f5b9f73cf25eba9592802"
+  },
+  {
+    "path": "references/sending.md",
+    "source_sha256": "76dace15a356604d5caacbbede375a3d7425bce36abf6fa7581d9599208cfbfe",
+    "installed_sha256": "4d725fade81a3a0f1a497303f1bd7932580e52a4f4136798a1ee1cbab555ee4e"
+  },
+  {
+    "path": "references/tag-dictionary.md",
+    "source_sha256": "0d4312a6713810f196600a40428ad48a149a2c24794253af0744a9ec059d1201",
+    "installed_sha256": "0d4312a6713810f196600a40428ad48a149a2c24794253af0744a9ec059d1201"
+  },
+  {
+    "path": "references/topic-registry.md",
+    "source_sha256": "69606aece543437a0b5332932ed4ab204457cb2c6fd344082c7e8230eeff31ae",
+    "installed_sha256": "69606aece543437a0b5332932ed4ab204457cb2c6fd344082c7e8230eeff31ae"
+  },
+  {
+    "path": "skill.yaml",
+    "source_sha256": "bcbf8cdbe9d50d4abb6e5b49fe1abceb84f1d199757851bd33af683b86237d4d",
+    "installed_sha256": "bcbf8cdbe9d50d4abb6e5b49fe1abceb84f1d199757851bd33af683b86237d4d"
+  },
+  {
+    "path": "start-card.md",
+    "source_sha256": "de6e7601656ae7b2d389553d9ab0886b6d6b8a7204a2ab966b3d60271d48cc91",
+    "installed_sha256": "de6e7601656ae7b2d389553d9ab0886b6d6b8a7204a2ab966b3d60271d48cc91"
+  }
+]

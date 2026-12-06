@@ -6,10 +6,15 @@
   "primary_language": "中文",
   "timezone": "Asia/Shanghai",
   "style": "结论先行，短句，给可以直接照做的步骤",
-  "engines": "muse, codex",
+  "engines": "claude, codex",
   "red_lines": "不代我对外发任何消息；不编造顾客评价和销量；不把会员名单发给任何外部工具",
-  "departments": "咖啡店, 设计外包, 个人",
   "tasks": "写每周新品朋友圈文案, 整理供应商报价对比, 回复顾客私信",
   "content_ops": "是",
-  "commerce": "只做内容"
+  "commerce": "只做内容",
+  "schedules": "否",
+  "trade_terms": "待确认",
+  "payment_terms": "待确认",
+  "sample_policy": "逐单确认，不默认免费",
+  "team_size": "1",
+  "deal_stages": "lead→inquiry→quoted→sample→negotiation→won→repeat"
 }

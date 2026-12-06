@@ -3,7 +3,8 @@
     "trade": [
       "core",
       "methods",
-      "trade"
+      "trade",
+      "vendor"
     ]
   },
   "packs": {
@@ -25,7 +26,11 @@
       "deep-reading",
       "knowledge-distillation",
       "visual-production",
-      "presentation-card"
+      "presentation-card",
+      "goal-runner",
+      "goal-shaping",
+      "jiejian-buqiang",
+      "skill-intake"
     ],
     "trade": [
       "ft-sales-router",
@@ -49,7 +54,13 @@
       "ft-account-expand",
       "ft-meeting",
       "ft-team-training",
-      "ft-website-growth"
+      "ft-website-growth",
+      "ft-alibaba-ops",
+      "ft-product-visual"
+    ],
+    "vendor": [
+      "laifaxin-leadgen",
+      "b2b-platforms"
     ]
   },
   "说明": "Sharon AI Sales OS · 外贸版。本仓为家族中 team-partner 登记位的实现，内容为外贸通用打法，不含任何真实公司数据。core 为安装与维护底盘，methods 为通用方法，trade 为外贸销售技能。"

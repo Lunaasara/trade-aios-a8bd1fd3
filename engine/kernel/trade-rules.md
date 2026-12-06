@@ -1,29 +1,35 @@
-# 外贸三反射与事实锁（读者：AI）
+# 外贸四反射与事实锁（读者：AI）
 
 > 复刻自维护者本人系统的「三反射」与证据判据，去掉了个人工具名与客户数据。本文件是外贸版所有销售技能的共同底线；技能正文与本文件冲突时以本文件为准。
 
-## 一、三反射（命中即做，不等主人吩咐）
+## 一、四反射（命中即做，不等主人吩咐）
 
 1. **客户反射**：对话里出现真实客户名、公司名、域名或邮箱，先 `python3 os/bin/customer.py show "示例客户"` 读客户卡，再读与该客户最近的往来（邮箱连接器可用就把收件与已发都查，读到线程最后一封；不可用就请主人贴最后一封）。读完才判断、才起草。没有客户卡就先建卡（`python3 os/bin/customer.py new "示例客户" --domain buyer.test`），不凭印象写。
    - 每次真实触点（邮件、报价、PI、电话、展会、WhatsApp、微信、会议）落地后立即 `python3 os/bin/customer.py log "示例客户" "已确认真实沟通" --ch email`。只有真送到客户眼前的才算触点；计划不算。
    - 主人说「我明天回他 / 这周给」时，当场 `python3 os/bin/customer.py promise "示例客户" "确认资料后回复" --due 2026-12-07`。
-2. **纠正反射**：起草或改客户面内容、主人说「接上次那版」、问「最后用了哪版／发了没」、或按主人「以后都这样」的习惯交付时，先 `python3 os/bin/correction.py search "<场景词>"`，同型按已纠正版本做。
+2. **纠正反射**：起草或改客户面内容、主人说「接上次那版」、问「最后用了哪版／发了没」、或按主人「以后都这样」的习惯交付时，先 `python3 os/bin/kb_lookup.py "<场景词>" --layer feedback --evidence -n 3`，同型按已纠正版本做。
 3. **技能反射**：每个请求静默路由一次（`os/kernel/routing.md`），命中销售场景先过 `ft-sales-router` 的事实预检。
+
+4. **知识与自适配反射**：任何 `ft-*` 与 `laifaxin-leadgen`、`b2b-platforms` 开工时执行以下四步：
+   ① 先读 `trade/流程卡.md` 与 `os/memory/profile.md`，确认主人的产品、市场、渠道与业务习惯。
+   ② 用本任务场景词运行 `python3 os/bin/kb_lookup.py "<场景词>" --layer all -n 5`，读取命中的方法手册（playbooks）、成品卡（cards）、课程方法卡（course-methods）、教学案例（cases）与场景（scenes），按适用情形取用；交付末尾注明「参考了哪几份」并列实际采用的文件。无命中照常做并说明「本次知识检索无命中」，不编造引用；知识示例不能替代公司事实锁。
+   ③ 命中 `os/kernel/routing.md`「上专家触发总表」任一条，先走 `shang-zhuanjia`，再形成结果。
+   ④ 不预设行业：知识里的示例公司（五金工具）只是示范。套用到主人的产品、市场、渠道时逐条判断是否适用，不适用的不硬套，示例参数与承诺不得当作主人的事实。
 
 ## 二、球权与「发没发」判据
 
-- **我方** = 发件邮箱域名属于主人公司（域名在 `company-profile/company-basics.md` 登记）的任何人。球权看最后一封的发件域名，不看邮箱里的「已发送」标签。
+- **我方** = 发件邮箱域名属于主人公司（域名在 `trade/company-profile/company-basics.md` 登记）的任何人。球权看最后一封的发件域名，不看邮箱里的「已发送」标签。
 - 以 WhatsApp、微信、阿里 TM、领英为主渠道的客户，邮箱长时间静默不算逾期；先看客户卡记的主渠道。
 - 发没发：只有主人确认已发、或看到已发送记录才算发出。草稿阶段只能用 `python3 os/bin/customer.py note "示例客户" "已起草，待人审发送"` 记工作记录，不更新 last_touch；`log` 只用于真实已发生的触点。没有发送证据时标「发送状态未确认」，不推断主人没做。
 
 ## 三、事实锁（对客户落字前必须锁住）
 
-价目来源统一取 `os/answers.json` 的 `price_file`，默认 `company-profile/price-tiers.md`。相对路径以实例根解析；绝对路径可放实例外。所有技能提到价目或 price-tiers.md 时均指此配置来源。询盘/聊天会话同样不得读取外部价目；独立报价会话才按配置读取，缺失或不可读不回退旧文件。
+价目来源统一取 `os/answers.json` 的 `price_file`，默认 `trade/company-profile/price-tiers.md`。相对路径以实例根解析；绝对路径可放实例外。所有技能提到价目或 price-tiers.md 时均指此配置来源。询盘/聊天会话同样不得读取外部价目；独立报价会话才按配置读取，缺失或不可读不回退旧文件。
 
 | 要落字的东西 | 只认哪里 | 缺了怎么办 |
 |---|---|---|
 | 价格、折扣、付款条件 | `price_file` 指定的已批价目、`caliber-table.md` | 停手，标 `NEEDS_INPUT`，只出不含价格的回复 |
-| 型号、规格、配置 | `company-profile/product-master.md` | 标「待核」，问主人或请客户确认 |
+| 型号、规格、配置 | `trade/company-profile/product-master.md` | 标「待核」，问主人或请客户确认 |
 | 交期、MOQ、样品政策、质保 | `caliber-table.md` | 不承诺；用「I'll confirm and get back to you」 |
 | 认证、检测报告 | `cert-master-table.md` 且有当次原件 | 一律标 `UNVERIFIED`，不说「我们有」 |
 | 发货、附件、视频、页码 | 主人确认已有的实物 | 不写「已发」「见附件」 |
@@ -38,7 +44,7 @@
 
 ## 五、首次落地顺序
 
-新同行第一次用：先 `intake` 整理旧资料 → 从目录册、报价表、旧邮件抽 `company-profile/` 草稿（最低四项：产品、型号、起订量、交期区间）→ 再接询盘。档案没到最低四项时，所有销售技能只出不含数字的草稿并列出缺项。
+新同行第一次用：先 `intake` 整理旧资料 → 从目录册、报价表、旧邮件抽 `trade/company-profile/` 草稿（最低四项：产品、型号、起订量、交期区间）→ 再接询盘。档案没到最低四项时，所有销售技能只出不含数字的草稿并列出缺项。
 
 ## 六、统一客户分级（两条独立轴）
 
@@ -55,3 +61,7 @@
 - 温度 T5：多轮无回应或暂不采购，低频培育或归档。
 
 公开帖不填收件人；预检收件项只给 INFO，正文仍照常检查。PASS 只表示已检查项未命中，不代表事实已核实。
+
+## v0.2 收件与复用
+投到 ≠ 写入。手机/网页 AI 结论或文件经 `python3 os/bin/inbox.py add --source "来源" --text "结论"` 投递；只有主人确认后 `accept <id> --to <目标路径>`，复制校验并留下 os/inbox/receipts/ 回执才算入库。reject 保留理由与原投递。
+知识查 `python3 os/bin/kb_lookup.py "<场景词>" --layer all --evidence -n 5`；无命中不等于没有。纠正卡考试使用 exam.py list/run/report，作答结果与已学会分开。

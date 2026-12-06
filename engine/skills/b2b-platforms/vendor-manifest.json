@@ -1,0 +1,22 @@
+[
+  {
+    "path": "SKILL.md",
+    "source_sha256": "c49cbd2c4c837ec4d9df6ad959700ca29627fe8ad32c01dd7d0d64367e45797d",
+    "installed_sha256": "c49cbd2c4c837ec4d9df6ad959700ca29627fe8ad32c01dd7d0d64367e45797d"
+  },
+  {
+    "path": "references/backup-continuity-spec.md",
+    "source_sha256": "089ffae1e7ae28be1944d7693a8a3a8dc975400c28de0249a731a494bb924f8f",
+    "installed_sha256": "089ffae1e7ae28be1944d7693a8a3a8dc975400c28de0249a731a494bb924f8f"
+  },
+  {
+    "path": "references/platforms.md",
+    "source_sha256": "23144a5c204de6f53d733b5cd6ec00b3424147354d5b9e32900a07c1fdb7649f",
+    "installed_sha256": "f697e1b4b2c63264635f9d9b0df68d1d94eb74648a361b0142c798ce2837a560"
+  },
+  {
+    "path": "start-card.md",
+    "source_sha256": "bcd9a1afc21e500218b21b8630516db7910207dd102e6856fa9ca0f7227d65ce",
+    "installed_sha256": "bcd9a1afc21e500218b21b8630516db7910207dd102e6856fa9ca0f7227d65ce"
+  }
+]

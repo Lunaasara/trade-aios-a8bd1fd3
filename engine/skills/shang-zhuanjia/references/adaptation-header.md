@@ -14,10 +14,10 @@
 
 ## 二、档案四表读取顺序
 
-1. `profile`（在 `os/profile/profile.md`）：行业、产品、卖点、客户类型、市场、价格带、红线、偏好。引用时区分三类标注：**事实**（用户亲述/文件实证）、**推断**（标待确认）、**未知**（UNKNOWN）。
-2. `expert-map`（`os/profile/expert-map.md`）：任务类型→专家原型与信息源。
-3. `benchmark-seeds`（`os/profile/benchmark-seeds.md`）：本行业的专业玩家／头部品牌／工厂名单。
-4. `review-thresholds`（`os/profile/review-thresholds.md`）：本人分级线（金额、对客、不可逆的定义）。
+1. `profile`（在 `os/memory/methods/profile.md`）：行业、产品、卖点、客户类型、市场、价格带、红线、偏好。引用时区分三类标注：**事实**（用户亲述/文件实证）、**推断**（标待确认）、**未知**（UNKNOWN）。
+2. `expert-map`（`os/memory/methods/expert-map.md`）：任务类型→专家原型与信息源。
+3. `benchmark-seeds`（`os/memory/methods/benchmark-seeds.md`）：本行业的专业玩家／头部品牌／工厂名单。
+4. `review-thresholds`（`os/memory/methods/review-thresholds.md`）：本人分级线（金额、对客、不可逆的定义）。
 
 档案不存在或过期（>30 天未更新且期间业务有变）→ 提供问诊（`references/intake.md`）或刷新问诊；**问诊可跳过（见 intake 灵活原则）**，跳过不挡开工，走推断轨降级运行。
 

@@ -57,8 +57,8 @@ def approved_prices(currency='USD', amount='128.50', expiry='2099-12-31', approv
 
 def make_instance(path):
     shutil.copytree(ROOT / 'engine' / 'bin', path / 'os' / 'bin')
-    profile = path / 'company-profile'
-    profile.mkdir()
+    profile = path / 'trade' / 'company-profile'
+    profile.mkdir(parents=True)
     for name, text in {
         'product-master.md': '# 产品主表\n- CD-20\n',
         'price-tiers.md': approved_prices(),
@@ -69,7 +69,7 @@ def make_instance(path):
 
 
 def edit_card(instance, name, **changes):
-    for path in (instance / 'os' / 'clients').glob('*.md'):
+    for path in (instance / 'trade' / 'clients').glob('*.md'):
         if path.name.casefold() == 'readme.md' or not path.is_file():
             continue
         text = path.read_text(encoding='utf-8')
@@ -168,7 +168,7 @@ def suite(instance):
     with mock.patch.object(precheck, 'profile_text', side_effect=lambda name: (_ for _ in ()).throw(AssertionError('询盘读了价目')) if name == 'price-tiers.md' else original_read(name)):
         precheck.check('CD-20 is USD 128.50.', mode='inquiry')
     verify('询盘含价也完全不读价目', True)
-    price_path = instance / 'company-profile/price-tiers.md'
+    price_path = instance / 'trade/company-profile/price-tiers.md'
     price_path.write_text('| AG-115 | USD 999 |\n| CD-20 | USD 18.60 | 示例 |\n| CD-20 | GBP 999 | demo |\n| CD-20 | EUR 999 | 非真实 |\n| CD-20 | USD 128.50 |\n')
     for currency in ['USD', 'US$', '$', 'EUR', '€', 'GBP', '£', 'RMB', 'CNY', '¥']:
         for text in [f'CD-20 is {currency} 999.', f'CD-20 is 999 {currency}.']:
@@ -210,7 +210,7 @@ def suite(instance):
     for expiry, approval in [('2000-01-01', '已批准'), ('bad-date', '已批准'), ('2099-12-31', '待批准'), ('2099-12-31', 'not approved')]:
         price_path.write_text(approved_prices(expiry=expiry, approval=approval))
         expect('无效日期或审批复核 ' + expiry + approval, send('CD-20 USD 128.50'), 1, ('需复核',))
-    price_path.write_text((ROOT / 'company-profile/price-tiers.md').read_text() + '| CD-20 标准配置 | 260 台 | USD | 128.50 | EXW Factory | 标准箱 | 2099-12-31 | 审批原件编号 A | 已批准 | 有效 |\n')
+    price_path.write_text((ROOT / 'trade/company-profile/price-tiers.md').read_text() + '| CD-20 标准配置 | 260 台 | USD | 128.50 | EXW Factory | 标准箱 | 2099-12-31 | 审批原件编号 A | 已批准 | 有效 |\n')
     expect('保留原模板说明的真实填表仍可匹配', send('CD-20 USD 128.50'), includes=('PASS',))
     price_path.write_text(approved_prices())
     clean = 'Hi Alex, CD-20 is USD 128.50. Which color do you prefer?'
@@ -255,7 +255,7 @@ def suite(instance):
     expect('从文件检查草稿', run(instance, 'pre_send_check', '--file', draft_path, '--mode', 'quote', '--client', '海蓝采购', '--to', 'alex@buyer.test'), includes=('PASS',))
     expect('互斥草稿参数报错', send(clean, 'alex@buyer.test', '海蓝采购', '--file', draft_path), 2)
     expect('缺少草稿文件报错', run(instance, 'pre_send_check', '--file', instance / 'missing.txt', '--client', '海蓝采购', '--to', 'alex@buyer.test'), 2)
-    caliber = instance / 'company-profile' / 'caliber-table.md'
+    caliber = instance / 'trade' / 'company-profile' / 'caliber-table.md'
     caliber.write_text('## 禁说表述\n- re: [\n', encoding='utf-8')
     expect('坏正则不会默默放行', send(clean), 1, ('规则无效',))
     caliber.write_text('## 禁说表述\n- re: lifetime warranty\n', encoding='utf-8')
@@ -342,22 +342,37 @@ def installed_suite(instance):
             stderr=subprocess.PIPE, timeout=60)
 
     expect('外贸版真实全新安装成功', install())
+    import build_zero_install
+    adapter_spec = importlib.util.spec_from_file_location('knowledge_adapter', ROOT / 'install/setup.py')
+    adapter = importlib.util.module_from_spec(adapter_spec)
+    adapter_spec.loader.exec_module(adapter)
+    for layer in build_zero_install.SELECTION:
+        sources = list((ROOT / 'engine/knowledge' / layer).glob('*.md'))
+        deployed = instance / 'trade/knowledge' / layer
+        verify('知识分层部署并保留正文 ' + layer,
+               deployed.is_dir() and all((deployed / p.name).is_file() and
+               (deployed / p.name).read_text() == adapter.instance_paths(p.read_text()) for p in sources))
+    for query in ('压价', '信用证', '样品'):
+        expect('全新安装知识检索 ' + query, run(instance, 'kb_lookup', query, '--layer', 'all', '-n', '5'),
+               includes=('路径：trade/knowledge/',))
+    for name in ('ft-alibaba-ops', 'ft-product-visual', 'goal-shaping', 'jiejian-buqiang', 'skill-intake', 'goal-runner'):
+        verify('新技能真实安装 ' + name, (instance / 'os/skills' / name / 'SKILL.md').is_file())
     expect('全新安装健康自检', subprocess.run(
         [sys.executable, '-B', str(instance / 'os/tests/selfcheck.py')],
         cwd=instance, capture_output=True, text=True, timeout=60))
-    verify('默认 price_file 保存正确', json.loads((instance / 'os/answers.json').read_text())['price_file'] == 'company-profile/price-tiers.md')
+    verify('默认 price_file 保存正确', json.loads((instance / 'os/answers.json').read_text())['price_file'] == 'trade/company-profile/price-tiers.md')
     # 不调用 Git：核对生成规则对这些目录的覆盖，且无后续否定规则重开目录。
     rules = (instance / '.gitignore').read_text().splitlines()
-    for directory in ['outputs', 'company-profile', 'os/clients']:
+    for directory in ['trade']:
         rule = directory + '/'
         verify('默认忽略业务目录 ' + rule, rule in rules and not any(
             line.startswith('!') and (directory in line or line in ('!*', '!*/', '!**'))
             for line in rules[rules.index(rule) + 1:]))
-    for rel in ['outputs/quotes/Buyer/draft.md', 'outputs/pi/Buyer/pi.md', 'outputs/contracts/draft.md']:
+    for rel in ['trade/outputs/quotes/Buyer/draft.md', 'trade/outputs/pi/Buyer/pi.md', 'trade/outputs/contracts/draft.md']:
         file = instance / rel
         file.parent.mkdir(parents=True, exist_ok=True)
         file.write_text('private business result\n')
-        verify('业务成品落在默认忽略目录 ' + rel, 'outputs/' in rules and file.relative_to(instance).parts[0] == 'outputs')
+        verify('业务成品落在默认忽略目录 ' + rel, 'trade/' in rules and file.relative_to(instance).parts[0] == 'trade')
 
     manifest = json.loads((ROOT / 'install' / 'seeds' / 'manifest.json').read_text(encoding='utf-8'))
     entries = manifest['cards']
@@ -373,7 +388,7 @@ def installed_suite(instance):
     verify('全新安装种子账本记录完整', state == {
         e['id']: {'sha256': e['sha256'], 'target': e['target']} for e in entries})
 
-    clients = instance / 'os' / 'clients'
+    clients = instance / 'trade' / 'clients'
     readme = clients / 'README.md'
     verify('安装器生成 clients README', readme.is_file())
     readme_bytes = readme.read_bytes()
@@ -421,7 +436,7 @@ def installed_suite(instance):
     verify('升级保留客户卡和说明', before_clients == {p.name: p.read_bytes() for p in clients.glob('*.md')})
     side.write_text('用户已有留存稿\n')
 
-    managed_cases = ['AGENTS.md', 'os/kernel/trade-rules.md']
+    managed_cases = ['os/kernel/frontdoor.md', 'os/kernel/trade-rules.md']
     originals = {}
     for rel in managed_cases:
         body = instance / rel
@@ -467,7 +482,7 @@ def installed_suite(instance):
     answers.update(automation_level='L2-only', engines='codex', red_lines='不代发；保留自定义红线', extra_custom='保留未知字段')
     answers.pop('personal_habits', None)
     answers_path.write_text(json.dumps(answers, ensure_ascii=False))
-    product = instance / 'company-profile/product-master.md'
+    product = instance / 'trade/company-profile/product-master.md'
     product.write_text('用户真实产品改稿\n')
     expect('带冲突答案升级保留配置并报告差异', install('--upgrade'), includes=('配置差异 automation_level', '保留实例值'))
     saved = json.loads(answers_path.read_text())
@@ -478,9 +493,9 @@ def installed_suite(instance):
     verify('无 answers 保持 L2-only', json.loads(answers_path.read_text())['automation_level'] == 'L2-only')
     expect('显式重配允许更新配置', install('--upgrade', '--reconfigure'))
     verify('显式重配生效', json.loads(answers_path.read_text())['automation_level'] == 'L0+L2')
-    expect('多轮升级后健康自检', subprocess.run(
+    expect('多轮升级后自检正确报告未合并稿', subprocess.run(
         [sys.executable, '-B', str(instance / 'os/tests/selfcheck.py')],
-        cwd=instance, capture_output=True, text=True, timeout=60))
+        cwd=instance, capture_output=True, text=True, timeout=60), 1, ('未合并的更新',))
 
 
 
@@ -528,19 +543,19 @@ def external_price_suite(work):
                                   cwd=ROOT, capture_output=True, text=True, timeout=60)
         expect('外部价目全新安装 ' + str(relative), install('--answers', answers))
         verify('自定义路径保存 ' + str(relative), json.loads((instance / 'os/answers.json').read_text())['price_file'] == path_value)
-        verify('自定义价目不复制到实例 ' + str(relative), not (instance / 'company-profile/price-tiers.md').exists())
-        (instance / 'company-profile/product-master.md').write_text('- CD-20\n')
+        verify('自定义价目不复制到实例 ' + str(relative), not (instance / 'trade/company-profile/price-tiers.md').exists())
+        (instance / 'trade/company-profile/product-master.md').write_text('- CD-20\n')
         expect('quote 读取外部价目 ' + str(relative), run(instance, 'pre_send_check', '--mode', 'quote', '--text', 'CD-20 USD 128.50'), includes=('PASS',))
         expect('inquiry 仍拒绝价格 ' + str(relative), run(instance, 'pre_send_check', '--text', 'CD-20 USD 128.50'), 1, ('已拦截',))
         expect('外部价目无答案升级 ' + str(relative), install('--upgrade'))
         conflict = work / 'conflict-answers.json'
-        conflict.write_text(json.dumps(dict(source_answers, price_file='company-profile/price-tiers.md')))
+        conflict.write_text(json.dumps(dict(source_answers, price_file='trade/company-profile/price-tiers.md')))
         expect('外部价目冲突答案升级 ' + str(relative), install('--upgrade', '--answers', conflict), includes=('配置差异 price_file', '保留实例值'))
         verify('升级保留外部路径 ' + str(relative), json.loads((instance / 'os/answers.json').read_text())['price_file'] == path_value)
         expect('升级后 quote 仍读外部价目 ' + str(relative), run(instance, 'pre_send_check', '--mode', 'quote', '--text', 'CD-20 USD 128.50'), includes=('PASS',))
         verify('外部价目内容和修改时间未变 ' + str(relative), original == (external.read_bytes(), external.stat().st_mtime_ns))
         # 留一个错误默认价目，证明显式配置不可读时不会回退。
-        default = instance / 'company-profile/price-tiers.md'
+        default = instance / 'trade/company-profile/price-tiers.md'
         default.write_text(approved_prices(amount='999'))
         external.rename(work / 'temporarily-moved.md')
         expect('外部价目缺失不回退 ' + str(relative), run(instance, 'pre_send_check', '--mode', 'quote', '--text', 'CD-20 USD 999'), 1, ('未回退',))
@@ -571,16 +586,40 @@ def main():
             suite(instance)
         with tempfile.TemporaryDirectory(dir=test_root, prefix='trade-install-selftest-') as tmp:
             installed_suite(Path(tmp))
+        import v02_suite
+        with tempfile.TemporaryDirectory(dir=test_root, prefix='trade-v02-') as tmp:
+            inst = Path(tmp)
+            expect('v0.2 工具测试真实安装', subprocess.run([sys.executable, '-B', str(ROOT / 'install/setup.py'), '--answers', str(ROOT / 'examples/trade-answers.example.json'), '--target', str(inst)], capture_output=True, text=True, timeout=120))
+            v02_suite.suite(sys.modules[__name__], inst)
+        with tempfile.TemporaryDirectory(dir=test_root, prefix='trade-v02-migrate-') as tmp:
+            v02_suite.migration_suite(sys.modules[__name__], Path(tmp))
         with tempfile.TemporaryDirectory(dir=test_root, prefix='trade-external-price-') as tmp:
             external_price_suite(Path(tmp))
         with tempfile.TemporaryDirectory(dir=test_root, prefix='trade-writer-recovery-') as tmp:
             writer_recovery_suite(Path(tmp))
     except Exception as exc:
         verify('自测执行完整', False, str(exc))
-    playbooks = sorted((ROOT / 'engine/knowledge/playbooks').glob('*.md'))
-    verify('零安装包含 14 份同版方法', len(playbooks) == 14 and all((ROOT / 'zero-install/knowledge/playbooks' / p.name).read_bytes() == p.read_bytes() for p in playbooks))
-    verify('零安装不包含价格表', not list((ROOT / 'zero-install/knowledge').rglob('price*')))
-    verify('公司安装源没有虚构型号和演示价', all(not any(token in p.read_text() for token in ('CD-20', 'AG-115', 'TK-86', '18.60')) for p in (ROOT / 'company-profile').rglob('*.md')))
+    import build_zero_install
+    zero_errors = build_zero_install.check()
+    verify('零安装精选可从当前源重建', not zero_errors, '\n'.join(zero_errors))
+    zero = list((ROOT / 'zero-install/knowledge').rglob('*.md'))
+    verify('零安装总份数不超过40', 0 < len(zero) <= 40)
+    for layer, stems in build_zero_install.SELECTION.items():
+        available = any((ROOT / 'engine/knowledge' / layer / (stem + '.md')).is_file() for stem in stems)
+        verify('零安装覆盖已有知识层 ' + layer,
+               not available or bool(list((ROOT / 'zero-install/knowledge' / layer).glob('*.md'))))
+    verify('零安装不包含价格数据', all(not build_zero_install.price_data(p, p.read_text()) for p in zero))
+    sample = '数量 1200 台，USD 28–34，3,600 美元，样品费 50 元，降价 4%，周期 14 天'
+    scrubbed = build_zero_install.without_prices(sample)
+    verify('去示例金额保留数量期限', '1200 台' in scrubbed and '14 天' in scrubbed and
+           all(s not in scrubbed for s in ('28–34', '3,600', '50 元', '4%')))
+    # 独立审读发现的真实漏项；直接核对输出，而非再用检测正则自证。
+    sample = '订单（示例 20 万美元），报价 34 USD；十万美元级诈骗；折扣（示例 1%）；降价 3% 到 5%；返还 5%；高出基础档位（示例 5%）；预付 25%，故障率 6%'
+    scrubbed = build_zero_install.without_prices(sample)
+    verify('省略金额单位及括号折扣而保留付款和故障比例',
+           all(s not in scrubbed for s in ('20 万美元', '34 USD', '十万美元', '1%', '3%', ' 5%')) and
+           '预付 25%' in scrubbed and '故障率 6%' in scrubbed)
+    verify('公司安装源没有虚构型号和演示价', all(not any(token in p.read_text() for token in ('CD-20', 'AG-115', 'TK-86', '18.60')) for p in (ROOT / 'trade' / 'company-profile').rglob('*.md')))
     spec = importlib.util.spec_from_file_location('refs_under_test', ROOT / 'tests/check_refs.py')
     refs_module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(refs_module)

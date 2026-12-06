@@ -170,7 +170,7 @@
 ### 完整版参考信息（供需要时对照）
 
 - **模板仓**：`Sharon AI Sales OS · 外贸版`（`sharon-aios-trade`）。目前为邀请制私有仓：需要维护者邀请才能访问。
-- **开源协议**：代码采用 MIT 协议，文字方法采用 CC BY 4.0 协议（可免费使用、修改与转发，需保留署名）。
+本仓暂不附许可证，使用条款由维护方另定。
 - **目前支持平台**：目前仅承诺 **macOS** 电脑与本篇介绍的 **零安装版**；**Windows 系统目前未实测**，暂不做可用承诺。
 - **安装命令（macOS 终端中运行）**：
   - 交互安装：`git clone https://github.com/Lunaasara/sharon-aios-trade && cd sharon-aios-trade && python3 install/setup.py --target ~/TradeOS`

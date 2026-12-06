@@ -28,7 +28,7 @@
 
 ## 问诊后动作
 
-1. 结构化生成四表，落 `os/profile/`：profile.md、expert-map.md、benchmark-seeds.md、review-thresholds.md（安装时已按模板建好空表，照结构填）。
+1. 结构化生成四表，落 `os/memory/methods/`：profile.md、expert-map.md、benchmark-seeds.md、review-thresholds.md（安装时已按模板建好空表，照结构填）。
 2. 回读给用户确认：事实/推断/未知三类分开念；推断项经确认才转事实。
 3. 能力探测（见 adaptation-header）并显名降级形态。
 4. 跑一件校准任务验收适配（调研/文案/拍板三选一），不过不许称适配完成。

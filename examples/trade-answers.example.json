@@ -6,9 +6,8 @@
   "primary_language": "中文",
   "timezone": "Asia/Shanghai",
   "style": "结论先行，短句，给可以直接照做的步骤",
-  "engines": "claude",
+  "engines": "claude, codex",
   "red_lines": "不代我发送客户消息；不编造数字和认证；不外传客户资料与底价",
-  "departments": "客户开发, 订单履约",
   "tasks": "回复询盘, 整理客户卡, 跟进订单",
   "content_ops": "否",
   "commerce": "只做内容",
@@ -16,5 +15,11 @@
   "main_products": "电钻、电锯等电动工具（虚构示例）",
   "target_markets": "德国, 法国",
   "channels": "阿里国际站, 邮箱, WhatsApp, 展会, 独立站",
-  "automation_level": "L0+L2"
+  "automation_level": "L0+L2",
+  "schedules": "否",
+  "trade_terms": "待确认",
+  "payment_terms": "待确认",
+  "sample_policy": "逐单确认，不默认免费",
+  "team_size": "1",
+  "deal_stages": "lead→inquiry→quoted→sample→negotiation→won→repeat"
 }

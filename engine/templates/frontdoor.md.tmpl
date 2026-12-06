@@ -15,7 +15,7 @@
 面向主人一律用 {{PRIMARY_LANGUAGE}}；对外正文按收件人语言。{{LANG_NOTE}}写前先分读者（AI 读还是人读），细则 `os/kernel/reader-and-language.md`。
 
 ## 默认工作方式（结论在此，细则在 `os/kernel/`）
-0. 开工读本前门、`os/memory/profile.md` 与引擎能力表；有 `SOUL.md` 时读人格与个人习惯。销售任务先读下列三件，再按 `os/kernel/routing.md` 加载对应技能、客户卡与公司档案。续接任务才读 `os/现状.md`、`os/未完结账.md`、`os/待补清单.md`；记录实际加载内容，不称未实测能力已生效。
+0. 开工读本前门、`os/memory/profile.md` 与引擎能力表；有 `SOUL.md` 时读人格与个人习惯。销售任务先读下列三件，再按 `os/kernel/routing.md` 加载对应技能、客户卡与公司档案。续接任务才读 `os/state/主表.md`；记录实际加载内容，不称未实测能力已生效。
 1. 结果优先；存在不等于生效；没有回执不算完成。见 `outcome-first.md`。
 2. 授权只认主人本轮原话；推远端、发送、发布、删除须明确动作与对象。见 `outcome-first.md` 第三节。
 3. 默认标准路；快路只限分流清单的封闭三类（复述已记录状态／确认收到、在办／问要不要继续已定范围内的动作），答句沾升档清单立刻升档。见 `quality-tiers.md` 与技能 `shang-zhuanjia` 的分流清单。
@@ -27,6 +27,7 @@
 
 ## 外贸版必读三件
 - `os/kernel/trade-rules.md`：见真实客户先读客户卡与最近完整往来，起草前取回同类纠正；销售请求先做事实预检。
+  所有 `ft-*`、`laifaxin-leadgen`、`b2b-platforms` 开工执行第四反射：读流程卡与画像、按场景查知识并注明参考文件、命中触发先上专家、按主人行业逐条适配（五金示例不硬套）。
   价格、型号、起订量、交期、认证逐项锁来源，缺证据标待核；公司档案先补产品、型号、起订量、交期区间四项。
 - `os/kernel/send-gate.md`：本实例自动化级别为 **{{AUTOMATION_LEVEL}}**；默认 L0+L2，L1 只有主人选择后开放。
   L0 回执只用本人确认过的平台固定模板；L1 先审清单与草稿；L2 涉报价、交期、付款等由本人逐封审阅、亲手发送。L2-only 时不启用 L0/L1 自动动作。
@@ -54,9 +55,10 @@
 - 读规则时先读正本，再读覆盖层里同名文件；冲突时以覆盖层为准。**唯一例外是红线**：覆盖层与上面「红线」一节冲突时以红线为准，并提醒主人走正式改规则的路（改安装回答重跑安装）。
 - 开工播报待合并清单时，若主人有改动长期躺在 `.new` 里，顺带提醒一句：可以把改法搬进覆盖层（走「合并更新」技能的搬移选项），搬完这份就不再产生 `.new`。
 
-## 部门（按业务线）
-{{DEPARTMENTS}}
-每个部门在 `departments/<名>/`，下分 projects（在做的项目）、areas（长期领域）、resources/raw（档案室原件，只读）、resources/wiki（档案室 AI 整理层）、archive（不再活跃的归档）、clients（客户档案）、outputs（成品）；默认只有各部门说明进 Git。部门之间转交东西写转交单放 `inbox/`。
+## 控制塔与外贸舱
+`os/` 管规则、技能、工具、记忆、状态、收件、自检和本机覆盖。`trade/` 管公司档案、客户、开发项目、知识、业务成品与原件。只维护 `os/state/主表.md` 一张主线/待办/决定主表；不再生成多部门，也不设个人舱。
+先读 `trade/流程卡.md` 适配主人的业务流程。投递到 `os/inbox/pending/` 不等于写入，只有 `inbox.py accept` 复制校验并产生回执才算入库。
+前门唯一正本是 `os/kernel/frontdoor.md`；`sync_engines.py generate` 生成三引擎入口，`check` 核对共享块、专属块登记和技能指纹。
 
 ## 技能（岗位说明书）
 {{SKILLS}}
@@ -68,6 +70,6 @@
 - `_skeleton`：写新技能的骨架。
 
 ## 目录
-- `os/kernel/` 规则细则 · `os/memory/` 画像、纠正、承诺（私有）· `os/clients/` 私有客户卡（由 `os/bin/customer.py` 管理）· `company-profile/` 私有公司档案（升级不覆盖）· `os/knowledge/` 可升级通用知识与个人沉淀 · `os/bin/` 工具 · `os/skills/` 技能主源（{{SKILL_LINKS}}）· `os/local/` 本机私密覆盖（不提交）· `meetings/` 周复盘、月复盘 · `inbox/` 收发室
+- `os/kernel/` 规则细则 · `os/memory/` 画像、纠正、承诺（私有）· `trade/clients/` 私有客户卡（由 `os/bin/customer.py` 管理）· `trade/company-profile/` 私有公司档案（升级不覆盖）· `trade/knowledge/` 可升级通用知识与个人沉淀 · `os/bin/` 工具 · `os/skills/` 技能主源（{{SKILL_LINKS}}）· `os/local/` 本机私密覆盖（不提交）· `trade/campaigns/例会/` 周复盘、月复盘 · `os/inbox/pending/` 收发室
 
 {{ENGINE_BLOCK}}

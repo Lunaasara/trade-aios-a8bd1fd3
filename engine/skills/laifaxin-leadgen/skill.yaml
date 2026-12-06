@@ -1,0 +1,6 @@
+name: laifaxin_leadgen
+version: 1.6.15
+title: 来发信 Muse 获客（精发/群发）
+description: Guides a Muse user through Laifaxin-based B2B lead generation: prospecting and saving contacts, optional AI scoring, cold one-to-one precision outreach and bulk follow-up sequences defaulting to Laifaxin's system channel (with optional binding of the user's own mailbox for follow-up after the first inquiry), managed from a single Google Sheets or local xlsx ledger with strict send-safety gates, preferring the official Laifaxin Agent API channel over browser fallback.
+category: Work and knowledge
+include_in_prompt: false

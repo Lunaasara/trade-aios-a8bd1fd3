@@ -12,11 +12,18 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[2]
-CLIENTS = ROOT / 'os' / 'clients'
+CLIENTS = ROOT / 'trade' / 'clients'
 COMMITMENTS = ROOT / 'os' / 'memory' / 'commitments.md'
 FIELDS = 'name domain country channel stage ball next_action next_due last_touch do_not_contact'.split()
 CHANNELS = 'email whatsapp wechat alibaba linkedin phone meeting tradeshow other'.split()
 STAGES = 'lead inquiry quoted sample negotiation won repeat lost dormant'.split()
+flow = ROOT / 'trade/流程卡.md'
+if flow.exists():
+    m = re.search(r'^- 成交阶段[：:]\s*(.+)$', flow.read_text(encoding='utf-8'), re.M)
+    if m:
+        configured = [x.strip() for x in re.split(r'→|->|[,，]', m.group(1)) if x.strip()]
+        if configured:
+            STAGES = list(dict.fromkeys(configured + ['lost', 'dormant']))
 
 
 class ChineseParser(argparse.ArgumentParser):

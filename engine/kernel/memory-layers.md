@@ -11,12 +11,12 @@
 
 ## 二、现有文件归层（映射写死，不许另建平行文件）
 - `os/memory/profile.md`（画像）→ **小抄层**。
-- `os/现状.md`（在 `os/` 根）→ **小抄层**（上段当前状态）兼控制层交接（下段四栏）；写规则见 `closeout.md` 第五节。
-- `os/memory/HANDOFF.md` → 已并入现状.md 下段，**不再单独维护**，不要再往它写。
+- `os/state/主表.md`（在 `os/` 根）→ **小抄层**（上段当前状态）兼控制层交接（下段四栏）；写规则见 `closeout.md` 第五节。
+- `os/memory/HANDOFF.md` → 已并入 os/state/主表.md 下段，**不再单独维护**，不要再往它写。
 - `os/memory/onboarding.md`（上手与历程记录）、`os/memory/signal-candidates.md`（信号候选）→ **日志层**。
 - `os/memory/feedback/`（纠正卡）→ **日志层原料**：平时靠检索取回（见 `correction-loop.md` 第三节），不全量通读；同类复现的经定期合成升层（见第三节）。
-- `os/knowledge/`（读书卡、蒸馏沉淀件）→ **知识库层**。
-- 不归三层的两份，别硬塞：`os/memory/commitments.md` 是控制层台账（登记后同步进 `os/未完结账.md` 跟踪开／闭，见 `closeout.md` 第一、五节）；`os/memory/engine-capabilities.md` 是引擎配置表，归 `engine-adapter.md` 管。
+- `trade/knowledge/`（读书卡、蒸馏沉淀件）→ **知识库层**。
+- 不归三层的两份，别硬塞：`os/memory/commitments.md` 是控制层台账（登记后同步进 `os/state/主表.md` 跟踪开／闭，见 `closeout.md` 第一、五节）；`os/memory/engine-capabilities.md` 是引擎配置表，归 `engine-adapter.md` 管。
 
 ## 三、层间流动（只有两条合法通道）
 1. **日志 → 规则／知识库**：定期合成（`correction-loop.md` 第五节）——纠正卡同类复现、经主人确认后，合成规则写进对应规则文件，或沉淀件写进知识库层。没确认不许自动升层。

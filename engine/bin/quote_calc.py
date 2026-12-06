@@ -109,7 +109,7 @@ def main(argv=None):
         unused.append('--duty-rate')
     if unused:
         print('当前术语未计入这些费用参数：' + '、'.join(unused))
-    print('数字只供内部核算，对客报价以 company-profile/price-tiers.md 已批价格为准，过 L2 人审')
+    print('数字只供内部核算，对客报价以 trade/company-profile/price-tiers.md 已批价格为准，过 L2 人审')
     return 0
 
 

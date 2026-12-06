@@ -55,7 +55,7 @@
                    端，本检查只对执行端本地路径负责，口径不跨端套用。
 
 母版登记表：默认双落点解析——源码布局读包内
-company-profile/drive-master-registry.json，成员实例布局读
+trade/company-profile/drive-master-registry.json，成员实例布局读
 os/config/drive-master-registry.json（安装器复制的登记表单件）；
 可用 --registry 或环境变量 DRIVE_GUARD_REGISTRY 覆盖。
 **登记表缺失或结构不符（缺 masters 字段）＝拒绝执行**（不许当空名单
@@ -90,10 +90,10 @@ CLI = os.environ.get("GWS_CLI", "/opt/hatch/bin/hatch_gws_cli")
 HERE = os.path.dirname(os.path.abspath(__file__))
 def default_registry_path():
     """默认登记表双落点（第 18 项装后实测后定）：候选树/源码布局＝
-    HERE/../../company-profile/（树根事实包旁）；成员实例布局＝
+    HERE/../../trade/company-profile/（树根事实包旁）；成员实例布局＝
     HERE/../config/（安装器把登记表单件复制到 os/config/）。先到先用；
     两处都无→返回源码布局路径，由 REGISTRY_MISSING 显名拒绝。"""
-    cands = [os.path.join(HERE, "..", "..", "company-profile",
+    cands = [os.path.join(HERE, "..", "..", "trade", "company-profile",
                           "drive-master-registry.json"),
              os.path.join(HERE, "..", "config",
                           "drive-master-registry.json")]

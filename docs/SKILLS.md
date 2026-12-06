@@ -1,6 +1,6 @@
 # 技能与工具总览
 
-**结论：这套系统一共有 38 个技能和 6 个后台小工具，覆盖外贸从找客户到复购的全流程。**
+**结论：这套系统一共有 46 个技能和 16 个后台小工具，覆盖外贸从找客户到复购的全流程。**
 
 你不需要背技能名字。平时在对话里用大白话吩咐，系统总入口会自动派最合适的技能干活。
 
@@ -47,7 +47,11 @@
 | 案例库 | `casebook` | 把做过的重大决定或陌生领域的高手做法，记成带出处的判断规则 | 「案例库」「复盘这个决定」「这个决定改不回来」 |
 | 知识蒸馏 | `knowledge-distillation` | 把你买过的课程、报告和复盘笔记，提炼成能直接调用的话术和清单 | 「蒸馏这批资料」「把这门课沉淀下来」「建知识库」 |
 | 陪读与深读 | `deep-reading` | 陪你细读整本书、长报告或课程讲稿，拆清推导过程并随时答疑 | 「陪我读这本」「这段什么意思」「继续读」 |
-| 产品视觉出图 | `visual-production` | 基于真实产品照片做主图、详情图和场景图（无真实产品图不出对外图，生图费另计） | 「做一张主图」「做详情页图」「改一下这张产品图」 |
+| 通用生图方法 | `visual-production` | 提供空场景生成、图像合成与保真检查方法，产品视觉由 ft-product-visual 调用 | 「通用生图」「空场景生成」 |
+| 想法定型 | `goal-shaping` | 把模糊点子补成有边界、可执行、可验收的方案 | 「想法怎么做」「这个点子」 |
+| 借鉴补强 | `jiejian-buqiang` | 拆外来做法、对照已有能力，判断直接借鉴、改造或不用 | 「借鉴」「对标拆解」「举一反三」 |
+| 第三方技能引入 | `skill-intake` | 核对来源、权限与许可证，审查通过且获授权才安装 | 「装第三方技能」 |
+| 目标执行 | `goal-runner` | 多步目标分解、推进、实测和验收 | 「目标模式」「跑到能用」 |
 
 ---
 
@@ -64,6 +68,8 @@
 | 买家背调 | `ft-prospect-diligence` | 查公司真假、找决策人路径、反查残缺询盘身份，3 个以上邮箱一致才推断格式 | 「背调这家公司」「核验客户真假」「找决策人」 |
 | 开发信与跟进 | `ft-outreach-writing` | 写短口语开发信、多轮跟进与展后唤醒信，自动带发件人真实身份和退订句 | 「写开发信」「写跟进信」「唤醒沉默客户」 |
 | 泛开发配置 | `ft-customer-development` | 给外部群发找客工具出筛客条件、发信模板和配置方案，筛出意向后再精跟 | 「泛开发」「来发信怎么配」「批量开发新客户」 |
+| 阿里店铺运营 | `ft-alibaba-ops` | 诊断商品链接、数据参谋与投放，输出待提交改动单 | 「阿里店铺」「链接体检」「数据参谋」「P4P」 |
+| 产品视觉资产 | `ft-product-visual` | 锁真实产品与业务事实，规划主图、场景图、详情页并调用通用生图方法生产 | 「产品图」「主图」「场景图」「详情页」 |
 | 海外社媒获客 | `ft-social-acquisition` | 规划领英等海外社媒内容和私信破冰文案，由 AI 起草、你本人手动发送 | 「社媒获客」「领英怎么发」「写个私信破冰」 |
 | 展会与来访 | `ft-trade-show` | 管展前邀约、展位 5 分钟分级接待、客户拜访和展后 48 小时分层跟进 | 「准备展会」「展后怎么跟」「客户来访怎么接待」 |
 
@@ -107,7 +113,7 @@
 
 ## 四、`os/bin` 后台小工具（Python 脚本）
 
-这是放在 `os/bin/` 目录下的 6 个本地工具（仅在 macOS 实测，Windows 未实测）。平时 AI 会在合适的时候自动跑它们，你也可以自己在命令行里直接跑。
+这是放在 `os/bin/` 目录下的 16 个本地工具（本表列基础 6 件，其余见 v0.2 工具表）（仅在 macOS 实测，Windows 未实测）。平时 AI 会在合适的时候自动跑它们，你也可以自己在命令行里直接跑。
 
 | 工具名 | 干什么与怎么用 |
 |---|---|
@@ -116,7 +122,7 @@
 | `quote_calc.py` | 报价单算数复核：出报价单或 PI 草稿后跑 `python3 os/bin/quote_calc.py --term EXW --unit-price 18.60 --qty 260`，独立核算单价、数量、金额和币种，防止 AI 算错数 |
 | `morning_brief.py` | 每日早报与超时扫描：每天跑 `python3 os/bin/morning_brief.py`，列出今天该跟谁、到期跟进提醒的询盘和即将到期的承诺 |
 | `drive_guard.py` | 按已配置登记表辅助保护资料母版；未配置或未验证权限时不保证云端保护效果 |
-| `correction.py` | 纠正卡检索：写客户消息或改稿前先跑 `python3 os/bin/correction.py search "<场景词>"`，找出你以前定下的同类型规矩并照着做 |
+| `correction.py` | 纠正卡检索：写客户消息或改稿前先跑 `python3 os/bin/kb_lookup.py "<场景词>" --layer feedback --evidence -n 3`，找出你以前定下的同类型规矩并照着做 |
 
 ---
 
@@ -127,3 +133,39 @@
 3. **确认意向后报价**：新开一次对话说「给这家出个报价单」，`ft-quotation-pi` 只从价格卡取价，用 `quote_calc.py` 算准总价，再过一遍 `red-team` 和 `pre_send_check.py`，确认无误后你亲自发出。
 
 数量依据 `engine/packs.json` 的 trade 版本包并集与 `engine/bin/*.py` 实算；selftest 校验数量一致。
+
+## v0.2 工具（在实例目录执行）
+
+| 工具 | 用途 |
+|---|---|
+| organize.py scan/apply/undo | 六格与待定分类；默认复制；主人确认 CSV；移动和撤销不删除原件 |
+| profile_extract.py | 从文本抽型号、品名、起订量、交期候选，正式档案不改 |
+| sync_engines.py generate/check/skills | 单一前门生成、逐字核验、三引擎技能链接/复制与指纹 |
+| inbox.py add/list/accept/reject | 有来源与时间的投递、确认入库、拒绝理由及回执 |
+| kb_lookup.py | 全 Markdown 知识与纠正卡词频＋标题加权检索，支持证据哈希 |
+| kb_check.py | 断链、元数据结构、可选严格 frontmatter、占位和自定义泄漏词检查 |
+| pi_make.py | JSON 或简易 YAML，核同行价目与适用条件，复算金额，出草稿 |
+| dashboard.py | 生成 trade/outputs/看板.html，业务数据只读 |
+| exam.py list/run/report | 纠正卡变回放题，记录答案与复核结果 |
+| schedule.py enable/disable/status | macOS 可选早报、备份提醒、周复盘；默认关闭 |
+
+PI JSON 示例（纯虚构，必须另有对应已批价目行；配置须与价目型号栏后缀一致）：
+
+```json
+{"customer":"示例客户","currency":"USD","terms":"EXW Factory","payment":"30% deposit, 70% balance","valid_until":"2099-01-01","deposit_percent":30,"items":[{"model":"TEST-1","configuration":"标准配置","quantity":100,"unit_price":"10.00"}]}
+```
+
+简易 YAML 接受根键值和 items 平面列表；不接受标签、锚点、多行块或嵌套复杂结构，复杂订单请使用 JSON。非文本原始资料须先转文本；抽取候选不是规格核实。
+
+挂件分工：laifaxin-leadgen 管批量获客、平台操作、群发与跟进计划；b2b-platforms 管平台背书。各自 VENDOR.md 登记来源、身份替换和未安装外部依赖。单客背调与单封文案归 ft-prospect-diligence / ft-outreach-writing，其余成交履约归 ft-*，ft-sales-router 总分流。
+
+## 安装包完整清单
+
+以 `engine/packs.json` 为准（表内含维护骨架与平台挂件，不按业务展示行数重复计数）。
+
+| 包 | 数量 | 技能 |
+|---|---:|---|
+| core | 8 | `_skeleton`、`onboarding`、`self-maintenance`、`merge-updates`、`connect-ai`、`muse-platform`、`intake`、`chatgpt-bridge` |
+| methods | 12 | `shang-zhuanjia`、`signal-capture`、`red-team`、`casebook`、`deep-reading`、`knowledge-distillation`、`visual-production`、`presentation-card`、`goal-runner`、`goal-shaping`、`jiejian-buqiang`、`skill-intake` |
+| trade | 24 | `ft-sales-router`、`ft-customer-development`、`ft-prospect-diligence`、`ft-market-research`、`ft-social-acquisition`、`ft-trade-show`、`ft-outreach-writing`、`ft-inquiry-conversion`、`ft-chat-reply`、`ft-quotation-pi`、`ft-negotiation`、`ft-business-english`、`ft-product-facts`、`ft-cert-quality`、`ft-legal-contract`、`ft-order-fulfillment`、`ft-claims-aftersales`、`ft-crm-system`、`ft-account-expand`、`ft-meeting`、`ft-team-training`、`ft-website-growth`、`ft-alibaba-ops`、`ft-product-visual` |
+| vendor | 2 | `laifaxin-leadgen`、`b2b-platforms` |

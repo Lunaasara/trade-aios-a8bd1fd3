@@ -25,7 +25,7 @@ description: 日常维护全聊天化。主人在对话里说「改称呼」「�
 
 4. **查备份状态**（主人说「备份好了吗／我换电脑会丢东西吗」）
    - 先确认实际备份位置、完成时间与可访问性；检查的是独立备份副本，不是当前实例的源文件。没有备份位置或打不开副本，明确说「尚未验证备份」。
-   - 按安装包中的 `docs/UPGRADE-AND-BACKUP.md` 核对整个实例的覆盖范围：`company-profile/`、`os/clients/`、`os/memory/`、`os/local/`、`os/profile/`、`os/answers.json`、两个隐藏安装账本、待合并清单和全部 `.new`、现状与待办、`departments/`、`原始资料/`、`outputs/`、会议与收件资料及引擎入口。若配置了外部 `price_file`，另核对外部价目备份；符号链接须核对链接目标。
+   - 按安装包中的 `docs/UPGRADE-AND-BACKUP.md` 核对整个实例的覆盖范围：`trade/company-profile/`、`trade/clients/`、`os/memory/`、`os/local/`、`os/memory/methods/`、`os/answers.json`、两个隐藏安装账本、待合并清单和全部 `.new`、现状与待办、`trade/campaigns/`、`trade/原始资料/`、`trade/outputs/`、会议与收件资料及引擎入口。若配置了外部 `price_file`，另核对外部价目备份；符号链接须核对链接目标。
    - 在独立恢复目录对比数量、关键内容/哈希、隐藏文件与链接目标，运行只读客户查询、早报与 selfcheck；记录恢复核对结果、缺项及恢复日期。只看源文件在不在、多大、日期，或只看到备份文件但未做恢复核对，都只能说「尚未验证备份」，不说「换电脑不会丢」。
    - 只有备份位置、覆盖范围和恢复核对均有回执后，才报告已验证范围与截至日期；剩余缺项单列。
 
