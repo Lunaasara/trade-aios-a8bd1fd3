@@ -56,7 +56,8 @@
       "ft-team-training",
       "ft-website-growth",
       "ft-alibaba-ops",
-      "ft-product-visual"
+      "ft-product-visual",
+      "ft-prospect-pipeline"
     ],
     "vendor": [
       "laifaxin-leadgen",
@@ -79,6 +80,22 @@
     "presentation": [
       "dashboard.py",
       "morning_brief.py"
+    ],
+    "crm": [
+      "customer.py",
+      "crm_store.py",
+      "registry.py",
+      "crm_adapter.py",
+      "cadence_check.py",
+      "watch.py",
+      "workbook_qa.py"
+    ],
+    "engines": [
+      "engine_setup.py",
+      "engine_gate.py",
+      "cloud_bridge.py",
+      "engine_status.py",
+      "adapt.py"
     ]
   }
 }

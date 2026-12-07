@@ -16,6 +16,9 @@ description: 用于外贸买家与公司背调、可信度核验、决策人路�
 
 ## 开工先做
 
+先 `python3 os/bin/adapt.py plan --contract research-watch --engine <自己>`，按输出变体执行；交付前 `python3 os/bin/adapt.py verify --contract research-watch --evidence <证据文件>`。上专家触发加 --expert，取本引擎可用的独立调用方法。
+
+
 开工须执行 `os/kernel/trade-rules.md` 第一节第 4 条「知识与自适配反射」（第四反射）：必读 `trade/流程卡.md` 与 `os/memory/profile.md`；必跑 `python3 os/bin/kb_lookup.py "<场景词>" --layer all -n 5` 并阅读命中材料；命中 `os/kernel/routing.md`「上专家触发总表」任一条，必须先走 `shang-zhuanjia` 再出结果。无命中如实记录，不得省略检索。
 
 先读 `trade/流程卡.md` 与 `os/memory/profile.md`，按主人渠道、市场、付款习惯调整做法；流程卡缺项时用安全默认并在交付末尾提示补，未确认的付款、价格、交期不作对客承诺。
@@ -123,3 +126,11 @@ description: 用于外贸买家与公司背调、可信度核验、决策人路�
 - 收到明确实单询盘需定口径与报价 → 经 `ft-sales-router` 分流，由主人另开会话交 `ft-quotation-pi`（配合 `python3 os/bin/quote_calc.py --term "<贸易术语>" --unit-price "<已批单价>" --qty "<数量>"` 与 `trade/company-profile/price-tiers.md`）。
 - 涉及大额账期、独家代理或复杂合规条款红灯 → 交 `ft-legal-contract` 或 `ft-negotiation` 评估风控。
 - 含 ≥5 条外部事实主张的高风险背调 → 交付前交 `red-team` 抽查；需做全品类市场盘点交 `ft-market-research`；确认后交 `ft-crm-system` 用 `python3 os/bin/customer.py note "<客户名>" "研究已完成，待后续跟进"` 落卡跟进。
+
+## SDR 双门与证据交接
+公司名之外至少有域名/询盘原文/邮箱后缀之一作主体锚，缺锚停手，不按同名猜主体。按客户角色＋地区＋规模组词，产品与场景词补充，登记每源查询日期、链接与实际命中；官网优先，其次领英/招聘、海关、展会名录，目录不能单独证明采购意图。
+覆盖门＝规模、渠道、采购决策人及其证据齐全；触达门＝已核采购决策人、已核非公共邮箱、主体域名一致。每家公司带产品匹配、采购场景、决策人线索三类来源与日期，已确认与待核分栏。五维分数逐项依据，A客户做商业模式/组合/市场/渠道/动态/供应链六维。
+同公司 ≥3 个已知邮箱格式一致才可推断；推断地址只放待核区，不能进可发收件人，registry gate 拦截。联系人名字不能代替采购角色核实。关键判断附反证与翻转条件；无证据不放行，不为凑名单编营收、规模、邮箱。客户内容画像可读近期社媒，但推断与已核事实分开。工作簿必须过 workbook_qa。
+
+## 交接：写回 CRM 总表
+所有已确认进展用 `python3 os/bin/customer.py update "<客户名>" --set current_stage=<阶段> --evidence "<本次阶段证据>" --set next_action="<具体动作>" --set due_date=<YYYY-MM-DD> --set ball=<us或them> --set risk_blocker="<风险>" --set evidence_locator="<证据位置>"`；真实互动用 customer.py log 并记录 last_meaningful_touch。开发登记用 registry.py update。阶段＝线索→询盘→已报价→样品→谈判→成交→复购，另有流失/休眠；无阶段证据拒绝上移。草稿阶段只 customer.py note，不更新阶段或真实互动。技能不得直接改表格文件；脚本负责客户卡、总表与同步冲突。

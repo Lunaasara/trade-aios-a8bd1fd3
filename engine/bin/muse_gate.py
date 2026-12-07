@@ -7,7 +7,12 @@ import json
 import re
 import uuid
 from muse_common import *
-from muse_setup import status as setup_status
+import engine_setup
+ENGINE='muse'
+def setup_status():
+    if ENGINE not in ('muse','grok'):return {'status':'READY','hint':'本地脚本能力仍须实测'}
+    engine_setup.configure(ENGINE)
+    return engine_setup.status()
 from trade_common import main_guard
 
 TYPES = ('customer','report','research','pi','system','review','heartbeat')
@@ -55,7 +60,7 @@ def evaluate(kind, body, ctx=None):
         ident = meta.get('auth_id','')
         records = [line for line in ctx.get('main','').splitlines() if ident and re.search(r'(?<![\w-])'+re.escape(ident)+r'(?![\w-])',line)]
         if not any('owner-confirmed' in line and 'scope:'+kind in line for line in records): fail('E05')
-    if meta.get('level') == 'L2' or kind in ('customer','pi') or '```draft' in prose:
+    if meta.get('level') in ('L1','L2') or kind in ('customer','pi') or '```draft' in prose:
         if meta.get('human_review') not in ('pending','reviewed'): fail('E06')
         if meta.get('human_review') == 'reviewed':
             ident=meta.get('review_id','')
@@ -76,13 +81,13 @@ def evaluate(kind, body, ctx=None):
 def valid_run(run_id, kind):
     if not re.fullmatch(r'[a-f0-9]{32}', run_id or ''): return None
     p=BASE/'runs'/(run_id+'.json'); r=read_json(p)
-    if r.get('type')!=kind or r.get('run_id')!=run_id or age(r.get('started'))>26: return None
+    if r.get('source','muse')!=ENGINE or r.get('type')!=kind or r.get('run_id')!=run_id or age(r.get('started'))>26: return None
     if r.get('fingerprint')!=fingerprint(): return None
     return r
 
 def start(kind):
     rid=uuid.uuid4().hex; ctx=context()
-    record={'run_id':rid,'type':kind,'started':now(),'fingerprint':fingerprint(),'context':ctx}
+    record={'source':ENGINE,'run_id':rid,'type':kind,'started':now(),'fingerprint':fingerprint(),'context':ctx}
     write_json(BASE/'runs'/(rid+'.json'),record)
     return {'run_id':rid,'must':['读开工卡与来源','数字逐项取证','附过程透明卡','本地独立 verify','L2 标记人工待审'],
             'commercial_facts':'可取证，仍须核实' if ctx['fresh'] else '价格/交期/认证/球权锁定待核', 'context':ctx}
@@ -91,14 +96,14 @@ def check(kind, draft, rid):
     body=Path(draft).read_text(encoding='utf-8'); failures=evaluate(kind,body)
     run=valid_run(rid,kind)
     if not run: failures.append('RUN_UNKNOWN_OR_CHANGED')
-    result={'type':kind,'run_id':rid,'draft_sha256':sha(body),'fingerprint':fingerprint(),
+    result={'source':ENGINE,'type':kind,'run_id':rid,'draft_sha256':sha(body),'fingerprint':fingerprint(),
             'run_sha256':sha(json.dumps(run,sort_keys=True)), 'time':now(),'fails':failures,
             'verdict':'FAIL' if failures else 'PASS', 'meaning':'机器规则结果，不是独立审阅或发送批准'}
     result['receipt_id']=sha(json.dumps(result,sort_keys=True))
     p=BASE/'receipts'/(result['receipt_id']+'.json'); write_json(p,result)
     bundle={'run':run,'receipt':result,'draft':body}
     out=inside('outbox/delivery-'+result['receipt_id']+'.md');out.parent.mkdir(parents=True,exist_ok=True)
-    out.write_text('---\ncategory: 交付物\nsource: muse\ncreated_at: '+now()+'\n---\n```json\n'+json.dumps(bundle,ensure_ascii=False,indent=2)+'\n```\n',encoding='utf-8')
+    out.write_text('---\ncategory: 交付物\nsource: '+ENGINE+'\ncreated_at: '+now()+'\n---\n```json\n'+json.dumps(bundle,ensure_ascii=False,indent=2)+'\n```\n',encoding='utf-8')
     return dict(result,receipt=p.relative_to(ROOT).as_posix(),packet=out.relative_to(ROOT).as_posix())
 
 def verify(receipt,draft):
@@ -117,9 +122,11 @@ def verify(receipt,draft):
 
 def verify_packet(packet):
     body=Path(packet).read_text(encoding='utf-8')
-    if validate_item(body)['category']!='交付物': raise ValueError('不是交付物证据包')
+    meta=validate_item(body)
+    if meta['category']!='交付物': raise ValueError('不是交付物证据包')
     bundle=json_block(body); run=bundle.get('run'); r=bundle['receipt']; draft=bundle['draft']
     failures=[]
+    if meta.get('source')!=r.get('source','muse') or r.get('source','muse')!=(run or {}).get('source','muse') or meta.get('source')!=ENGINE:failures.append('SOURCE_MISMATCH')
     data=dict(r); rid=data.pop('receipt_id',None)
     if sha(json.dumps(data,sort_keys=True))!=rid:failures.append('RECEIPT_TAMPERED')
     if not run or run.get('run_id')!=r.get('run_id') or run.get('type')!=r.get('type') or age(run.get('started'))>26:failures.append('RUN_UNKNOWN_OR_CHANGED')
@@ -155,9 +162,9 @@ def heartbeat():
           'receipts':[read_json(p) for p in sorted((BASE/'receipts').glob('*.json')) if age(read_json(p).get('time'))<=24],
           'training_answers':[r for r in exam_records() if age(r.get('time'))<=168],
           'training_result':'待独立核验；自测不计正式通过率'}
-    write_json(STATE/'muse-heartbeat.json',data)
+    write_json(STATE/(ENGINE+'-heartbeat.json'),data)
     out=inside('outbox/heartbeat-'+stamp()+'.md'); out.parent.mkdir(parents=True,exist_ok=True)
-    body='---\ncategory: 心跳\nsource: muse\ncreated_at: '+now()+'\n---\n```json\n'+json.dumps(data,ensure_ascii=False,indent=2)+'\n```\n'
+    body='---\ncategory: 心跳\nsource: '+ENGINE+'\ncreated_at: '+now()+'\n---\n```json\n'+json.dumps(data,ensure_ascii=False,indent=2)+'\n```\n'
     out.write_text(body,encoding='utf-8')
     return {'heartbeat':out.relative_to(ROOT).as_posix(),'selftest':result}
 
@@ -167,7 +174,10 @@ def main():
     a=sub.add_parser('check'); a.add_argument('--type',choices=TYPES,required=True); a.add_argument('--draft',required=True); a.add_argument('--run',required=True)
     a=sub.add_parser('verify'); a.add_argument('--receipt'); a.add_argument('--draft'); a.add_argument('--packet')
     for name in ('selftest','status','heartbeat'): sub.add_parser(name)
+    for parser in sub.choices.values():parser.add_argument('--engine',choices=['claude','codex','gemini','muse','grok'],default='muse')
     a=p.parse_args()
+    global ENGINE
+    ENGINE=a.engine
     if a.cmd=='start': result=start(a.type)
     elif a.cmd=='check': result=check(a.type,a.draft,a.run)
     elif a.cmd=='verify':

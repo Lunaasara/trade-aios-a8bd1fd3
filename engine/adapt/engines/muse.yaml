@@ -1,0 +1,25 @@
+{
+  "id": "muse",
+  "capabilities_source": "os/memory/engine-capabilities.md",
+  "capabilities": {
+    "local_script": "未实测，以能力表本引擎行的日期与证据为准",
+    "local_files": "未实测，以能力表本引擎行的日期与证据为准",
+    "schedule": "未实测，以能力表本引擎行的日期与证据为准",
+    "browser": "未实测，以能力表本引擎行的日期与证据为准",
+    "subagent": "未实测，以能力表本引擎行的日期与证据为准",
+    "image": "未实测，以能力表本引擎行的日期与证据为准",
+    "video": "未实测，以能力表本引擎行的日期与证据为准",
+    "connectors": "未实测，以能力表本引擎行的日期与证据为准"
+  },
+  "native_primitives": [
+    "Soul/Memory/动态指令",
+    "定时",
+    "推送",
+    "连接器",
+    "设备配对"
+  ],
+  "unavailable_policy": "先委派已实测引擎；未测视为没有，不静默降级",
+  "cost_tier": 1,
+  "speed_tier": 2,
+  "quota_pool": "muse"
+}

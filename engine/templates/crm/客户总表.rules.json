@@ -1,0 +1,26 @@
+{
+  "row_heights": [
+    {
+      "sheet": "客户总表",
+      "chars": 60
+    },
+    {
+      "sheet": "客户登记台",
+      "chars": 60
+    },
+    {
+      "sheet": "字段说明",
+      "chars": 60
+    }
+  ],
+  "plaintext_urls": [
+    {
+      "sheet": "客户总表",
+      "col": 3
+    },
+    {
+      "sheet": "客户登记台",
+      "col": 3
+    }
+  ]
+}

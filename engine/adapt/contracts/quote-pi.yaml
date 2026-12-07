@@ -1,0 +1,34 @@
+{
+  "id": "quote-pi",
+  "goal": "报价 PI",
+  "applicable_skills": "ft-quotation-pi",
+  "required_capabilities": [
+    "local_script",
+    "local_files"
+  ],
+  "send_gate": "L2",
+  "expert_trigger": "关键决策、首次对客、证据冲突或主人要求时 --expert",
+  "expert_required": true,
+  "assertions": [
+    "artifact",
+    "gate",
+    "send_gate",
+    "pre_send",
+    "independent_review",
+    "crm"
+  ],
+  "bottom_line": [
+    "发送须 L1/L2 人审",
+    "没有原件与回执不放行",
+    "非生成方复验",
+    "降级第一行说明并记录"
+  ],
+  "desired_state": {
+    "checks": [
+      "entries",
+      "skills",
+      "send_gate"
+    ],
+    "send_gate": "L2"
+  }
+}

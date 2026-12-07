@@ -58,7 +58,7 @@
 ## 控制塔与外贸舱
 `os/` 管规则、技能、工具、记忆、状态、收件、自检和本机覆盖。`trade/` 管公司档案、客户、开发项目、知识、业务成品与原件。只维护 `os/state/主表.md` 一张主线/待办/决定主表；不再生成多部门，也不设个人舱。
 先读 `trade/流程卡.md` 适配主人的业务流程。投递到 `os/inbox/pending/` 不等于写入，只有 `inbox.py accept` 复制校验并产生回执才算入库。
-前门唯一正本是 `os/kernel/frontdoor.md`；`sync_engines.py generate` 生成三引擎入口，`check` 核对共享块、专属块登记和技能指纹。
+前门唯一正本是 `os/kernel/frontdoor.md`；`sync_engines.py generate` 生成默认五家引擎（Claude、Codex、Gemini、Muse、Grok；Grok 分命令行与 App/bot 两种形态）入口，`check` 核对共享块、专属块登记和技能指纹。
 
 ## 技能（岗位说明书）
 {{SKILLS}}

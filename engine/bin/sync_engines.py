@@ -18,10 +18,11 @@ def rendered():
         raise ValueError('正本不应含生成标记')
     config = json.loads((ROOT / 'os/kernel/engine-blocks.json').read_text(encoding='utf-8'))
     out = {}
-    for name, engine in [('AGENTS.md', 'codex'), ('CLAUDE.md', 'claude'), ('GEMINI.md', 'gemini')]:
+    for name, engine in [('AGENTS.md', 'codex'), ('CLAUDE.md', 'claude'), ('GEMINI.md', 'gemini'), ('MUSE.md','muse'), ('GROKBOT.md','grok')]:
         if engine not in config or not isinstance(config[engine], str): raise ValueError('专属块未登记：' + engine)
         shared = '@AGENTS.md\n\n' if engine == 'claude' else START + master.rstrip('\n') + '\n' + END
         out[name] = shared + f'<!-- engine:{engine}:start -->\n' + config[engine].rstrip('\n') + f'\n<!-- engine:{engine}:end -->\n'
+        if name=='AGENTS.md': out[name]+='\n<!-- engine:grok:start -->\n'+config['grok'].rstrip('\n')+'\n<!-- engine:grok:end -->\n'
     return out
 
 
@@ -34,12 +35,13 @@ def generate():
             backup.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(p, backup)
             print('旧入口已保全：' + str(backup.relative_to(ROOT)))
         p.write_text(body, encoding='utf-8')
-    print('三引擎入口已从 os/kernel/frontdoor.md 生成；Claude 经 @AGENTS.md 共享同一块')
+    print('五家入口已从 os/kernel/frontdoor.md 生成；Claude 经 @AGENTS.md 共享同一块，Grok 命令行共用 AGENTS.md')
 
 
 def fingerprint(folder):
     return {str(p.relative_to(folder)): digest(p) for p in sorted(folder.rglob('*'))
-            if p.is_file() and '__pycache__' not in p.parts}
+            if p.is_file() and '__pycache__' not in p.parts
+            and p.relative_to(folder).parts[0] != 'shared'}  # shared 是 _vendor-shared 的兼容别名，内容已在真目录计入
 
 
 def skills(mode='symlink'):

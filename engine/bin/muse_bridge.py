@@ -14,9 +14,9 @@ from pathlib import PurePosixPath
 from muse_common import *
 from trade_common import main_guard, digest
 
-ALLOWED = ('os/kernel/', 'os/skills/', 'os/profile/', 'os/bin/', 'os/muse/', 'os/memory/feedback/',
+ALLOWED = ('os/kernel/', 'os/skills/', 'os/profile/', 'os/bin/', 'os/muse/', 'os/grok/', 'os/adapt/', 'os/memory/feedback/',
            'trade/knowledge/', 'trade/company-profile/')
-EXACT = ('os/memory/profile.md', 'trade/流程卡.md', 'os/state/主表.md', 'VERSION')
+EXACT = ('os/memory/profile.md', 'trade/流程卡.md', 'os/state/主表.md', 'VERSION', 'MUSE.md', 'GROKBOT.md', 'AGENTS.md', 'CLAUDE.md', 'GEMINI.md', 'os/memory/engine-capabilities.md')
 SENSITIVE = re.compile(r'(?i)(secret|credential|password|token|\.env|\.pem|\.key|id_rsa|price|pricing|成本|底价|价目)')
 SECRET = re.compile(r'-----BEGIN .*PRIVATE KEY-----|(?:api[_-]?key|token|password)\s*[:=]\s*["\']?[A-Za-z0-9_\-/+]{12,}',re.I)
 
@@ -28,7 +28,7 @@ def safe_rel(rel):
 def permitted(rel, prices=False):
     safe_rel(rel)
     if any(part.startswith('.') or part=='__pycache__' for part in PurePosixPath(rel).parts): return False
-    if rel.startswith('os/muse/export/') or rel.endswith(('.new','.pyc')): return False
+    if rel.startswith(('os/muse/export/','os/grok/export/')) or rel.endswith(('.new','.pyc')): return False
     if rel=='trade/company-profile/price-tiers.md': return prices
     if SENSITIVE.search(rel): return False
     return rel in EXACT or any(rel.startswith(prefix) for prefix in ALLOWED)
@@ -122,16 +122,16 @@ def pull(remote):
             if ledger.get(rel)==h: continue
             if not rel.endswith('.md'): raise ValueError('只收 Markdown 文件')
             body=raw.decode('utf-8'); meta=validate_item(body)
-            ident='muse-'+stamp(); folder=inside('os/inbox/pending/'+ident); folder.mkdir(parents=True)
+            ident=meta['source']+'-'+stamp(); folder=inside('os/inbox/pending/'+ident); folder.mkdir(parents=True)
             payload=folder/'payload.md'; payload.write_bytes(raw)
             if sha(payload.read_bytes())!=h: raise ValueError('收件回读失败')
-            record={'id':ident,'source':'muse','category':meta['category'],'created_at':now(),'time':stamp(),'status':'pending','payload':'payload.md','original_name':Path(rel).name,'sha256':h,'requires_owner_confirmation':meta['category'] in ('规则建议','学习记录','知识卡')}
+            record={'id':ident,'source':meta['source'],'category':meta['category'],'created_at':now(),'time':stamp(),'status':'pending','payload':'payload.md','original_name':Path(rel).name,'sha256':h,'requires_owner_confirmation':meta['category'] in ('规则建议','学习记录','知识卡')}
             write_json(folder/'meta.json',record)
             ledger[rel]=h; results.append({'file':rel,'status':'pending','id':ident})
             if meta['category']=='心跳':
                 match=re.search(r'```json\s*(.*?)```',body,re.S)
                 if match:
-                    try: write_json(STATE/'muse-heartbeat-received.json',{'received_at':now(),'source_sha256':h,'reported':json_block(body),'verified':False})
+                    try: write_json(STATE/(meta['source']+'-heartbeat-received.json'),{'received_at':now(),'source_sha256':h,'reported':json_block(body),'verified':False})
                     except ValueError: pass
         except (OSError, ValueError, UnicodeError) as exc:
             record={'file':rel,'status':'rejected','reason':str(exc),'time':now()}

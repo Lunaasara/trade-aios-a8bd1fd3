@@ -1,15 +1,23 @@
+```text
+入口：电脑 AI / Muse / 手机
+  ↓ 控制塔：规则・技能・工具・记忆・状态・收件门
+  ↓ 外贸舱：公司档案・客户总表・开发项目・知识・成品・原件
+  ↓ 五家座位：Claude / Codex / Gemini / Muse / Grok
+```
+[完整架构全景](docs/ARCHITECTURE.html) · [文字版](docs/ARCHITECTURE.md)
+
 # Trade AI Sales OS · 外贸版
 
-读者：两者。维护者：Sharon。版本：`0.3.0-trade`。
+读者：两者。版本：`0.3.0-trade`。
 
-一套离线安装的外贸 AI 工作模板。一个控制塔管理规则、记忆和工具，一个外贸舱保存业务资料；Claude、Codex 与可选 Gemini 共用同一份规则正本。安装不表示已登录平台、已接通邮箱或具备发送权限。
+一套离线安装的外贸 AI 工作模板。一个控制塔管理规则、记忆和工具，一个外贸舱保存业务资料；默认配置 Claude、Codex、Gemini、Muse、Grok 五家（主人可取消不用的，Cursor 可选），共用同一份规则正本，其中 Grok 支持命令行与 App/bot 两种形态。安装不表示已登录平台、已接通邮箱或具备发送权限。
 
 ```text
 实例/
-├── AGENTS.md · CLAUDE.md · GEMINI.md
+├── AGENTS.md · CLAUDE.md · GEMINI.md · MUSE.md · GROKBOT.md
 ├── os/                 控制塔
 │   ├── kernel/         frontdoor.md 是唯一前门正本
-│   ├── skills/         技能正本，三引擎链接或复制读取
+│   ├── skills/         技能正本，五家引擎按各自入口链接、复制或镜像读取
 │   ├── bin/ · tests/   工具与自检
 │   ├── memory/         画像、纠正卡、承诺、回放记录
 │   ├── state/          主表.md：主线、待办、决定一张表
@@ -33,7 +41,7 @@ python3 install/setup.py --target ~/my-trade-os
 python3 install/setup.py --answers examples/trade-answers.example.json --target ~/my-trade-os
 ```
 
-默认引擎为 claude＋codex，可选 gemini。问答后生成流程卡：产品、市场、渠道、贸易术语、付款、样品、团队人数和成交阶段。未确认的商业字段不能当成承诺。定时任务默认关闭，只有 macOS 支持；启用会安装每日早报、备份提醒与每周纠正复盘三个 launchd 任务，日志在 `os/state/`。备份提醒不会代做备份。
+默认配置 Claude、Codex、Gemini、Muse、Grok 五家，主人可取消不用的；Cursor 可选。Grok 分两种形态：命令行形态读 `AGENTS.md` 与 `.claude/skills`，App/bot 形态读 `GROKBOT.md` 与云端镜像。问答后生成流程卡：产品、市场、渠道、贸易术语、付款、样品、团队人数和成交阶段。未确认的商业字段不能当成承诺。定时任务默认关闭，只有 macOS 支持；启用会安装每日早报、备份提醒与每周纠正复盘三个 launchd 任务，日志在 `os/state/`。备份提醒不会代做备份。
 
 升级使用同一安装包：
 
@@ -81,9 +89,9 @@ python3 -B tests/verify_upgrade.py
 
 本地为唯一正本，Muse 为工作副本；没有电脑可使用「试用模式：云端暂为正本」。复制下面这段给 Muse：
 
-> 用 GitHub 连接器克隆我提供的本仓到云电脑，按安装问答生成 answers.json，engines 含 muse；运行 `python3 install/setup.py --answers answers.json --target ~/trade-os`。已有电脑选 muse_role: cloud-copy，否则 cloud-only；muse_channel 默认 none，启用桥优先 github，muse_can_read_prices 默认否。在实例运行 `python3 os/bin/muse_setup.py render`，把生成的 Soul、Memory、动态指令三段全文写进设置，再从设置回显到同名三文件，运行 `python3 os/bin/muse_setup.py status --echo-dir <回显目录>` 核对 hash。按 os/muse/cron.md 建我确认的建议任务并回读任务 ID；缺能力如实报告。完成后跟我说「开始上手」。
+> 用 GitHub 连接器克隆我提供的本仓到云电脑，按安装问答生成 answers.json，engines 含 muse；运行 `python3 install/setup.py --answers answers.json --target ~/trade-os`。已有电脑选 `muse_role: cloud-copy`（同步通道 `muse_channel` 必须选 `github` 或 `folder`），否则 `cloud-only`（试用模式可先选 `none`）；`muse_can_read_prices` 默认否。在实例运行 `python3 os/bin/muse_setup.py render`，把生成的 Soul、Memory、动态指令三段全文写进设置，再从设置回显到同名三文件，运行 `python3 os/bin/muse_setup.py status --echo-dir <回显目录>` 核对 hash。按 os/muse/cron.md 建我确认的建议任务并回读任务 ID；缺能力如实报告。完成后跟我说「开始上手」。
 
-给本地 Claude Code / Codex：
+给本地引擎（Claude Code / Codex / Gemini / Grok 命令行）：
 
 > 在本仓运行 `python3 install/setup.py --answers answers.json --target ~/trade-os`，问答填写我的真实情况，engines 含本地引擎与 muse，muse_role 为 local。按 docs/MUSE-INSTALL.md 建私有镜像与收件通道，先验证再带我「开始上手」。
 

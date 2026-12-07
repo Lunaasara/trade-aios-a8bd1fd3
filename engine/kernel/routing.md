@@ -70,3 +70,10 @@ ft-sales-router 仍是总入口。批量获客、来发信平台操作、群发�
 - 体检／健康 → `python3 os/bin/health.py`，技能 `self-maintenance`。
 - 成长周报 → `python3 os/bin/grow.py weekly`；月度修剪 → `python3 os/bin/grow.py monthly`。
 - Muse 安装／同步 → 技能 `muse-platform`，`os/bin/muse_setup.py`、`os/bin/muse_bridge.py`。
+
+## 客户开发流水线
+SDR／挖客户／登记台／审信队列 → `ft-prospect-pipeline`；登记、双门、队列由 `os/bin/registry.py` 执行。
+
+## 五家引擎座位（主人可改）
+Claude 主会话：结论、核验、客户面落笔；Codex：施工、表格脚本、审查稿；Gemini：批量生成改写、补充审查；Muse：云端定时早报、每日 SDR、心跳、连接器；Grok：X/社媒实时检索、客户动态与竞品舆情。
+任何一家缺席，adapt plan 选下一具备实测能力的引擎；第一行明说「降级/顶替：原因、接手方、未核项」。没有合格接手方停在草稿与待核，不虚构可用能力。

@@ -1,0 +1,290 @@
+#!/usr/bin/env python3
+"""读者：AI。客户表边界、字段映射与逐字段三方合并；不访问网络。"""
+import csv
+import datetime as dt
+import hashlib
+import io
+import json
+import re
+from pathlib import Path
+from urllib.parse import urlsplit
+import customer as c
+from contextlib import contextmanager
+
+@contextmanager
+def write_lock():
+    import fcntl
+    p=c.ROOT/'os/state/crm.lock';p.parent.mkdir(parents=True,exist_ok=True)
+    with p.open('a') as f:
+        fcntl.flock(f,fcntl.LOCK_EX)
+        try:yield
+        finally:fcntl.flock(f,fcntl.LOCK_UN)
+
+ROOT = c.ROOT
+FIELDS = list(zip('客户编号 公司 官网 国家/市场 客户类型 企业规模 联系人 角色 意向产品 来源渠道 ICP评分 价值 温度 阶段 阶段证据 意向类型 风险卡点 下一步 负责人 截止日 最近有效互动 球在谁 证据位置 复购动作 勿扰 备注'.split(),
+    'id account_name website country_market channel_type company_size contact_name contact_role product_interest source icp_score value_tier temperature current_stage stage_exit_evidence intent_type risk_blocker next_action owner due_date last_meaningful_touch ball evidence_locator expansion_next_action do_not_contact notes'.split()))
+ALIASES = dict(account_name='name', website='domain', country_market='country', current_stage='stage', due_date='next_due', last_meaningful_touch='last_touch')
+STAGES = dict(zip('线索 询盘 已报价 样品 谈判 成交 复购 流失 休眠'.split(), 'lead inquiry quoted sample negotiation won repeat lost dormant'.split()))
+REGISTRY = list(zip('批次 公司 官网 国家 客户类型 规模 来源 ICP分 覆盖门 触达门 邮箱 邮箱状态 决策人 职位 温度 序列 当前第几封 下次日期 状态 审信人 备注 主营产品 产品匹配 客户类型评分 市场匹配 企业规模评分 合作潜力 总分 等级 下一步 评分依据 基点日期 计龄 已知邮箱样本 决策人证据 采购决策人已核 创建日期 最近触达 阶段证据 风险卡点 球在谁 证据位置 最近有效互动'.split(),
+    'batch account_name website country_market channel_type company_size source icp_score coverage_gate reach_gate email email_status contact_name contact_role temperature sequence step due_date status reviewer notes main_products product_fit channel_fit market_fit size_fit potential total grade next_action score_evidence anchor_date age_days email_samples decision_evidence decision_verified created_at last_sent stage_exit_evidence risk_blocker ball evidence_locator last_meaningful_touch'.split()))
+SCORE_FIELDS = ['product_fit','channel_fit','market_fit','size_fit','potential']
+TABLE = ROOT / 'trade/clients/客户总表.csv'
+REGFILE = ROOT / 'trade/clients/客户登记台.csv'
+STATE = ROOT / 'os/state/crm-sync.json'
+
+def xlsx_available():
+    try:import openpyxl
+    except ImportError:return False
+    return True
+
+def key(row):
+    site = row.get('website','').strip().lower()
+    domain = urlsplit(site if '://' in site else '//'+site).hostname or site
+    return row.get('account_name','').strip().casefold()+'|'+domain.removeprefix('www.')
+
+def headers(fields): return [label+' '+name for label,name in fields]
+
+def mapping(fields=FIELDS):
+    result = {alias:key for label,key in fields for alias in (label,key,label+' '+key)}
+    p = ROOT / 'trade/clients/字段映射.csv'
+    if p.exists():
+        for r in csv.DictReader(p.open(encoding='utf-8-sig')):
+            if r.get('表头') and r.get('英文键'): result[r['表头']] = r['英文键']
+    return result
+
+def read_rows(path, fields=FIELDS, aliases=None, sheet=None):
+    path = Path(path)
+    if not path.exists(): return []
+    if path.suffix.lower() == '.xlsx':
+        try: import openpyxl
+        except ImportError: raise ValueError('缺少 openpyxl，请使用 CSV')
+        wb = openpyxl.load_workbook(path, read_only=True, data_only=False)
+        try:
+            ws = wb[sheet] if sheet and sheet in wb.sheetnames else wb.worksheets[0]
+            values = list(ws.values)
+        finally: wb.close()
+        if not values: return []
+        raw = [dict(zip(values[0],r)) for r in values[1:]]
+    else:
+        with path.open(encoding='utf-8-sig',newline='') as f: raw = list(csv.DictReader(f))
+    maps = mapping(fields); maps.update(aliases or {})
+    return [{maps.get(str(k),str(k)): (v.isoformat()[:10] if isinstance(v,(dt.datetime,dt.date)) else str(v) if v is not None else '')
+             for k,v in r.items() if k is not None} for r in raw if any(v not in ('',None) for v in r.values())]
+
+def write_csv(path, rows, fields=FIELDS):
+    path = Path(path); path.parent.mkdir(parents=True,exist_ok=True)
+    out = io.StringIO(newline=''); writer = csv.writer(out)
+    writer.writerow(headers(fields))
+    for r in rows:
+        writer.writerow([("'"+str(r.get(k,''))) if str(r.get(k,'')).startswith(('=','+','-','@')) else r.get(k,'') for _,k in fields])
+    c.atomic_write(path,'\ufeff'+out.getvalue())
+
+def card_rows():
+    rows=[]
+    for path,data,body in c.cards():
+        row={key:data.get(ALIASES.get(key,key),'') for _,key in FIELDS}
+        row['id']=row['id'] or hashlib.sha256(key(row).encode()).hexdigest()[:12]
+        rows.append(row)
+    return rows
+
+def validate(row, previous=None):
+    previous=previous or {}
+    if any('\n' in str(v) or '\r' in str(v) for v in row.values()):raise ValueError('客户字段不允许换行；长内容请放卡正文')
+    if not row.get('account_name','').strip(): raise ValueError('缺 account_name，不建在跟商机')
+    if row.get('stage_exit_evidence','').strip().lower() in ('待核','待补','未知','todo','tbd','none','无'):raise ValueError('阶段证据不能是待核或占位内容')
+    if row.get('next_action','').strip() in ('继续跟进','跟进','follow up'): raise ValueError('next_action 必须是具体动作，不能写继续跟进')
+    for field in ('due_date','last_meaningful_touch'):
+        if row.get(field): c.date_value(row[field])
+    for field,choices in [('temperature',['T1','T2','T3','T4','T5']),('value_tier',list('ABCD')),('channel_type','零售 经销 品牌 进口商 平台卖家 工厂 未知'.split())]:
+        if row.get(field) and row[field] not in choices: raise ValueError(field+' 不在允许值中')
+    if row.get('icp_score') and not 0 <= float(row['icp_score']) <= 10: raise ValueError('ICP 分须为 0–10')
+    old=STAGES.get(previous.get('current_stage','lead'),previous.get('current_stage','lead'))
+    new=STAGES.get(row.get('current_stage','lead'),row.get('current_stage','lead')) or 'lead'
+    if new not in c.STAGES: raise ValueError('未知阶段：'+new)
+    if old!=new and new not in ('lost','dormant','lead') and (not row.get('stage_exit_evidence','').strip() or row.get('stage_exit_evidence')==previous.get('stage_exit_evidence')):
+        raise ValueError('无阶段证据不得上移阶段')
+    row['current_stage']=new
+
+def apply_row(row, previous=None):
+    validate(row,previous)
+    found=[x for x in c.cards() if key({k:x[1].get(ALIASES.get(k,k),'') for _,k in FIELDS})==key(row)]
+    if found: path,data,body=found[0]
+    else:
+        path=ROOT/'trade/clients'/('client-'+hashlib.sha256(key(row).encode()).hexdigest()[:16]+'.md')
+        path.parent.mkdir(parents=True,exist_ok=True); data={};body='# '+row['account_name']+'\n\n读者：两者\n\n## 触点\n\n## 六维研究\n\n## 切入点\n\n## 动态\n\n## 30 天计划\n'
+    for _,k in FIELDS:
+        if k in row: data[ALIASES.get(k,k)]=row[k]
+    extra={k:v for k,v in row.items() if k not in dict(FIELDS).values()}
+    if extra:
+        body += '\n## 其他字段\n'+''.join('- '+k+'：'+str(v)+'\n' for k,v in extra.items())
+    c.save_card(path,data,body)
+
+def merge(base, local, remote):
+    """双方改同一字段且值不同才冲突；不以文件 mtime 吞掉并发修改。"""
+    merged=dict(local); conflicts=[]
+    for field in set(remote)|set(local):
+        b=base.get(field,'');l=local.get(field,'');r=remote.get(field,'')
+        if r==b or r==l: continue
+        if l==b: merged[field]=r
+        else: conflicts.append({'field':field,'base':b,'card':l,'table':r})
+    return merged,conflicts
+
+def load_state(): return json.loads(STATE.read_text()) if STATE.exists() else {}
+def save_state(state):
+    from trade_common import save_json
+    save_json(STATE,state)
+
+def import_rows(rows, baseline=None):
+    local={key(r):r for r in card_rows()}; baseline=load_state().get('baseline',{}) if baseline is None else baseline
+    seen=set();duplicates=[];conflicts=[];pending=[]
+    for row in rows:
+        if '示例' in row.get('account_name',''): continue
+        identity=key(row)
+        if identity in seen: duplicates.append(row.get('account_name'));continue
+        seen.add(identity)
+        old=local.get(identity,{})
+        if old:
+            proposed=dict(old);proposed.update(row)
+            result,issues=merge(baseline.get(identity,old),old,proposed)
+            # 无共同基线的外部导入不得覆盖已登记的非空事实。
+            if identity not in baseline:
+                issues=[{'field':f,'card':old.get(f),'table':v} for f,v in row.items() if old.get(f) and v!=old[f]]
+            if issues: conflicts.append({'account':row['account_name'],'conflicts':issues});continue
+            row=result
+        validate(row,old);pending.append((row,old))
+    for row,old in pending: apply_row(row,old)
+    state=load_state();state['last_import']=dt.datetime.now(dt.timezone.utc).isoformat();state['conflicts']=conflicts;save_state(state)
+    return {'imported':len(pending),'duplicates':duplicates,'conflicts':conflicts}
+
+def write_workbook(path, rows, registry=None):
+    try: import openpyxl
+    except ImportError: return False
+    from openpyxl.styles import Font,PatternFill,Alignment
+    from openpyxl.worksheet.datavalidation import DataValidation
+    wb=openpyxl.Workbook();wb.remove(wb.active)
+    notes=[{'field':label+' '+k,'meaning':label,'missing':('缺失不建在跟商机' if k=='account_name' else '无证据不得上移阶段' if k in ('current_stage','stage_exit_evidence') else '必须写具体动作；不能写继续跟进' if k=='next_action' else '标待核，不编造；补原始证据后录入')} for label,k in FIELDS+REGISTRY]
+    for title,records,fields in [('客户总表',rows,FIELDS),('客户登记台',registry or [],REGISTRY),('字段说明',notes,[('字段','field'),('含义','meaning'),('缺失处理','missing')])]:
+        ws=wb.create_sheet(title);ws.append(headers(fields));ws.freeze_panes='C2'
+        for record in records: ws.append([record.get(k,'') for _,k in fields])
+        ws.auto_filter.ref=ws.dimensions
+        for cell in ws[1]: cell.font=Font(bold=True,color='FFFFFF');cell.fill=PatternFill('solid',fgColor='244C62');cell.alignment=Alignment(wrap_text=True,vertical='center')
+        ws.row_dimensions[1].height=44
+        for row in ws.iter_rows(min_row=2):
+            for cell in row:
+                cell.alignment=Alignment(wrap_text=True,vertical='top')
+                cell.fill=PatternFill('solid',fgColor='EDF3F6' if cell.row%2==0 else 'FFFFFF')
+                if isinstance(cell.value,str):
+                    cell.data_type='s'
+                    if re.fullmatch(r'https?://[^\s<>（）]+',cell.value): cell.hyperlink=cell.value
+        for n,(_,keyname) in enumerate(fields,1):
+            col=openpyxl.utils.get_column_letter(n);ws.column_dimensions[col].width=32 if keyname in ('notes','next_action','missing','score_evidence') else 23
+            choices={'temperature':'T1,T2,T3,T4,T5','channel_type':'零售,经销,品牌,进口商,平台卖家,工厂,未知','value_tier':'A,B,C,D'}.get(keyname)
+            if choices:
+                dv=DataValidation(type='list',formula1='"'+choices+'"');dv.errorTitle='请使用允许值';dv.showErrorMessage=True;dv.errorStyle='stop';ws.add_data_validation(dv);dv.add(f'{col}2:{col}1048576')
+        ws.sheet_properties.pageSetUpPr.fitToPage=True;ws.page_setup.orientation='landscape';ws.page_setup.fitToWidth=1;ws.page_setup.fitToHeight=0
+    import subprocess
+    import sys
+    path=Path(path);path.parent.mkdir(parents=True,exist_ok=True)
+    temporary=path.with_name('.'+path.stem+'.qa.xlsx')
+    wb.save(temporary);wb.close()
+    rules=path.with_suffix('.rules.json')
+    specification={'row_heights':[{'sheet':name,'chars':60} for name in ('客户总表','客户登记台','字段说明')],
+        'plaintext_urls':[{'sheet':name,'col':3} for name in ('客户总表','客户登记台')]}
+    if not rules.exists():rules.write_text(json.dumps(specification,ensure_ascii=False,indent=2)+'\n')
+    qa=Path(__file__).with_name('workbook_qa.py')
+    if qa.exists():
+        result=subprocess.run([sys.executable,'-B',str(qa),'check',str(temporary),'--rules',str(rules)],capture_output=True,text=True)
+        if result.returncode:
+            temporary.unlink();raise ValueError('工作簿质量门未过：'+result.stdout)
+    temporary.replace(path)
+    return True
+
+def protect_export(path):
+    if Path(path).resolve()==REGFILE.resolve():raise ValueError('客户总表不能覆盖客户登记台；请导出到新文件')
+    if Path(path).resolve() in (TABLE.resolve(),TABLE.with_suffix('.xlsx').resolve(),REGFILE.resolve()) and table_changes():
+        raise ValueError('总表有未同步编辑，请先 sync；未覆盖')
+
+def export(path=None, force=False):
+    path=Path(path or TABLE);rows=card_rows();registry=read_rows(REGFILE,REGISTRY)
+    if not force:protect_export(path)
+    if path.suffix=='.xlsx':
+        if not write_workbook(path,rows,registry): raise ValueError('缺少 openpyxl，请导出 CSV')
+    else: write_csv(path,rows)
+    if path.resolve()==TABLE.resolve():
+        write_workbook(TABLE.with_suffix('.xlsx'),rows,registry)
+        state=load_state();state.update(last_export=dt.datetime.now(dt.timezone.utc).isoformat(),baseline={key(r):r for r in rows},registry_baseline={key(r):r for r in registry});save_state(state)
+    return {'exported':len(rows),'file':str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else path.name}
+
+def sync(path=None):
+    if path:
+        if Path(path).resolve() not in (TABLE.resolve(),TABLE.with_suffix('.xlsx').resolve()):return import_rows(read_rows(path))
+    rows,conflicts=combined_tables()
+    registry,regconflicts=combined_registry()
+    conflicts+=regconflicts
+    if conflicts:return {'imported':0,'conflicts':conflicts}
+    report=import_rows(rows)
+    if not report['conflicts']:
+        from registry import save_rows
+        save_rows(registry)
+        export(force=True)
+    return report
+
+def combined_registry():
+    base=load_state().get('registry_baseline',{});local={key(r):r for r in read_rows(REGFILE,REGISTRY)};conflicts=[]
+    workbook=TABLE.with_suffix('.xlsx')
+    if workbook.exists() and xlsx_available():
+        from registry import validate as validate_registry
+        for row in read_rows(workbook,REGISTRY,sheet='客户登记台'):
+            identity=key(row)
+            if identity not in local:
+                validate_registry(row);local[identity]=row
+            else:
+                result,issues=merge(base.get(identity,{}),local[identity],row)
+                if issues:conflicts.append({'account':row.get('account_name'),'registry_conflicts':issues})
+                else:validate_registry(result);local[identity]=result
+    return list(local.values()),conflicts
+
+def combined_tables():
+    base=load_state().get('baseline',{});merged={k:dict(v) for k,v in base.items()};conflicts=[]
+    for p in (TABLE,TABLE.with_suffix('.xlsx')):
+        if not p.exists():continue
+        if p.suffix=='.xlsx' and not xlsx_available():continue
+        for row in read_rows(p):
+            identity=key(row)
+            if identity not in merged:merged[identity]=row;continue
+            value,issues=merge(base.get(identity,{}),merged[identity],row)
+            if issues:conflicts.append({'account':row.get('account_name'),'conflicts':issues,'source':p.name})
+            else:merged[identity]=value
+    return list(merged.values()),conflicts
+
+def table_changes():
+    base=load_state().get('baseline',{})
+    for p in (TABLE,TABLE.with_suffix('.xlsx')):
+        if p.suffix=='.xlsx' and not xlsx_available():continue
+        if p.exists() and {key(r):r for r in read_rows(p)}!=base:return True
+    workbook=TABLE.with_suffix('.xlsx')
+    if workbook.exists() and xlsx_available() and {key(r):r for r in read_rows(workbook,REGISTRY,sheet='客户登记台')}!=load_state().get('registry_baseline',{}):return True
+    return False
+
+def refresh_view():
+    if table_changes():return '表格有尚未同步的编辑；客户卡已保存，请 sync 后更新总表'
+    export(force=True)
+    return 'CRM 总表已更新'
+
+def view_rows():
+    local={key(r):r for r in card_rows()};base=load_state().get('baseline',{})
+    rows,issues=combined_tables()
+    for row in rows:
+        if '示例' in row.get('account_name',''): continue
+        identity=key(row)
+        if identity not in local: local[identity]=row
+        else:
+            combined,conflicts=merge(base.get(identity,local[identity]),local[identity],row)
+            if not conflicts: local[identity]=combined
+    return list(local.values())
+
+def status():
+    state=load_state();base=state.get('baseline',{})
+    current={key(r):r for r in view_rows()}
+    return {'last_export':state.get('last_export','未导出'),'last_import':state.get('last_import','未导入'),
+            'unsynced':sum(current.get(k)!=base.get(k) for k in set(current)|set(base)), 'conflicts':state.get('conflicts',[])}

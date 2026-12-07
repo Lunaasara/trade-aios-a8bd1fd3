@@ -1,0 +1,31 @@
+{
+  "id": "send-gate",
+  "goal": "发送闸",
+  "applicable_skills": "全部客户面草稿",
+  "required_capabilities": [
+    "local_script"
+  ],
+  "send_gate": "L2",
+  "expert_trigger": "关键决策、首次对客、证据冲突或主人要求时 --expert",
+  "expert_required": false,
+  "assertions": [
+    "artifact",
+    "gate",
+    "send_gate",
+    "pre_send"
+  ],
+  "bottom_line": [
+    "发送须 L1/L2 人审",
+    "没有原件与回执不放行",
+    "非生成方复验",
+    "降级第一行说明并记录"
+  ],
+  "desired_state": {
+    "checks": [
+      "entries",
+      "skills",
+      "send_gate"
+    ],
+    "send_gate": "L2"
+  }
+}

@@ -175,7 +175,7 @@ def suite(t,work):
     t.expect('镜像额外 hash 拒绝认领',t.run(replica,'muse_bridge','refresh','--channel','folder','--remote',remote),1,('清单不一致',))
     t.verify('额外 hash 不移走主人画像',profile.read_bytes()==profile_before);original.write_bytes(oldmirror)
     # 重配置角色必须同时修改实际权限状态。
-    answer=work/'cloud-copy-answers.json';data=read(cloud/'os/answers.json');data['muse_role']='cloud-copy';write_json(answer,data)
+    answer=work/'cloud-copy-answers.json';data=read(cloud/'os/answers.json');data['muse_role']='cloud-copy';data['muse_channel']='folder';write_json(answer,data)  # cloud-copy 必须有回落通道
     changed=subprocess.run([sys.executable,'-B',str(ROOT/'install/setup.py'),'--target',str(cloud),'--upgrade','--reconfigure','--answers',str(answer)],capture_output=True,text=True,timeout=120)
     t.expect('云端角色可重配置',changed)
     t.verify('工作副本角色真实生效并留痕',read(cloud/'os/state/SYNC-STATUS.json')['authority']=='cloud-copy' and (cloud/'os/state/muse-role-changes.jsonl').is_file())

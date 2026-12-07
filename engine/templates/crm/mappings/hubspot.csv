@@ -1,0 +1,52 @@
+key,column,type,说明
+id,id,text,主人可改；阶段保留证据
+account_name,Company name,text,主人可改；阶段保留证据
+website,Company domain name,text,主人可改；阶段保留证据
+country_market,Country/Region,text,主人可改；阶段保留证据
+channel_type,channel_type,text,主人可改；阶段保留证据
+company_size,company_size,text,主人可改；阶段保留证据
+contact_name,Contact name,text,主人可改；阶段保留证据
+contact_role,Job title,text,主人可改；阶段保留证据
+product_interest,product_interest,text,主人可改；阶段保留证据
+source,source,text,主人可改；阶段保留证据
+icp_score,icp_score,number,主人可改；阶段保留证据
+value_tier,value_tier,text,主人可改；阶段保留证据
+temperature,temperature,text,主人可改；阶段保留证据
+current_stage,current_stage,text,主人可改；阶段保留证据
+stage_exit_evidence,stage_exit_evidence,text,主人可改；阶段保留证据
+intent_type,intent_type,text,主人可改；阶段保留证据
+risk_blocker,risk_blocker,text,主人可改；阶段保留证据
+next_action,Next step,text,主人可改；阶段保留证据
+owner,owner,text,主人可改；阶段保留证据
+due_date,due_date,date,主人可改；阶段保留证据
+last_meaningful_touch,last_meaningful_touch,date,主人可改；阶段保留证据
+ball,ball,text,主人可改；阶段保留证据
+evidence_locator,evidence_locator,text,主人可改；阶段保留证据
+expansion_next_action,expansion_next_action,text,主人可改；阶段保留证据
+do_not_contact,do_not_contact,text,主人可改；阶段保留证据
+notes,notes,text,主人可改；阶段保留证据
+batch,batch,text,主人可改；阶段保留证据
+coverage_gate,coverage_gate,text,主人可改；阶段保留证据
+reach_gate,reach_gate,text,主人可改；阶段保留证据
+email,email,text,主人可改；阶段保留证据
+email_status,email_status,text,主人可改；阶段保留证据
+sequence,sequence,text,主人可改；阶段保留证据
+step,step,number,主人可改；阶段保留证据
+status,status,text,主人可改；阶段保留证据
+reviewer,reviewer,text,主人可改；阶段保留证据
+main_products,main_products,text,主人可改；阶段保留证据
+product_fit,product_fit,text,主人可改；阶段保留证据
+channel_fit,channel_fit,text,主人可改；阶段保留证据
+market_fit,market_fit,text,主人可改；阶段保留证据
+size_fit,size_fit,text,主人可改；阶段保留证据
+potential,potential,text,主人可改；阶段保留证据
+total,total,number,主人可改；阶段保留证据
+grade,grade,text,主人可改；阶段保留证据
+score_evidence,score_evidence,text,主人可改；阶段保留证据
+anchor_date,anchor_date,date,主人可改；阶段保留证据
+age_days,age_days,text,主人可改；阶段保留证据
+email_samples,email_samples,text,主人可改；阶段保留证据
+decision_evidence,decision_evidence,text,主人可改；阶段保留证据
+decision_verified,decision_verified,text,主人可改；阶段保留证据
+created_at,created_at,text,主人可改；阶段保留证据
+last_sent,last_sent,text,主人可改；阶段保留证据

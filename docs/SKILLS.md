@@ -1,6 +1,6 @@
 # 技能与工具总览
 
-**结论：这套系统一共有 46 个技能和 23 个后台小工具，覆盖外贸从找客户到复购的全流程。**
+**结论：这套系统一共有 47 个技能和 39 个后台小工具，覆盖外贸从找客户到复购的全流程。**
 
 你不需要背技能名字。平时在对话里用大白话吩咐，系统总入口会自动派最合适的技能干活。
 
@@ -113,7 +113,7 @@
 
 ## 四、`os/bin` 后台小工具（Python 脚本）
 
-这是放在 `os/bin/` 目录下的 16 个本地工具（本表列基础 6 件，其余见 v0.2 工具表）（仅在 macOS 实测，Windows 未实测）。平时 AI 会在合适的时候自动跑它们，你也可以自己在命令行里直接跑。
+后台工具的实算数量见页首，完整用途见架构与 CRM 文档。平时 AI 会在合适的时候自动跑它们，你也可以自己在命令行里直接跑。
 
 | 工具名 | 干什么与怎么用 |
 |---|---|
@@ -140,7 +140,7 @@
 |---|---|
 | organize.py scan/apply/undo | 六格与待定分类；默认复制；主人确认 CSV；移动和撤销不删除原件 |
 | profile_extract.py | 从文本抽型号、品名、起订量、交期候选，正式档案不改 |
-| sync_engines.py generate/check/skills | 单一前门生成、逐字核验、三引擎技能链接/复制与指纹 |
+| sync_engines.py generate/check/skills | 单一前门生成、逐字核验、默认五家引擎（Claude、Codex、Gemini、Muse、Grok；Grok 分命令行与 App/bot 两种形态）入口与技能链接/复制指纹 |
 | inbox.py add/list/accept/reject | 有来源与时间的投递、确认入库、拒绝理由及回执 |
 | kb_lookup.py | 全 Markdown 知识与纠正卡词频＋标题加权检索，支持证据哈希 |
 | kb_check.py | 断链、元数据结构、可选严格 frontmatter、占位和自定义泄漏词检查 |
@@ -171,3 +171,8 @@ PI JSON 示例（纯虚构，必须另有对应已批价目行；配置须与价
 | vendor | 2 | `laifaxin-leadgen`、`b2b-platforms` |
 
 0.3.0-trade：muse-platform 承接安装、同步、开工门与训练；self-maintenance 承接 health.py 和 grow.py。专家层见 os/profile/expert-map.md，客户稿仍需独立审查。
+
+- `ft-prospect-pipeline`：AI 客户开发八步流水线，ICP→研究→草稿→监控。
+
+## 本轮补强工具
+客户总表：customer export/import/sync；SDR：registry list/add/update/gate/queue/stats；节奏：cadence_check；监控：watch plan/record；落地适配：crm_adapter；工作簿：workbook_qa；五引擎：engine_setup/engine_gate/cloud_bridge/engine_status；跨引擎契约：adapt plan/verify/record/score。

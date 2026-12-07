@@ -61,6 +61,11 @@ def main():
         '心跳：'+str(hb.get('received_at',hb.get('time','未收到')))+'；自报内容待核',
         '备份：'+('每周导出已到期' if sync['backup_due'] else '按计划核实导出回执')]))
     content+=section('成长曲线',curve())
+    from crm_store import status as crm_status
+    crm=crm_status()
+    content+=section('CRM 同步状态',listing(['上次导出：'+crm['last_export'],'上次导入：'+crm['last_import'],'未同步条数：'+str(crm['unsynced']),'待裁冲突：'+str(len(crm['conflicts']))]))
+    from engine_status import statuses
+    content+=section('五家引擎状态',listing([r['engine']+' · '+{'grey':'未启用','red':'红灯','yellow':'黄灯待核','green':'绿灯'}[r['color']]+' · '+r['setup']+' · '+r['heartbeat']+' · '+r['capability_status'] for r in statuses()]))
     page='''<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>外贸工作台</title><style>
 body{font:16px/1.7 system-ui,sans-serif;margin:auto;padding:18px;max-width:860px;background:#f2f5f4;color:#183333}h1{font-size:28px}h2{font-size:20px}section{background:white;border:1px solid #dce5e1;border-radius:14px;margin:16px 0;padding:18px}li{overflow-wrap:anywhere;margin:8px 0}.score{font-size:34px;margin:8px 0}.green{color:#126a43}.yellow{color:#805600}.red{color:#b22d27}details{font-size:14px;color:#536965}svg{display:block;width:100%;height:auto}table{width:100%;text-align:left;border-collapse:collapse}td,th{padding:6px;border-bottom:1px solid #ddd}@media(max-width:480px){body{padding:10px}section{padding:14px}ul{padding-left:20px}}
 </style></head><body><h1>外贸工作台</h1><p>'''+dt.date.today().isoformat()+' · 本地快照 · 草稿由主人决定发送</p>'+content+'</body></html>'

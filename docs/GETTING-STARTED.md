@@ -1,6 +1,6 @@
 # 开始使用（读者：两者）
 
-1. 用 Python 3.9+ 运行 `python3 install/setup.py --target ~/my-trade-os`。默认 Claude＋Codex，可加 Gemini。回答产品、市场、渠道、付款、样品和团队情况，定时默认不启用。
+1. 用 Python 3.9+ 运行 `python3 install/setup.py --target ~/my-trade-os`。默认配置 Claude、Codex、Gemini、Muse、Grok 五家（主人可取消不用的；Cursor 可选；Grok 分命令行与 App/bot 两种形态：命令行读 `AGENTS.md` 与 `.claude/skills`，App/bot 读 `GROKBOT.md` 与云端镜像）。回答产品、市场、渠道、付款、样品和团队情况，定时默认不启用。
 2. 打开实例，让 AI 读根目录前门与 `trade/流程卡.md`、`os/memory/profile.md`。缺项先按安全默认处理并提醒补；未确认的数字与付款条件不对客承诺。
 3. 用 intake 的 `python3 os/bin/organize.py scan "<旧文件夹>"` 扫描旧文件夹。先看 CSV 建议，确认后标 `confirmed=yes`，再运行 `python3 os/bin/organize.py apply "<确认后的CSV>"`。默认复制；日志支持 `python3 os/bin/organize.py undo "<日志>"`。运行 `python3 os/bin/profile_extract.py` 产候选草稿，主人确认后才写正式公司档案。
 4. 档案最低补产品、型号、起订量、交期区间。报价另核已批准有效价目；银行与主体不能从示例补。

@@ -234,7 +234,8 @@ def due_promises(today, excluded):
 
 def today_items(stale_days=7):
     today = dt.date.today()
-    all_cards = cards()
+    from crm_store import view_rows, ALIASES
+    all_cards = [(None, {ALIASES.get(k,k):v for k,v in row.items()}, '') for row in view_rows()]
     excluded = {data['name'].casefold() for _, data, _ in all_cards
                 if data.get('do_not_contact', '').lower() == 'yes' or data.get('stage') == 'lost'}
     followups = []
@@ -286,6 +287,20 @@ def main(argv=None):
     log.add_argument('--stage', choices=STAGES)
     log.add_argument('--next', dest='next_action', type=single_line)
     log.add_argument('--due', type=date_value)
+    log.add_argument('--evidence', type=single_line, help='阶段上移证据')
+    update = sub.add_parser('update', help='更新客户字段；不冒充真实触点')
+    update.add_argument('name', type=single_line)
+    update.add_argument('--set', action='append', default=[], metavar='KEY=VALUE')
+    update.add_argument('--evidence', type=single_line)
+    exp = sub.add_parser('export', help='导出客户总表 CSV/XLSX')
+    exp.add_argument('--out')
+    imp = sub.add_parser('import', help='按表头映射导入；未知列保留')
+    imp.add_argument('file')
+    sync = sub.add_parser('sync', help='按共同基线双向同步，冲突留待裁')
+    sync.add_argument('--file')
+    plan = sub.add_parser('plan', help='生成常规 30 天草稿计划与承诺')
+    plan.add_argument('name', type=single_line)
+    plan.add_argument('--start',type=date_value,required=True)
     note = sub.add_parser('note', help='仅追加内部工作记录，不更新真实触点')
     note.add_argument('name', type=single_line)
     note.add_argument('text', type=single_line)
@@ -298,6 +313,11 @@ def main(argv=None):
     sub.add_parser('list', help='列出客户卡')
     a = parser.parse_args(argv)
     try:
+        if a.cmd in ('export','import','sync'):
+            import crm_store, json
+            result = crm_store.export(a.out) if a.cmd=='export' else crm_store.import_rows(crm_store.read_rows(a.file)) if a.cmd=='import' else crm_store.sync(a.file)
+            print(json.dumps(result,ensure_ascii=False,indent=2))
+            return int(bool(result.get('conflicts')))
         if a.cmd == 'new':
             if any(c[1]['name'].casefold() == a.name.casefold() for c in cards()):
                 raise ValueError('同名客户卡已存在，请用 show 查看')
@@ -309,7 +329,7 @@ def main(argv=None):
             data = dict.fromkeys(FIELDS, '')
             data.update(name=a.name, domain=(a.domain or '').lower(), country=a.country or '', channel=a.channel or '',
                         stage='lead', ball='them', do_not_contact='no')
-            save_card(path, data, '# ' + a.name + '\n\n读者：两者\n\n## 触点\n')
+            save_card(path, data, '# ' + a.name + '\n\n读者：两者\n\n## 触点\n\n## 六维研究\n\n## 切入点\n\n## 动态\n\n## 30 天计划\n')
             print('已建客户卡：' + a.name)
         elif a.cmd == 'list':
             rows = cards()
@@ -324,11 +344,33 @@ def main(argv=None):
                 print(path.read_text(encoding='utf-8'), end='')
                 return 0
             if a.cmd == 'log':
+                is_first_touch=not data.get('last_touch')
+                from crm_store import validate, FIELDS as CRM_FIELDS, ALIASES
+                old = {k:data.get(ALIASES.get(k,k),'') for _,k in CRM_FIELDS}
+                candidate = dict(old)
+                candidate.update(current_stage=a.stage or data.get('stage','lead'), next_action=a.next_action or data.get('next_action',''))
+                if a.stage and a.stage != data.get('stage'): candidate['stage_exit_evidence']=a.evidence or ''
+                validate(candidate,old)
+                if a.evidence: data['stage_exit_evidence']=a.evidence
                 data['last_touch'] = dt.date.today().isoformat()
                 for arg, key in [('ball', 'ball'), ('stage', 'stage'), ('next_action', 'next_action'), ('due', 'next_due')]:
                     if getattr(a, arg) is not None:
                         data[key] = getattr(a, arg)
                 body = add_touch(body, a.ch, a.text)
+            elif a.cmd == 'update':
+                from crm_store import validate, FIELDS as CRM_FIELDS, ALIASES
+                old = {k:data.get(ALIASES.get(k,k),'') for _,k in CRM_FIELDS}
+                row = dict(old)
+                for pair in a.set:
+                    if '=' not in pair: raise ValueError('--set 需为 KEY=VALUE')
+                    k,v=pair.split('=',1)
+                    if k not in row: raise ValueError('未知字段：'+k)
+                    if '\n' in v or '\r' in v: raise ValueError('字段不允许换行')
+                    row[k]=v
+                if row.get('current_stage')!=old.get('current_stage'): row['stage_exit_evidence']=a.evidence or ''
+                elif a.evidence: row['stage_exit_evidence']=a.evidence
+                validate(row,old)
+                data.update({ALIASES.get(k,k):v for k,v in row.items()})
             elif a.cmd == 'note':
                 lines = body.rstrip().splitlines()
                 heading = '## 工作记录'
@@ -342,10 +384,26 @@ def main(argv=None):
                 save_promise(path, data, body, a.text, a.due)
                 print('已记录承诺并更新客户卡：' + data['name'])
                 return 0
+            elif a.cmd == 'plan':
+                if '## 30 天计划\n- ' in body: raise ValueError('已有计划，先核对原计划，不重复追加承诺')
+                anchor=dt.date.fromisoformat(a.start)
+                items=[(1,'准备首次开发草稿交人审'),(5,'补充新价值材料交人审'),(12,'核实案例并准备分享草稿'),(21,'准备机会确认问题交人审'),(30,'复盘阶段证据并更新策略')]
+                rows=[((anchor+dt.timedelta(days=n-1)).isoformat(),text) for n,text in items]
+                body=body.replace('## 30 天计划','## 30 天计划\n'+''.join('- '+due+'｜'+text+'｜待执行\n' for due,text in rows))
+                for due,text in rows: append_promise(data['name'],text,due)
+                data.update(next_action=rows[0][1],next_due=rows[0][0])
             elif a.cmd == 'stop':
                 data['do_not_contact'] = 'yes'
+                import crm_store
+                registry=crm_store.read_rows(crm_store.REGFILE,crm_store.REGISTRY)
+                for row in registry:
+                    if row.get('account_name','').casefold()==data['name'].casefold():row['status']='勿扰'
+                if registry:crm_store.write_csv(crm_store.REGFILE,registry,crm_store.REGISTRY)
                 body = add_touch(body, 'other', '已标记停止联系（内部记录，不计真实触达）')
             save_card(path, data, body)
+            if a.cmd=='log':
+                from cadence_check import record_touch
+                record_touch(data['name'],data.get('email',''),new=is_first_touch,evidence=a.text,channel=a.ch)
             print('已更新客户卡：' + data['name'])
         return 0
     except (ValueError, OSError, UnicodeError) as exc:
@@ -355,4 +413,10 @@ def main(argv=None):
 
 
 if __name__ == '__main__':
+    from crm_store import write_lock, refresh_view
+    if len(sys.argv)>1 and sys.argv[1] in ('new','log','update','promise','plan','stop','import','sync','note','export'):
+        with write_lock():
+            result=main()
+            if result==0 and sys.argv[1] not in ('note','export'): print(refresh_view())
+        sys.exit(result)
     sys.exit(main())

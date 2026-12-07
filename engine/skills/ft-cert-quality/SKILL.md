@@ -27,6 +27,9 @@ description: 用于外贸市场准入认证核验、锂电与危险品运输合�
 
 ## 开工先做
 
+先 `python3 os/bin/adapt.py plan --contract delivery --engine <自己>`，按输出变体执行；交付前 `python3 os/bin/adapt.py verify --contract delivery --evidence <证据文件>`。上专家触发加 --expert，取本引擎可用的独立调用方法。
+
+
 开工须执行 `os/kernel/trade-rules.md` 第一节第 4 条「知识与自适配反射」（第四反射）：必读 `trade/流程卡.md` 与 `os/memory/profile.md`；必跑 `python3 os/bin/kb_lookup.py "<场景词>" --layer all -n 5` 并阅读命中材料；命中 `os/kernel/routing.md`「上专家触发总表」任一条，必须先走 `shang-zhuanjia` 再出结果。无命中如实记录，不得省略检索。
 
 先读 `trade/流程卡.md` 与 `os/memory/profile.md`，按主人渠道、市场、付款习惯调整做法；流程卡缺项时用安全默认并在交付末尾提示补，未确认的付款、价格、交期不作对客承诺。
@@ -128,3 +131,6 @@ description: 用于外贸市场准入认证核验、锂电与危险品运输合�
 - 出现客诉、退货、质量索赔或 8D 整改交涉 → 交 `ft-claims-aftersales`。
 - 重大合规承诺、首封重要客户及争议回复终稿 → 交 `red-team` 独立审查；复杂多国准入架构推演 → 交 `shang-zhuanjia`；真实审厂与验货复盘沉淀 → 交 `casebook`。
 - 真实对客触点落地后 → 通过 `python3 os/bin/customer.py log "<客户名>" "已确认真实沟通" --ch email` / `promise` 同步更新 `ft-crm-system` 客户档案。
+
+## 交接：写回 CRM 总表
+所有已确认进展用 `python3 os/bin/customer.py update "<客户名>" --set current_stage=<阶段> --evidence "<本次阶段证据>" --set next_action="<具体动作>" --set due_date=<YYYY-MM-DD> --set ball=<us或them> --set risk_blocker="<风险>" --set evidence_locator="<证据位置>"`；真实互动用 customer.py log 并记录 last_meaningful_touch。开发登记用 registry.py update。阶段＝线索→询盘→已报价→样品→谈判→成交→复购，另有流失/休眠；无阶段证据拒绝上移。草稿阶段只 customer.py note，不更新阶段或真实互动。技能不得直接改表格文件；脚本负责客户卡、总表与同步冲突。

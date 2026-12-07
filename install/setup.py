@@ -64,6 +64,7 @@ QUESTIONS = [
     ("style", "你喜欢的回复风格（例：结论先行、短句、少客套）", "结论先行，短句，先人话后细节", False),
     ("engines", "你在哪个 App 里用 AI（逗号分隔，可选 " + "、".join(ENGINE_BY_ID) + "；claude 也可以填中文叫法「克劳德」；只在手机上用的一般填 muse）", DEFAULT_ENGINES_STR, True),
     ("muse_channel", "Muse 同步通道（github/folder/device/none）", "none", False),
+    ("crm_target", "客户总表落地（excel/csv/feishu/gsheets/own_crm）", "excel", False),
     ("muse_can_read_prices", "允许 Muse 读取 price-tiers 价目？是/否", "否", False),
     ("muse_role", "实例角色（auto/local/cloud-copy/cloud-only）", "auto", False),
     ("red_lines", "你的红线，用分号隔开（例：不代发邮件；不编数字）", "不代我发送任何消息；不编造数字和案例", True),
@@ -385,8 +386,13 @@ def _check(key: str, val: str, data: dict):
         return val, "只可填 L0+L2、L0+L1+L2 或 L2-only"
     if key == "muse_channel" and val not in ("github", "folder", "device", "none"):
         return val, "只可填 github/folder/device/none"
-    if key == "muse_role" and val not in ("auto", "local", "cloud-copy", "cloud-only"):
-        return val, "只可填 auto/local/cloud-copy/cloud-only"
+    if key == "muse_role":
+        if val not in ("auto", "local", "cloud-copy", "cloud-only"):
+            return val, "只可填 auto/local/cloud-copy/cloud-only"
+        if val == "cloud-copy" and data.get("muse_channel") == "none":
+            return val, "muse_role=cloud-copy（电脑为正本）时 muse_channel 不能为 none，请选 github 或 folder（只有 cloud-only 可为 none）"
+    if key == 'crm_target' and val not in ('excel','csv','feishu','gsheets','own_crm'):
+        return val, '只可填 excel/csv/feishu/gsheets/own_crm'
     if key == "muse_can_read_prices":
         if val.lower() not in ("是", "否", "yes", "no", "true", "false"):
             return val, "只可填是或否"
@@ -954,10 +960,15 @@ def _install(data: dict, target: Path, w: "Writer"):
                          f"- 有这项能力时：{_dc.get('available', '')}",
                          f"- 没有时怎么办：{_dc.get('missing', '')}",
                          f"- 降级的代价：{_dc.get('cost', '')}", ""]
+    _probe_lines += ['## 五家逐项实测', '| 引擎 | 需实测项目 |', '|---|---|']
+    _probe_lines += ['| '+engine+' | '+', '.join(p['name'] for p in ENGINES_META['capability_probes'])+' |' for engine in ('claude','codex','gemini','muse','grok')]
     w.text(osdir / "kernel" / "engine-probes.md", "\n".join(_probe_lines))
 
     # 2. 工具与技能（只增不删；改过的不覆盖；你自建的技能不受影响）
     w.tree(ENGINE / "bin", osdir / "bin")
+    w.tree(ENGINE / 'adapt', osdir / 'adapt')
+    for src in (ENGINE/'grok').rglob('*.md'):
+        w.text(osdir/'grok'/src.relative_to(ENGINE/'grok'),render(src.read_text(),ctx_base))
     for src in sorted((ENGINE / "muse").rglob("*")):
         if not src.is_file() or "__pycache__" in src.parts:
             continue
@@ -1056,7 +1067,7 @@ def _install(data: dict, target: Path, w: "Writer"):
     tmpl = (ENGINE / "templates/frontdoor.md.tmpl").read_text(encoding="utf-8")
     block = engine_blocks(data["engines_list"])
     w.text(osdir / "kernel/frontdoor.md", render(tmpl, build_ctx(data, "")))
-    registered = {eid: "仅 " + eid + " 执行本专属块，其他引擎跳过。\n\n" + engine_blocks([eid]) for eid in ("codex", "claude", "gemini")}
+    registered = {eid: "仅 " + eid + " 执行本专属块，其他引擎跳过。\n\n" + engine_blocks([eid]) for eid in ("codex", "claude", "gemini", "muse", "grok")}
     w.text(osdir / "kernel/engine-blocks.json", json.dumps(registered, ensure_ascii=False, indent=2) + "\n")
     soul_tmpl = (ENGINE / "templates/soul.md.tmpl").read_text(encoding="utf-8")
     w.text(target / "SOUL.md", render(soul_tmpl, build_ctx(data, block)))
@@ -1141,6 +1152,16 @@ def _install(data: dict, target: Path, w: "Writer"):
     for rel in ("pending", "receipts"):
         (osdir / "inbox" / rel).mkdir(parents=True, exist_ok=True)
     w.tree(ENGINE / "templates/campaign", target / "trade/campaigns/_template")
+    w.tree(ENGINE / "templates/muse-spaces", osdir / "muse/spaces")
+    # 主人数据仅补缺，升级不覆盖；XLSX 可在安装端检测依赖后补建。
+    for src in (ENGINE / 'templates/crm').rglob('*'):
+        if src.is_file():
+            dst=target/'trade/clients'/src.relative_to(ENGINE/'templates/crm')
+            if not dst.exists():
+                dst.parent.mkdir(parents=True,exist_ok=True);dst.write_bytes(src.read_bytes())
+    if not (target/'trade/clients/客户总表.xlsx').exists():
+        subprocess.run([sys.executable,'-B',str(osdir/'bin/customer.py'),'export'],check=True)
+    w.tree(TEMPLATE_ROOT/'docs', target/'docs')
     flow = target / "trade/流程卡.md"
     rel = str(flow.relative_to(target))
     # 旧版没有登记流程卡哈希，仅逐字匹配旧回答生成物才承认为未修改。
@@ -1220,6 +1241,9 @@ def _install(data: dict, target: Path, w: "Writer"):
     if "muse" in data["engines_list"]:
         subprocess.run([sys.executable, "-B", str(osdir / "bin/muse_setup.py"), "render"], check=True)
         print("Muse 三段设置已生成；请写进设置并回显，status 核对 hash 后才可出客户稿。")
+    if "grok" in data["engines_list"]:
+        subprocess.run([sys.executable,'-B',str(osdir/'bin/engine_setup.py'),'render','--engine','grok'],check=True)
+        print('Grok 三段设置已生成；仍须 App 回显与能力实测。')
     if _yes(data.get("schedules")):
         if sys.platform == "darwin":
             subprocess.run([sys.executable, "-B", str(osdir / "bin/schedule.py"), "enable"], check=True)

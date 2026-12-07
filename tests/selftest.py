@@ -98,7 +98,7 @@ def suite(instance):
     expect('新建客户', run(instance, 'customer', 'new', '海蓝采购', '--domain', 'buyer.test', '--country', '英国', '--channel', 'email'))
     expect('重复客户不会覆盖', run(instance, 'customer', 'new', '海蓝采购'), 1)
     expect('按域名模糊查卡', run(instance, 'customer', 'show', 'buyer'), includes=('name: 海蓝采购', 'last_touch: \n'))
-    expect('记录触点及跟进信息', run(instance, 'customer', 'log', '海蓝', '客户问 CD-20 的价格', '--ch', 'whatsapp', '--ball', 'us', '--stage', 'inquiry', '--next', '核实报价', '--due', today))
+    expect('记录触点及跟进信息', run(instance, 'customer', 'log', '海蓝', '客户问 CD-20 的价格', '--ch', 'whatsapp', '--ball', 'us', '--stage', 'inquiry', '--evidence', '客户原文询价', '--next', '核实报价', '--due', today))
     expect('触点字段与流水已保存', run(instance, 'customer', 'show', '海蓝采购'), includes=('last_touch: ' + today, 'stage: inquiry', 'next_action: 核实报价', '- ' + today + '｜whatsapp｜客户问 CD-20 的价格'))
     before = snapshot(instance)
     expect('非法日期拒绝写入', run(instance, 'customer', 'log', '海蓝', '坏日期', '--ch', 'email', '--due', '2026-02-30'), 2, ('日期',))
@@ -656,6 +656,14 @@ def main():
             writer_recovery_suite(Path(tmp))
     except Exception as exc:
         verify('自测执行完整', False, str(exc))
+    import trade_extension_suite
+    with tempfile.TemporaryDirectory(dir=test_root,prefix='trade-extension-') as tmp:
+        trade_extension_suite.suite(sys.modules[__name__],Path(tmp))
+    import adapt_loop_suite
+    with tempfile.TemporaryDirectory(dir=test_root,prefix="trade-adapt-loop-") as tmp:
+        adapt_loop_suite.suite(sys.modules[__name__],Path(tmp))
+    import build_architecture
+    verify('架构与实算数字一致',not build_architecture.check(),'；'.join(build_architecture.check()))
     import build_zero_install
     zero_errors = build_zero_install.check()
     verify('零安装精选可从当前源重建', not zero_errors, '\n'.join(zero_errors))

@@ -51,7 +51,14 @@ def measure():
         ok,detail=probe('schedule.py','status'); good=ok and '有文件但未加载' not in detail and '未启用' not in detail and '不支持' not in detail
         item('定时任务状态',10 if good else 0,detail)
     else:item('定时任务状态',5,'尚未启用；建议任务不等于真实触发')
-    return {'time':now(),'score':sum(r['score'] for r in rows),'items':rows,'muse':muse['status'],'sync':sync,'correction_count':len(cards),'exam_pass_rate':rate}
+    from engine_status import statuses
+    engines=statuses()
+    silent=[]
+    for line in text(STATE/'adapt-log.jsonl').splitlines():
+        record=json.loads(line)
+        if record.get('degraded') and not record.get('disclosed'):silent.append(record.get('run_id','未知'))
+    score=max(0,sum(r['score'] for r in rows)-min(20,5*len(silent))-sum(2 for r in engines if r['active'] and r['color']=='red'))
+    return {'time':now(),'score':score,'items':rows,'engines':engines,'silent_degradation':silent,'muse':muse['status'],'sync':sync,'correction_count':len(cards),'exam_pass_rate':rate}
 
 def safe_fix():
     from muse_setup import render
@@ -112,12 +119,17 @@ def safe_fix():
     return actions
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--fix',action='store_true');a=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('action',nargs='?',choices=['reconcile']);p.add_argument('--fix',action='store_true');a=p.parse_args()
+    if a.action=='reconcile':
+        from health_reconcile import reconcile
+        report=reconcile();print(json.dumps(report,ensure_ascii=False,indent=2));return int(report['status'] in ('FAIL','PENDING'))
     fixes=safe_fix() if a.fix else []
     report=measure();report['fixes']=fixes
     out=inside('trade/outputs/health.md');out.parent.mkdir(parents=True,exist_ok=True)
     lines=['# 系统健康（读者：两者）','',str(report['score'])+'/100；'+report['time'],'']
     lines += ['- '+r['name']+'：'+str(r['score'])+'/10 · '+r['color']+' · '+r['detail'].strip().replace('\n','；') for r in report['items']]
+    lines += ['- 引擎 '+r['engine']+'：'+r['color']+'；入口 '+str(r['entry'])+'；技能 '+str(r['skills'])+'；设置 '+r['setup']+'；心跳 '+r['heartbeat'] for r in report['engines']]
+    if report['silent_degradation']:lines.append('静默降级扣分：'+','.join(report['silent_degradation']))
     out.write_text('\n'.join(lines)+'\n',encoding='utf-8')
     append(STATE/'health-log.jsonl',report);write_json(STATE/'health-latest.json',report)
     print('\n'.join(lines));return int(report['score']<60 or any(r['status']=='failed' for r in fixes))

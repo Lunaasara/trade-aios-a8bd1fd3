@@ -43,7 +43,7 @@ def check(root=ROOT):
         errors.append('packs.json: 不存在的技能 ' + ref)
     for ref in sorted(skills - selected):
         errors.append('packs.json: 本版未登记实际技能 ' + ref)
-    tools = len([p for p in (root / 'engine/bin').glob('*.py') if p.name != 'trade_common.py'])
+    tools = len(list((root / 'engine/bin').glob('*.py')))
     expected = f'一共有 {len(selected)} 个技能和 {tools} 个后台小工具'
     if expected not in (root / 'docs/SKILLS.md').read_text(encoding='utf-8'):
         errors.append('docs/SKILLS.md: 数量与 packs.json/实际工具不一致')

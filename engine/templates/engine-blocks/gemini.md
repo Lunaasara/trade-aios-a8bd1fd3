@@ -1,3 +1,3 @@
-### 仅 Gemini CLI 适用（实验支持：规则较薄、未实测，开工先实测再用）
-- 安装时已在 `.gemini/settings.json` 把上下文文件设为 `AGENTS.md`，所以你读到的就是本文件。
-- 开工先按 `os/kernel/engine-adapter.md` 探测并补写你的能力行。
+### 仅 Gemini 适用
+- 你通过 `GEMINI.md`（以及安装时写入 `.gemini/settings.json` 的上下文指向）读到本套规则；技能位于 `.gemini/skills/`。
+- 开工先按 `os/kernel/engine-adapter.md` 探测并补写你的能力行，擅长批量生成、改写与新会话补充审查。

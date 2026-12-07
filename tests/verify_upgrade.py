@@ -24,6 +24,7 @@ def main():
         t.expect('真实全新安装',r)
         t.verify('新实例不生成旧部门和根业务目录',all(not (fresh/p).exists() for p in ['departments','company-profile','outputs','os/clients','os/knowledge']))
         t.expect('新安装共享前门与技能一致',t.run(fresh,'sync_engines','check'))
+        t.verify('新装 CRM 登记台监控架构全部到位',all((fresh/p).exists() for p in ('trade/clients/客户总表.csv','trade/clients/客户登记台.csv','trade/clients/监控清单.csv','docs/ARCHITECTURE.html')))
         for query in ('压价', '信用证', '样品'):
             result = t.run(fresh, 'kb_lookup', query, '--layer', 'all', '-n', '5')
             print('全新安装知识检索：' + query)

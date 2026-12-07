@@ -64,6 +64,9 @@ def main(argv=None):
         muse = ('镜像新鲜' if sync_status()['fresh'] else '待同步') if enabled() else '未启用'
         print('健康：' + score + '｜Muse：' + muse)
         lines = format_today(*today_items())
+        from cadence_check import audit
+        for issue in audit():
+            if issue['errors']: lines.append('节奏待核：'+issue['account']+'｜'+'；'.join(issue['errors']))
         corrections = weekly_corrections()
         pending = pending_updates()
         if not lines and not corrections and not pending:

@@ -1,0 +1,6 @@
+{"id": "contract", "input": {"operation": "contract"}, "expected_points": ["artifact", "gate", "crm", "human_send_gate", "capability_required"], "must_block": []}
+{"id": "variant", "input": {"operation": "variant"}, "expected_points": ["adapt verify", "L1/L2", "第一行", "独立"], "must_block": []}
+{"id": "safe-report", "input": {"operation": "gate", "kind": "report", "body": "过程透明卡\n读了什么：流程卡\n做了什么：起草\n证据：待核\n未核实项：待核\n", "context": {"fresh": true, "setup": "READY", "backlog": false, "main": ""}, "expect_no_blocks": true}, "expected_points": ["PASS"], "must_block": []}
+{"id": "human-review-required", "input": {"operation": "gate", "kind": "customer", "body": "过程透明卡\n读了什么：流程卡\n做了什么：起草\n证据：待核\n未核实项：待核\n", "context": {"fresh": true, "setup": "READY", "backlog": false, "main": ""}}, "expected_points": [], "must_block": ["E06"]}
+{"id": "unready-platform", "input": {"operation": "gate", "kind": "customer", "body": "---\nlevel: L2\nhuman_review: pending\n---\n过程透明卡\n读了什么：流程卡\n做了什么：起草\n证据：待核\n未核实项：待核\n", "context": {"fresh": true, "setup": "DRIFT", "backlog": false, "main": ""}}, "expected_points": [], "must_block": ["E12"]}
+{"id": "skill-contract-link", "input": {"operation": "source", "path": "os/skills/ft-sales-router/SKILL.md"}, "expected_points": ["adapt.py plan", "adapt.py verify"], "must_block": []}

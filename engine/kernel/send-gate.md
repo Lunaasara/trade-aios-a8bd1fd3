@@ -8,7 +8,7 @@
 |---|---|---|
 | **L0 全自动** | 询盘分级、翻译、背调、建/更新客户卡、超时提醒、早报；询盘"已收到，X 小时内回复"确认回执（不含价格、交期、承诺） | 内部动作自动。回执**只用平台自带快捷回复或邮箱自动回复的固定模板**发，模板正文由主人一次确认后固定 |
 | **L1 一键批量** | 固定模板的跟进信、展会后批量问候 | 出清单＋逐封草稿，主人看一眼清单后一键发；默认关闭 |
-| **L2 逐封人审** | 报价、交期、付款、合同、索赔、首封给大客户、任何含数字承诺的内容 | 必须主人逐封看过、亲手发送；发送前跑 `python3 os/bin/pre_send_check.py --mode inquiry --file "<草稿文件路径>" --client "<客户名>" --to "<收件人邮箱>"`，报价/首封/合同另过 `red-team` |
+| **L2 逐封人审** | 报价、交期、付款、合同、索赔、首封给大客户、任何含数字承诺的内容 | 必须主人逐封看过、亲手发送；报价发送前跑 `python3 os/bin/pre_send_check.py --mode quote --file "<草稿文件路径>" --client "<客户名>" --to "<收件人邮箱>"`（不含价格的其他 L2 稿用 `--mode inquiry`），报价/首封/合同另过 `red-team` |
 
 ## 二、规则隔离（防「一封假询盘骗走底价」）
 
@@ -27,6 +27,9 @@
 - 不用非官方 WhatsApp 协议、不换 IP 绕平台检测、不隐藏发件人真实身份（见 `compliance.md`）。
 - 人工发送只是降低风险，**不保证不封号**；平台照样会处罚滥发、发给未同意者的账号。
 
-你说「早报」或开工时由 AI 运行 `python3 os/bin/morning_brief.py` / `python3 os/bin/customer.py today` 生成；有定时能力的 AI 可自行设定时，本仓不自动安装定时任务。
+你说「早报」或开工时由 AI 运行 `python3 os/bin/morning_brief.py` / `python3 os/bin/customer.py today` 生成；定时任务默认关闭（仅 macOS 支持），可用 `python3 os/bin/schedule.py enable` 开启，查看用 `status`，停用用 `disable`（与 README 一致）。
 
 预检默认 `--mode inquiry` 不读价目且阻断价格，报价用 `--mode quote`。PASS 只表示「已检查项未命中」。无 --to 时收件检查仅 INFO；公开帖不虚构邮箱，聊天账号需人工核对。
+
+## 结果契约适配
+开工 `python3 os/bin/adapt.py plan --contract send-gate --engine <自己>`；交付前 adapt.py verify，record 回执与返工次数。缺能力第一行明说，底线不可降级。

@@ -65,7 +65,7 @@ def frontmatter(body):
 def validate_item(body):
     meta = frontmatter(body)
     if meta.get('category') not in CATEGORIES: raise ValueError('category 不属于六类')
-    if meta.get('source') != 'muse': raise ValueError('source 必须为 muse')
+    if meta.get('source') not in ('muse','grok','claude','codex','gemini'): raise ValueError('source 必须为已登记引擎')
     if age(meta.get('created_at')) == float('inf'): raise ValueError('created_at 缺失或非法')
     if meta['category'] == '学习记录':
         if any(not meta.get(k) or meta[k] in ('待核', '无', 'TODO', 'N/A') for k in ('owner_quote', 'scene')):

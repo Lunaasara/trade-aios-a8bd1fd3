@@ -3,3 +3,17 @@
 可由主人修改。缺项用安全默认并在交付末尾提示补充；价格、付款、交期待确认时不得据默认对客承诺。
 
 {{FIELDS}}
+
+## 触达节流（主人可改；全部渠道合计）
+- daily_new: 10
+- company_daily: 1
+- contact_interval_days: 3
+- daily_total: 30
+以上为保守默认：每日新开信、同公司每日数、同联系人间隔天数、每日总触达上限。遇退订立即勿扰；退信率异常暂停批次。不要换域名绕过上限。
+
+## 引擎默认偏好（engine_preference，主人可改）
+执行、起草、批量优先 Gemini、Codex；Claude 留给结论与审查。质量/返工/成本公式优先，偏好和速度用于同分择优。成本与速度档是可改的相对档位，不是实时价格或测速；quota_remaining 按订阅池填剩余额度，0 停派，空值缺省表示未知而非充足，不自动查询订阅。
+
+```engine_preference
+{"quality_weight": 1.0, "cost_weight": 0.05, "execution": ["gemini", "codex", "muse", "grok", "claude"], "review": ["claude", "codex", "gemini", "grok", "muse"], "quota_remaining": {}}
+```

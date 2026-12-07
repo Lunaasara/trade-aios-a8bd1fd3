@@ -33,6 +33,10 @@ def weekly():
     lines+=['','## 规则建议草案','- 建议为本周反复出现的错型补一条检测与反例；以纠正卡原话和独立复核为准。',
             '- 主人确认前，仅保存候选补丁与测试，不改规则、技能、主人资料。']
     lines+=['- '+e['id']+' 建议：'+e['answer']+'；用题目“'+e['question']+'”验收。' for e in new]
+    from adapt import score
+    lines+=['','## 跨引擎变体质量（仅建议，不自动改规则）']
+    for name,row in score().items():
+        lines.append('- '+name+'：通过率 '+format(row['pass_rate'],'.0%')+'；返工率 '+format(row['rework_rate'],'.0%')+('；建议复核变体，plan 已降权' if row['weight']<0.7 else ''))
     body='\n'.join(lines)+'\n'; date=dt.date.today().isoformat()
     out=inside('trade/outputs/成长周报-'+date+'.md');out.parent.mkdir(parents=True,exist_ok=True)
     if out.exists() and out.read_text(encoding='utf-8')!=body:out=unique(out)

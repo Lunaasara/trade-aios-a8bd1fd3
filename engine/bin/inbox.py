@@ -22,13 +22,20 @@ def main():
     p = ChineseParser(description=__doc__); sub = p.add_subparsers(dest='cmd', required=True)
     a = sub.add_parser('add'); a.add_argument('--source', required=True)
     g = a.add_mutually_exclusive_group(required=True); g.add_argument('--text'); g.add_argument('--file')
+    a.add_argument('--delegation-id');a.add_argument('--review-receipt');a.add_argument('--review-draft')
     sub.add_parser('list')
     a = sub.add_parser('accept'); a.add_argument('id'); a.add_argument('--to', required=True); a.add_argument('--decision', help='主表中主人确认的决定编号')
     a = sub.add_parser('reject'); a.add_argument('id'); a.add_argument('reason')
     a = p.parse_args()
     if a.cmd == 'add':
         if not a.source.strip(): raise ValueError('来源不能为空')
-        ident = stamp(); folder = inside(BASE / 'pending' / ident, BASE)
+        ident = stamp()
+        if a.delegation_id:
+            import re
+            if not re.fullmatch(r'delegate-[a-f0-9]{32}',a.delegation_id):raise ValueError('委派单号非法')
+            task=json.loads(inside(ROOT/'os/state/delegations'/(a.delegation_id+'.json')).read_text())
+            folder=inside(task['return_to'],BASE/'pending');ident=folder.name
+        else:folder = inside(BASE / 'pending' / ident, BASE)
         folder.mkdir(parents=True)
         if a.file:
             src = Path(a.file).expanduser()
@@ -39,7 +46,9 @@ def main():
             if not a.text.strip(): raise ValueError('内容不能为空')
             payload = folder / 'payload.md'; payload.write_text(a.text, encoding='utf-8'); original = '结论.md'
         save_json(folder / 'meta.json', {'id': ident, 'source': a.source, 'time': stamp(), 'status': 'pending',
-                                       'payload': payload.name, 'original_name': original, 'sha256': digest(payload)})
+                                       'payload': payload.name, 'original_name': original, 'sha256': digest(payload),
+                                       'type':'delegation-return' if a.delegation_id else 'item','delegation_id':a.delegation_id,
+                                       'review_receipt':a.review_receipt,'review_draft':a.review_draft})
         print('已投递，尚未入库：' + ident)
     elif a.cmd == 'list':
         count = 0
@@ -54,9 +63,15 @@ def main():
         if a.cmd == 'accept':
             payload = inside(folder / d['payload'], folder)
             if digest(payload) != d['sha256']: raise ValueError('投递后内容改变，拒绝入库')
+            from adapt_handoff import required_return, validate_return
+            if d.get('type')=='delegation':raise ValueError('委派单不能当成果收编，请交回到 return_to')
+            if required_return(folder,d):receipt.update(validate_return(folder,d,payload))
             dest = inside(a.to)
             if BASE.resolve() == dest or BASE.resolve() in dest.parents: raise ValueError('入库目标不能仍是收件门')
             if dest.is_dir(): dest = dest / safe_name(d['original_name'])
+            rel_dest = dest.relative_to(ROOT).as_posix()
+            if rel_dest.startswith(('trade/clients/客户总表.', 'trade/clients/客户登记台.')) or rel_dest in ('trade/clients/客户总表', 'trade/clients/客户登记台'):
+                raise ValueError('客户总表与客户登记台禁止经收件门直接写入，请改用 customer.py / registry.py import')
             if d.get('requires_owner_confirmation') or str(dest.relative_to(ROOT)).startswith(('os/kernel/','os/skills/')):
                 from muse_common import text
                 import re

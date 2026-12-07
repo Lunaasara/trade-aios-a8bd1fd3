@@ -83,9 +83,12 @@
   ],
   "default_engines": [
     "claude",
-    "codex"
+    "codex",
+    "gemini",
+    "muse",
+    "grok"
   ],
-  "default_note": "默认装 Muse＋Codex 两个引擎：一个主用、一个做异构审查。claude 等其余引擎保留为可选，主人点名才装，不删。",
+  "default_note": "默认配置五家，主人可取消；文件存在不等于已登录、已加载或已实测。Cursor 可选。",
   "engines": [
     {
       "block": "engine-blocks/claude.md",
@@ -127,6 +130,13 @@
       "name": "Cursor",
       "read_how": "Cursor 直接读它",
       "support": "experimental"
+    },
+    {
+      "id": "grok",
+      "name": "Grok",
+      "block": "engine-blocks/grok.md",
+      "read_how": "命令行读 AGENTS.md，App/bot 读 GROKBOT.md",
+      "support": "capability-probed"
     }
   ],
   "not_supported": [
