@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """读者：两者。离线方法与纠正检索；不查询公司事实主表。知识检索取方法；产品、认证、价格查 trade/company-profile 事实主表及原件。"""
 import sys
 sys.dont_write_bytecode = True

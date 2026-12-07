@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """读者：AI。流程卡重配与收件中断恢复的离线回归。"""
 import json
 import subprocess

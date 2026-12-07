@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """读者：AI。Muse 共用证据格式和保守文件边界；不提供身份认证。"""
 import sys
 sys.dont_write_bytecode = True
@@ -35,11 +36,14 @@ def text(path):
 
 def age(value):
     try:
-        try: value = dt.datetime.fromisoformat(value)
-        except ValueError: value = dt.datetime.strptime(value, '%Y%m%dT%H%M%S%f').astimezone()
+        # compact stamp 是本地时间无时区后缀；Python 3.11+ fromisoformat 能解析它，
+        # 若落入下方按 UTC 处理会把东八区时间误判为未来。先按 compact 本地时间解析。
+        try: value = dt.datetime.strptime(value, '%Y%m%dT%H%M%S%f').astimezone()
+        except (TypeError, ValueError): value = dt.datetime.fromisoformat(value)
         if value.tzinfo is None: value = value.replace(tzinfo=dt.timezone.utc)
         hours = (dt.datetime.now(dt.timezone.utc) - value).total_seconds() / 3600
-        return hours if hours >= -0.05 else float('inf')
+        # 小幅负时差按时钟偏差容差夹紧为 0，不误判过期；明显未来时间仍判 inf。
+        return max(hours, 0.0) if hours >= -0.25 else float('inf')
     except (TypeError, ValueError):
         return float('inf')
 
@@ -97,7 +101,8 @@ def backlog():
 
 def sync_status():
     data = read_json(STATE / 'SYNC-STATUS.json')
-    data['fresh'] = age(data.get('marked_at')) <= 26
+    marked_at = data.get('marked_at')
+    data['fresh'] = bool(marked_at) and age(marked_at) <= 26
     data['trial'] = data.get('authority') == 'cloud-trial'
     data['label'] = ('试用模式：云端暂为正本' if data['trial'] else
                      'Muse 工作副本' if data.get('authority') == 'cloud-copy' else '本地唯一正本')

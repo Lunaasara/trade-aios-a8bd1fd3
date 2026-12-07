@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """读者：两者。内部报价分项核算，只算不保存，不代表已批准的对客价格。"""
 import sys
 sys.dont_write_bytecode = True

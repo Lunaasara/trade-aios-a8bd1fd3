@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """读者：两者。离线检查 Markdown 断链、元数据及模板泄漏。
 方法来源：project-kb-template/tools 的 check-links、wiki-lint、check-template-leakage；重写为 Python，不调用原 shell。
 """

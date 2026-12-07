@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """期望→观察→可逆修复→复查；不能自动裁定业务冲突、回显或权限。"""
 import contextlib
 import io

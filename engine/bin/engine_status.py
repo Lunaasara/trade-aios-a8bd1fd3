@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """读者：AI。五家入口、技能、设置回显与云端心跳分项状态。"""
 import json
 import re

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """安装问答（读者：AI 与安装者）。
 
 把模板装进一个目录，按安装者的回答生成他自己的前门（AGENTS.md / CLAUDE.md）和画像。
@@ -970,11 +971,15 @@ def _install(data: dict, target: Path, w: "Writer"):
     for src in (ENGINE/'grok').rglob('*.md'):
         w.text(osdir/'grok'/src.relative_to(ENGINE/'grok'),render(src.read_text(),ctx_base))
     for src in sorted((ENGINE / "muse").rglob("*")):
-        if not src.is_file() or "__pycache__" in src.parts:
+        if not src.is_file() or "__pycache__" in src.parts or src.name == "boot-checklist.md":
             continue
         dst = osdir / "muse" / src.relative_to(ENGINE / "muse")
         if src.suffix == ".md": w.text(dst, render(src.read_text(encoding="utf-8"), ctx_base))
         else: w.put(dst, src.read_bytes())
+    legacy_boot = osdir / "muse" / "boot-checklist.md"
+    if legacy_boot.is_file() and not legacy_boot.is_symlink():
+        legacy_boot.unlink()
+        w.new.pop("os/muse/boot-checklist.md", None)
     w.tree(ENGINE / "config", osdir / "config")
     # 公司档案归安装者所有：只补缺文件，已有文件及符号链接永不覆盖、不生成 .new。
     _cp = TEMPLATE_ROOT / "trade" / "company-profile"

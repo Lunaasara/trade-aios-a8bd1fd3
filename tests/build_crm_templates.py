@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """读者：AI。离线重建可安装的 CRM 空表与独立虚构示例。"""
 import sys
 from pathlib import Path

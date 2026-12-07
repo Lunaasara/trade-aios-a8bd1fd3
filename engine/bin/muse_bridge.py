@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """读者：两者。本地正本发布镜像，收回 Muse 交件；GitHub API 不调用 git。"""
 import sys
 sys.dont_write_bytecode = True
@@ -18,7 +19,18 @@ ALLOWED = ('os/kernel/', 'os/skills/', 'os/profile/', 'os/bin/', 'os/muse/', 'os
            'trade/knowledge/', 'trade/company-profile/')
 EXACT = ('os/memory/profile.md', 'trade/流程卡.md', 'os/state/主表.md', 'VERSION', 'MUSE.md', 'GROKBOT.md', 'AGENTS.md', 'CLAUDE.md', 'GEMINI.md', 'os/memory/engine-capabilities.md')
 SENSITIVE = re.compile(r'(?i)(secret|credential|password|token|\.env|\.pem|\.key|id_rsa|price|pricing|成本|底价|价目)')
-SECRET = re.compile(r'-----BEGIN .*PRIVATE KEY-----|(?:api[_-]?key|token|password)\s*[:=]\s*["\']?[A-Za-z0-9_\-/+]{12,}',re.I)
+SECRET = re.compile(
+    r'-----BEGIN (?:[A-Z0-9 -]+ )?PRIVATE KEY-----'
+    r'|(?<![A-Za-z0-9_-])sk-(?:proj-|ant-)?(?=[A-Za-z0-9_-]*[0-9A-Z])[A-Za-z0-9_-]{16,}'
+    r'|(?<![A-Za-z0-9_-])gh[pousr]_[A-Za-z0-9_]{20,}'
+    r'|(?<![A-Za-z0-9_-])github_pat_[A-Za-z0-9_]{20,}'
+    r'|(?<![A-Za-z0-9_-])AKIA[0-9A-Z]{16}(?![0-9A-Z])'
+    r'|(?<![A-Za-z0-9_-])AIza[0-9A-Za-z_-]{30,}'
+    r'|(?<![A-Za-z0-9_-])xox[baprs]-[0-9A-Za-z-]{10,}'
+    r'|(?<![A-Za-z0-9_-])(?i:api[_-]?key|secret[_-]?key|access[_-]?token|auth[_-]?token|token|password|secret)\s*[:=]\s*["\']?'
+    r'(?![A-Za-z_-]*(?i:example|sample|dummy|placeholder|test)[A-Za-z_-]*(?:["\'\s,;]|$))'
+    r'(?:(?=[A-Za-z0-9_\-/+=]*[0-9])[A-Za-z0-9_\-/+=]{16,}|[A-Za-z0-9_\-/+=]{24,})'
+)
 
 def safe_rel(rel):
     p=PurePosixPath(rel)

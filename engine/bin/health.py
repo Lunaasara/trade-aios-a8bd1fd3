@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """读者：两者。十项健康检查；只修派生物，不能自动改规则、技能和主人资料。"""
 import sys
 sys.dont_write_bytecode = True

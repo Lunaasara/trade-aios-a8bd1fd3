@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """读者：两者。离线核对所有文档中的 os/bin Python 入口；不执行文档命令。"""
 import re
 import sys

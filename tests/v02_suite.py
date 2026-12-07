@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """读者：两者。v0.2 工具与旧实例迁移验收；只用虚构数据。"""
 import csv
 import datetime as dt

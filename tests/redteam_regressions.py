@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """读者：AI。红队修复回归：真实文档读取、降级、第四反射部署和命令扫描。"""
 import csv
 import importlib.util

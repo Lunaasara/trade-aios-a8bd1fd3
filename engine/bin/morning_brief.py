@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """读者：两者。复用客户待办逻辑的一页早报；不写入任何业务文件。"""
 import sys
 sys.dont_write_bytecode = True

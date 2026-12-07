@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """读者：两者。扫描只出建议；确认后的 CSV 默认复制；撤销只移不删。"""
 import sys
 sys.dont_write_bytecode = True

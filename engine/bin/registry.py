@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """读者：两者。客户登记台唯一写入口；双门通过只可进审信队列。"""
 import datetime as dt
 import json

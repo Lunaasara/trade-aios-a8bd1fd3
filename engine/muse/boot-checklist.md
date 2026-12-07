@@ -1,0 +1,1 @@
+唯一正本开工清单与开工帧格式由 `os/bin/kbpack.py` 生成至 `os/muse/kbpack/boot-checklist.md`（开工帧只认交付第一行，字段仅以 ` ; ` 分隔并严格匹配白名单，无脚本待算须写 `<技能名>@待算="<该句前20字>"`，按 `start`/`challenges.json` 指定句序号核对且用后作废）；本文件已废弃，请只读取 `os/muse/kbpack/boot-checklist.md`。

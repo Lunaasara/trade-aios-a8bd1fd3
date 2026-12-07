@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """读者：两者。客户监控清单与信号入卡；本工具不联网。"""
 import csv
 import datetime as dt

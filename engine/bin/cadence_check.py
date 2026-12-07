@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """读者：两者。按锚点重算节奏与全渠道节流；只读，不发送。"""
 import datetime as dt
 import json

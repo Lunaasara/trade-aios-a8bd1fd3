@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """读者：两者。离线检查全仓 Markdown 技能引用及技能/工具数量。"""
 import json
 import re

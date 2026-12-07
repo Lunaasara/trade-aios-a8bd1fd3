@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """读者：两者。生成引擎 8 项能力探测清单、登记实测结果并列出未测项。"""
 import sys
 sys.dont_write_bytecode = True

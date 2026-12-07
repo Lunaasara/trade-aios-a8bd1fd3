@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """读者：两者。本地逐条核对配对会话；不把内容自审冒充人工审查。"""
 import sys
 sys.dont_write_bytecode = True

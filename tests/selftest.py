@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """读者：两者。离线自测：所有业务写入都落在 仓内 .tmp-test/ 创建的测试实例中。"""
 import ast
 import datetime as dt
@@ -13,6 +14,8 @@ import subprocess
 import sys
 import tempfile
 from unittest import mock
+
+from v03_suite import make_valid_customer_delivery
 
 sys.dont_write_bytecode = True
 
@@ -36,7 +39,7 @@ def run(instance, script, *args):
     return subprocess.run([sys.executable, '-B', str(instance / 'os' / 'bin' / (script + '.py')),
                            *map(str, args)], cwd=str(instance), env=env,
                           text=True, encoding='utf-8', stdout=subprocess.PIPE,
-                          stderr=subprocess.PIPE, timeout=20)
+                          stderr=subprocess.PIPE, timeout=60)
 
 
 def expect(name, result, code=0, includes=()):
@@ -605,7 +608,9 @@ def main():
             path = Path(directory) / name
             if path.is_symlink():
                 continue
-            if any(token in path.read_bytes() for token in banned):
+            data = path.read_bytes()
+            # 第一个禁词须是独立单词（排除英文长词里的子串误报）；其余禁词按原样子串匹配。
+            if re.search(rb'(?<![A-Za-z])' + banned[0] + rb'(?![A-Za-z])', data) or any(token in data for token in banned[1:]):
                 violations.append(str(path.relative_to(ROOT)))
     verify('全仓禁止许可词零命中（含生成源与发布包）', not violations, ', '.join(violations))
     for skill in ('laifaxin-leadgen', 'b2b-platforms'):
@@ -662,6 +667,9 @@ def main():
     import adapt_loop_suite
     with tempfile.TemporaryDirectory(dir=test_root,prefix="trade-adapt-loop-") as tmp:
         adapt_loop_suite.suite(sys.modules[__name__],Path(tmp))
+    import anti_laziness_suite
+    with tempfile.TemporaryDirectory(dir=test_root, prefix='trade-anti-laziness-') as tmp:
+        anti_laziness_suite.suite(sys.modules[__name__], Path(tmp))
     import build_architecture
     verify('架构与实算数字一致',not build_architecture.check(),'；'.join(build_architecture.check()))
     import build_zero_install

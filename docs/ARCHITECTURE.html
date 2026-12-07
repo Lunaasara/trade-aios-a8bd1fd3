@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>外贸 AI 系统全景</title><style>:root{color-scheme:light dark;--bg:#f4f7f8;--fg:#203440;--card:#fff;--line:#cad9df;--accent:#126b70}body{max-width:1040px;margin:auto;padding:22px;background:var(--bg);color:var(--fg);font:16px/1.75 system-ui}h1{font-size:30px}h2{margin-top:42px;border-top:2px solid var(--accent);padding-top:18px}p{overflow-wrap:anywhere}.scroll{overflow:auto}table{border-collapse:collapse;background:var(--card);width:100%;min-width:540px}td{border:1px solid var(--line);padding:10px;vertical-align:top}tr:first-child{font-weight:700}svg{width:100%;height:auto}svg rect{fill:var(--card);stroke:var(--accent)}svg text{fill:var(--fg);font-size:18px}.detail{font-size:16px} @media(prefers-color-scheme:dark){:root{--bg:#142128;--fg:#e4eff2;--card:#1e3039;--line:#415b65;--accent:#63c6bd}}@media(max-width:480px){body{padding:14px}h1{font-size:26px}}</style><body><h1>外贸 AI 系统全景</h1>
 <p>读者：两者。把一次提问接成有事实、有交接、有验收的销售工作；本地为正本，云端为工作副本。</p>
-<p>实算指标：技能数 47｜工具数 39｜知识份数 206｜种子纠正卡 30｜检查项数 509。检查项按 tests 中 verify/expect 调用点计数，运行展开数见 selftest 标准输出。</p>
+<p>实算指标：技能数 47｜工具数 40｜知识份数 206｜种子纠正卡 30｜检查项数 580。检查项按 tests 中 verify/expect 调用点计数，运行展开数见 selftest 标准输出。</p>
 <h2>和普通用 AI 差在哪</h2>
 <div class="scroll"><table>
 <tr><td>维度</td><td>普通对话</td><td>本系统</td></tr>
@@ -25,6 +25,7 @@
 <tr><td>Grok</td><td>X 与社媒检索、客户动态、竞品舆情</td><td>命令行 AGENTS.md/.claude/skills；App GROKBOT.md</td><td>人物设定、共享记忆、工作流/Routine</td><td>另一有浏览器引擎检索原文；没有则待核</td></tr>
 </table></div>
 <p>默认配置五家，主人可勾掉不用的；可用必须实测，安装文件不代表登录或平台配置成功。第一次开工按 engine-probes 实测八项，写 engine-capabilities；未测按缺能力处理。adapt plan 选择做法；交付统一 gate 和 verify。能力差异不得取消发送闸、证据或独立审查。任何顶替在第一行说明并留日志。</p>
+<p>Muse 防偷懒闸口（Grok App 同理）：防偷懒不靠自觉，靠「知识库单包指纹＋段落锚点读证＋机检门＋外签复算＋洗记忆」闭环。本地由 `os/bin/kbpack.py` 打包 10 件套（4 份规则、硬核卡、仅目录技能索引、错题本、手机优先呈现标准、唯一正本开工清单 `boot-checklist.md`、内容清单 `manifest.json`）导出上传，动态指令置顶写包指纹并每日定时 `kbpack.py status` 按内容漂移检不一致，DRIFT 时重建重传并回显指纹。每次开工及长对话每满 8 轮重锚（重锚后旧码与旧锚点作废），须按 `os/muse/kbpack/boot-checklist.md` 跑 `gate start` 抽 3 个段落锚点引用原文、加载命中技能正文并记 sha256、输出 `[BOOT|...]` 开工帧（无脚本平台标 `态:降(无脚本)` 且交付标「待本地复算」，由 `muse_gate verify` 复算出回执）；交付由六道闸（不读开工、不加载、懒省步、靠自觉、自评冒充、缺包与同步过期）硬拦截，叠加五类补盲（Soul 置顶与日扫防记忆压新、定时嵌校验且连 3 次无异抽原样防空转、有效信息比入检与连续套话升 FAIL、每 8 轮重锚防长文失忆、连接器完整性标志锁截断结论，详见 `os/muse/anti-laziness.md`），手机端输出按 `os/muse/presentation-standard.md` 机检，云端技能经母本优先的指纹接线层映射为连接器/草稿并显名降级。</p>
 <h2>唯一正本怎么做到</h2>
 <p>frontdoor → sync_engines generate → 各 AI 入口；共享块一致性用 check 核对。技能源 os/skills → 各目录链接/副本 → 指纹校验。记忆与知识 → kb_lookup 输出来源位置。Muse/Grok → render 三段与 hash → bridge 工作副本 → 本地收件门 → 主人确认收编。投递、收编、触发、验收分别留证。</p>
 <p>静态上下文＝company-profile、流程卡、ICP/供应链、knowledge 的经验与成交案例。动态上下文＝clients、客户总表、监控、outputs 中的客户沟通、市场竞品社媒、报价订单与 CRM 记录。每个技能按任务同时选两类，不把旧资料当当前事实。</p>

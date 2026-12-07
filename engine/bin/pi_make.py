@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """读者：两者。订单转 PI 草稿；逐行核价、Decimal 复算，不发送。"""
 import sys
 sys.dont_write_bytecode = True

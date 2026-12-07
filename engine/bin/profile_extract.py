@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """读者：两者。只读资料抽取候选；不自动改正式公司档案。"""
 import sys
 sys.dont_write_bytecode = True

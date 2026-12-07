@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """离线协议回放：检查真实门禁和声明；不冒充模型能力或人工审查评分。"""
 import hashlib
 import json

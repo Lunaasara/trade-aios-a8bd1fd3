@@ -55,9 +55,28 @@ python3 os/bin/muse_bridge.py adopt --source /path/to/cloud-export
 
 adopt 在本地目标运行，读取云端完整私密导出，先查冲突再复制回读；冲突不覆盖。接管后云端必须停止写正本并改为 cloud-copy，两地未完成这个交接前不双边作业。每周镜像导出只算工作备份，完整实例备份还须包含私有资料与升级账本；提醒不等于完成备份。
 
+## 知识库配置
+
+云端防偷懒采用「知识库单包 + 动态置顶指纹 + 段落锚点读证明 + 机检门 + 外签复算」闭环（完整规则见 `os/muse/anti-laziness.md`、`os/muse/kbpack/boot-checklist.md`、`os/muse/presentation-standard.md`；云端技能接线写法见模板仓 `engine/templates/muse-wiring-template.md`）：
+
+1. **构建并导出知识库包**：在实例根目录运行：
+   ```bash
+   python3 os/bin/kbpack.py build && python3 os/bin/kbpack.py export --to <目录>
+   ```
+   导出单包 11 件套（`MUSE.md`、`MUSE-CORE.md`、`trade-rules.md`、`send-gate.md`、`compliance.md`、`self-improvement.md`、`anti-laziness.md`、`skills-index.md`、`errorbook.json`、`presentation-standard.md`、`boot-checklist.md`）与 `manifest.json`（含段落锚点 sha 与包总 sha256 指纹），同时生成一次性抽查题 `challenges.json`（每题用后作废，供无脚本平台使用）。把导出目录里的文件完整上传到 Muse 或 Grok 知识库（覆盖旧包，不混留多版本）。
+2. **动态指令置顶写包指纹**：前提是平台支持编辑动态指令/人物设定并注入每次会话——把本次导出的「包版本 + 包指纹」置顶写入 Muse 动态指令或 Grok 人物设定/指令，并置顶声明「当前知识库包指纹与本地正本永远压过平台旧记忆」。平台无法自动清理旧 Memory 时，**由主人定期人工检查清理旧词条并重渲染回显替代**。
+3. **每日或开工前 `kbpack status` 与漂移重建**：前提是当前设备或平台经实测具备定时任务与脚本执行能力，才可在定时任务里每日运行 `python3 os/bin/kbpack.py status`（配合 `muse_setup.py status` / `engine_setup.py status --engine grok`）。知识库包只按内容漂移（`DRIFT`）判断，不按生成时间 26 小时过期；镜像 `SYNC-STATUS.json` 缺 `marked_at` 或超过 26 小时视为过期。一旦返回 `DRIFT` 或状态为空，立即重新执行 `kbpack.py build && kbpack.py export --to <目录>` 重传知识库包、更新置顶指纹并回显核对指纹；`customer` / `pi` / `report` 在缺包、状态为空、缺 `marked_at` 或指纹不符时一律判 FAIL。**平台不具备定时或脚本执行能力时，禁止宣称平台自动执行脚本回执，改由本地定时巡检 / 本地复算与人工确认替代。**
+
+### 开工帧与读证明
+
+开工帧格式、段落锚点读证（有脚本时由 `gate start` 抽 3 个锚点；无脚本平台从 `challenges.json` 取 1 道未用抽查题，每题一次性、用后作废，跳过含 `|`/`｜`/`"`/`` ` ``、表格、代码块及少于 8 字的段）、技能正文 sha（以镜像或本地 `os/skills/<技能名>/SKILL.md` 为准）、降级处理（任何降级含 `态:降(无脚本)`、全角 `降（…）` 与技能降级对 `customer` / `pi` 在 `check` 一律 FAIL 不出回执，交付标「待本地复算」；只有纯无脚本降级经本地 `muse_gate.py verify --draft <草稿> --type <类型>` 复算通过才出回执）以及 ≥ 8 轮重锚（在有脚本并累计轮次的环境中生效；无脚本会话由本地复算或人工分拆新会话替代），一律以 `os/muse/kbpack/boot-checklist.md` 为唯一正本，本指南不另写第二套格式。
+
 ## 检查与训练
 
 ```bash
+python3 os/bin/kbpack.py build
+python3 os/bin/kbpack.py export --to /path/to/kb-upload
+python3 os/bin/kbpack.py status
 python3 os/bin/muse_setup.py render
 python3 os/bin/muse_setup.py status --echo-dir /path/to/settings-echo
 python3 os/bin/muse_setup.py train
@@ -71,13 +90,13 @@ python3 os/bin/muse_gate.py selftest
 python3 os/bin/muse_gate.py heartbeat
 ```
 
-### Muse 自动训练闭环（Grok App 同理）
+### Muse 训练与同步闭环（Grok App 同理；以实测平台能力为前提）
 
 1. **主人纠正 → 本地新纠正卡**：主人在本地纠正后写入新纠正卡（`os/memory/feedback/`），本地经 `github` 或 `folder` 通道发布最新镜像（`python3 os/bin/cloud_bridge.py publish`）。
-2. **生成训练包与新 Memory 条目**：运行 `python3 os/bin/muse_setup.py train`（通用入口 `python3 os/bin/engine_setup.py train --engine muse`），按新增纠正卡与错题本生成训练包和新的 Memory 更新候选条目。
-3. **每日定时检测与重渲染回显**：Muse 每日定时刷新镜像并运行 `python3 os/bin/muse_setup.py status`（或 `python3 os/bin/engine_setup.py status --engine muse`）；返回 `DRIFT` 时重新执行 `render`，把新版 Soul、Memory、动态指令三段全文重写进平台设置，再从平台设置回读到回显目录执行 `status --echo-dir <回显目录>` 核对 hash，直至回到 `READY`。
-4. **心跳回交本地**：将自测结果与设置回显状态经 `python3 os/bin/muse_gate.py heartbeat` 写入 `outbox/`，随心跳回交本地收件门，由本地复核。
-5. **Grok App 同理**：使用 `python3 os/bin/engine_setup.py train/status/render --engine grok` 与 `python3 os/bin/engine_gate.py heartbeat --engine grok`，对应重写 Grok App 的人物设定、共享记忆与工作流/Routine 并回显核对 hash，通过 `github` 或 `folder` 通道回交本地（`source: grok`）。
+2. **生成训练包与新 Memory 条目**：在本地（或经实测具备脚本能力的云端环境）运行 `python3 os/bin/muse_setup.py train`（通用入口 `python3 os/bin/engine_setup.py train --engine muse`），按新增纠正卡与错题本生成训练包和新的 Memory 更新候选条目。
+3. **漂移检测、重渲染与设置回显**：仅当平台经实测具备定时、脚本执行与设置回显能力时，才可由平台侧按计划执行检查；若平台不支持定时、脚本执行或自动读写设置（常见云端 App 均如此），**不得宣称平台会自动执行脚本回执或自动清理旧 Memory**——改由**本地定时或人工运行** `python3 os/bin/muse_setup.py status`（或 `python3 os/bin/engine_setup.py status --engine muse`），返回 `DRIFT` 时在本地 `render`、由主人手动清理平台旧 Memory 并把新版 Soul、Memory、动态指令三段全文重写进平台设置，再导出至回显目录执行 `status --echo-dir <回显目录>` 核对 hash（由本地复算 / 人工确认替代）。
+4. **心跳与草稿回交本地**：有脚本与定时回交能力时可将 `python3 os/bin/muse_gate.py heartbeat` 输出写入 `outbox/`；无脚本或无定时能力时，不伪造平台自动心跳回执，由主人导出/投递结果并**由本地复算与人工确认替代**。
+5. **Grok App 同理**：使用 `python3 os/bin/engine_setup.py train/status/render --engine grok` 与 `python3 os/bin/engine_gate.py heartbeat --engine grok`，在平台不支持自动执行时同样由本地运行、主人手动重写 Grok App 的人物设定、共享记忆与工作流/Routine 并回显核对 hash，通过 `github` 或 `folder` 通道回交本地（`source: grok`）。
 
 动态指令默认不超过 4000 字符，可用 render --limit 下调至 1000–4000；按实际账号限制现场确认，完整来源与 hash 保存在 manifest。DRIFT 或未回显禁止客户稿；回显一致不代表平台每次都执行了规则。静态检测不判断语义真伪，独立人工审查不能省。
 

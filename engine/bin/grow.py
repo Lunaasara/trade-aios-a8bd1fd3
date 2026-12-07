@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """读者：两者。成长报告与建议只进收件门；不自动改规则、技能或主人资料。"""
 import sys
 sys.dont_write_bytecode = True

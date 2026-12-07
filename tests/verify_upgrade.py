@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """读者：两者。真实入口全新安装与 0.1 布局迁移；原始结果只输出，不留报告。"""
 import os
 import argparse

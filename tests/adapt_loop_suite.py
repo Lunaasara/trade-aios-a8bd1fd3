@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """离线故障注入：调和、路由、固定回放、标准交接；只写调用者临时实例。"""
 import json
 import subprocess

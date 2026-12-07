@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """读者：AI。实例路径、不可覆盖写入及文件校验的共享实现。"""
 import sys
 sys.dont_write_bytecode = True

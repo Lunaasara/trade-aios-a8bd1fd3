@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """读者：两者。手机友好的单文件看板；无外部脚本、字体或网络资源。"""
 import sys
 sys.dont_write_bytecode = True

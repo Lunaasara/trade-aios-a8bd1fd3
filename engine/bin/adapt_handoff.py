@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """标准委派单与非执行方回执；本地完整性校验不声称平台身份认证。"""
 import datetime as dt
 import json

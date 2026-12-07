@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """读者：AI。客户表边界、字段映射与逐字段三方合并；不访问网络。"""
 import csv
 import datetime as dt

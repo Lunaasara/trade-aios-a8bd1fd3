@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """读者：两者。投递不等于写入；accept 后有复制校验和回执才算入库。"""
 import sys
 sys.dont_write_bytecode = True

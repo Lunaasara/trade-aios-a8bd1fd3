@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """读者：两者。CRM/SDR/五引擎/契约的行为回归；只用离线临时实例。"""
 import csv
 import datetime as dt
@@ -141,12 +142,11 @@ for provider in ('muse','grok'):
     capabilities()
     # 五家同门：所有变体都拒绝缺回执/取消 L1/L2；实际门逐家运行。
     code("import json;from pathlib import Path\nfor p in Path('os/inbox/pending').glob('*/meta.json'):\n d=json.loads(p.read_text());d['status']='accepted';p.write_text(json.dumps(d))")
-    for engine in ('muse','grok'):
-        run('engine_setup','render','--engine',engine);run('engine_setup','status','--engine',engine,'--echo-dir',inst/('os/'+engine+'/export'))
-    draft=inst/'draft.md';draft.write_text('---\nlevel: L2\nhuman_review: pending\n---\n结论：建议核对需求。\n过程透明卡\n读了什么：流程卡\n做了什么：起草\n证据：待核\n未核实项：商业事实待核\n')
+    draft=inst/'draft.md'
     for engine in ('claude','codex','gemini','muse','grok'):
-        start=run('engine_gate','start','--type','customer','--engine',engine)
-        rid=json.loads(start.stdout)['run_id']
+        delivery=v03_suite.make_valid_customer_delivery(inst,engine)
+        rid=delivery['run_id']
+        draft.write_text(delivery['draft'],encoding='utf-8')
         t.expect('五家同一 gate '+engine,run('engine_gate','check','--type','customer','--engine',engine,'--draft',draft,'--run',rid))
         t.expect('L1/L2 不随变体取消 '+engine,code("import adapt,json;from pathlib import Path;r=adapt.plan('batch-generation','"+engine+"');Path('unsafe.json').write_text(json.dumps({'run_id':r['run_id'],'engine':'"+engine+"','artifact':'draft.md','level':'L0','sent':True}));x=adapt.verify('batch-generation','unsafe.json');assert x['status']=='FAIL' and 'send_gate' in x['failures']"))
     t.expect('返工高的变体降权',code("import adapt,json;from pathlib import Path;r=adapt.plan('startup','codex');Path('basic.md').write_text('离线材料');Path('basic.json').write_text(json.dumps({'run_id':r['run_id'],'engine':'codex','artifact':'basic.md','kb':[{'path':'probe.txt','line':1,'quote':'离线模拟'}]}));v=adapt.verify('startup','basic.json');assert v['status']=='PASS',v;adapt.record(v['receipt'],3);n=adapt.plan('startup','codex');assert n['executor']!='codex'"))

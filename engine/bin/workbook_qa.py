@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """读者：两者。通用工作簿交付质量门：基线差分、链接、样式与派生断言；内容错误只报告。"""
 import argparse, json, re, sys
 sys.dont_write_bytecode = True

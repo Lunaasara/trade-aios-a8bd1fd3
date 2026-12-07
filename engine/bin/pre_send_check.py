@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """读者：两者。只读发送前检查；通过不等于获得发送授权。"""
 import sys
 sys.dont_write_bytecode = True

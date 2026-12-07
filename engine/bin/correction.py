@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """纠正记录工具（读者：AI）。
 
 一张纠正卡 = os/memory/feedback/ 下一个 Markdown 文件。只用 Python 标准库。

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """读者：两者。CRM 文件适配；在线传输仅在明确调用并配置凭证后启用。"""
 import csv
 import io

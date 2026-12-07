@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """读者：两者。客户卡、真实触点与承诺台账；仅使用 Python 3.9 标准库。"""
 import argparse
 import datetime as dt

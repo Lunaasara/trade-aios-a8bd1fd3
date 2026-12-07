@@ -83,8 +83,6 @@ python3 -B tests/verify_upgrade.py
 
 验收只使用 `./.tmp-test/` 的虚构实例，不运行 Git、不联网。操作说明见 [开始使用](docs/GETTING-STARTED.md)、[工具与技能](docs/SKILLS.md)、[架构](docs/ARCHITECTURE.md)、[升级与备份](docs/UPGRADE-AND-BACKUP.md)。
 
-本仓暂不附许可证，使用条款由维护方另定。
-
 ## 在 Muse 上装
 
 本地为唯一正本，Muse 为工作副本；没有电脑可使用「试用模式：云端暂为正本」。复制下面这段给 Muse：

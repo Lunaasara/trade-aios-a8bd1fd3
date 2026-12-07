@@ -170,7 +170,6 @@
 ### 完整版参考信息（供需要时对照）
 
 - **模板仓**：`Trade AI Sales OS · 外贸版`（`trade-aios-template`）。目前为邀请制私有仓：需要维护者邀请才能访问。
-本仓暂不附许可证，使用条款由维护方另定。
 - **目前支持平台**：目前仅承诺 **macOS** 电脑与本篇介绍的 **零安装版**；**Windows 系统目前未实测**，暂不做可用承诺。
 - **安装命令（macOS 终端中运行）**：
   - 交互安装：`git clone <模板仓地址> && cd trade-aios-template && python3 install/setup.py --target ~/TradeOS`

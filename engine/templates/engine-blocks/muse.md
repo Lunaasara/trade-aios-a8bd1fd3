@@ -5,4 +5,6 @@
 - 复盘日期只认 `os/memory/onboarding.md` 的「一周复盘日期」。创建后读回任务、验证触发和到达才称生效；没有能力就开工时生成早报或提示日历提醒。
 - 客户面按 send-gate：L0 仅本人确认的官方固定模板；L1 清单与草稿经人确认；L2 逐封审阅、本人发送。
 
-- 开工必读 os/muse/MUSE.md；只出客户草稿，不外发。muse_setup.py status 核设置回显，muse_gate.py start/check 与本地 verify；同步与训练按 os/muse/cron.md。
+- 开工必读 os/muse/MUSE.md、os/muse/kbpack/boot-checklist.md、os/muse/anti-laziness.md 与 os/muse/presentation-standard.md；只出客户草稿，不外发。
+- 知识库由 `python3 os/bin/kbpack.py build && python3 os/bin/kbpack.py export --to <目录>` 导出上传（11 件套＋`manifest.json`＋一次性抽查题 `challenges.json`），动态指令置顶写包指纹；具备定时与脚本能力时每日 `kbpack.py status` 与 `muse_setup.py status` 核漂移，否则由本地巡检/人工确认替代，DRIFT 或状态为空时重建重传并回显指纹。知识库包只按内容漂移判断，不按时间过期；镜像 `SYNC-STATUS.json` 缺 `marked_at` 或超 26 小时视为过期。
+- 每次开工（及有脚本长会话每满 8 轮重锚）跑 `muse_gate.py start` 抽段落锚点并按 `os/muse/kbpack/boot-checklist.md` 输出唯一正本开工帧，加载命中技能正文记 sha256；任何降级对 `customer` / `pi` 在 `check` 一律 FAIL 不出回执，无脚本环境从 `challenges.json` 取一次性抽查题、标 `态:降(无脚本)`＋「待本地复算」，只有纯无脚本降级经本地 `muse_gate.py verify` 复算通过才出回执；交付过 `muse_gate.py check` 与本地 `verify`，同步与训练按 os/muse/cron.md（平台不具备定时/脚本能力时由本地复算或人工确认替代）。

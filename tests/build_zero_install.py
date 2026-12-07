@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """读者：两者。离线重建零安装精选包；只读 engine/knowledge，发布前可 --check。"""
 import argparse
 import importlib.util

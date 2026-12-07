@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# -*- coding: utf-8 -*-
 """读者：两者。结果契约与原生实现分离；本地脚本签复验回执，不接受生成方自评。"""
 import datetime as dt
 import hashlib
