@@ -11,18 +11,36 @@ description: AI 客户开发流水线；用于 SDR、挖客户、登记台、审
 先 `python3 os/bin/adapt.py plan --contract delivery --engine <自己>`，按输出变体执行；交付前 `python3 os/bin/adapt.py verify --contract delivery --evidence <证据文件>`。上专家触发加 --expert，取本引擎可用的独立调用方法。
 
 执行第四反射；必跑 `python3 os/bin/kb_lookup.py "客户开发" --layer all -n 5`。
-调用 `ft-market-research` 确认市场边界，`ft-prospect-diligence` 验主体。先取静态上下文（company-profile、ICP、knowledge），再取动态上下文（客户卡、登记台、最近往来、监控信号）。本技能负责串联，不替代各技能专业核验。
+市场边界未定调 `ft-market-research`；主体核验在③b/⑤条件触发调 `ft-prospect-diligence`，不在开工无条件调用。先取静态上下文（company-profile、ICP、knowledge），再取动态上下文（客户卡、登记台、最近往来、监控信号）。本技能负责串联，不替代各技能专业核验。
 
-| 步骤 | 输入 | 动作 | 产出 | 停手条件 |
+入口：明确做 SDR 八主步（含③b联系人瀑布子步）直入本技能；混合/模糊请求先 `ft-sales-router` 定性分流。脚本仓内在 `engine/bin/`、安装后在 `os/bin/`，下文以 `os/bin/` 记。
+
+| 步骤 | 调技能/脚本 | 输入→产出 | 停手条件 | 降级（无浏览器/无付费/无联系人） |
 |---|---|---|---|---|
-| ① ICP 定位 | 主营与供应链能力、历史成交证据 | 用 Aaron Ross 的可重复分层法；明确客户规模、营收、成立年限、市场定位、销售场景、排除条件；未知用假设标记 | `trade/campaigns/<项目>/icp.md`，每个条件注明依据 | 公司事实不足；排除条件不清 |
-| ② 搜索策略 | ICP 卡 | 搜「客户是谁」，如 Activewear Brand＋地区＋规模；领英、谷歌、展会名录，海关数据可选；产品词仅补充；记录查询词、平台、命中及有效数 | 项目 search-strategy.md | 只有产品名没有客户角色；需要未授权付费数据 |
-| ③ 多渠道搜客 | 查询策略 | 逐家公司收官网与日期、主体锚、来源；registry add 写入客户登记台 | 客户登记台，候选池不冒充合格名单 | 无域名/询盘原文/邮箱后缀，不靠同名猜主体 |
-| ④ 批量评分 | 候选与来源证据 | 产品匹配、客户类型、市场匹配、企业规模、合作潜力各 0–2；等权合计 10，逐项记录理由；registry gate 核双门 | A≥8 优先开发，B 5–7 继续核实，C≤4 排除暂缓；分数与双门分开 | 任一评分无依据；覆盖或触达门不过，不能进待审信 |
-| ⑤ A 级研究 | A 级名单 | 调 ft-prospect-diligence，研究商业模式、产品组合、目标市场、销售渠道、业务动态、供应链；区分已核与待核 | 客户卡「六维研究」、潜在合作机会、决策人路径 | 关键结论仅目录单源；无实际决策人 |
-| ⑥ 销售切入点 | 已核客户事实与我方档案 | 客户事实→商业关联→我方已登记优势→一句话切入点；用洞察帮助客户看到新的成本或机会，不编市场数字 | 客户卡「切入点」，每段带证据 | 我方优势不在 company-profile；因果仅猜测未标 |
-| ⑦ 个性化方案 | 切入点、真实联系人、温度 | 调 ft-outreach-writing 起草，ft-customer-development 定节奏；laifaxin-leadgen 仅在主人授权批量场景准备材料，不执行群发 | 开发信草稿、客户专属一页 pitch、30 天计划 | 事实未锁、无收件人、未人审；始终 NOT_SENT |
-| ⑧ 持续跟进监控 | 获批计划与真实互动 | 按温度选序列；watch plan→浏览器 AI 核原文→watch record；真实发送后 log，内部工作只 note | next_action/due_date、承诺表、动态、复盘 | 勿扰、退信、超节流、缺计龄锚点或阶段证据 |
+| ① ICP 定位 | `ft-customer-development` Step1；市场边界未定先 `ft-market-research` | company-profile+历史成交→`trade/campaigns/<项目>/icp.md`（规模/市场/场景/排除，每条注依据，未知标假设） | 档案缺产品/型号/MOQ/交期四项先 `intake`；排除不清 | 无浏览器只用内部档案，外部项标假设 |
+| ② 搜索策略 | `ft-customer-development` Step2 种子反推词库；渠道选型参 `ft-market-research` 源族 | ICP+种子客户官网→`trade/campaigns/<项目>/search-strategy.md`（词库/搜索式/主渠道/排除词） | 只有产品名无客户角色；依赖未授权付费源 | 无浏览器只出词库标待执行不报命中；无付费限公开源，付费源显名剔除 |
+| ③ 多渠道搜客 | `ft-customer-development` Step2 执行；`registry.py add` 唯一写入口。分支：社媒线索→`ft-social-acquisition`（只草稿本人操作）；展会名单→`ft-trade-show`；授权批量→`laifaxin-leadgen`（过其硬门）。`ft-alibaba-ops`/`b2b-platforms`/`ft-website-growth` 非搜客不调 | 搜索式→登记台候选行（公司+官网+主体锚+来源+日期），候选不冒充合格 | 无域名/询盘原文/邮箱后缀任一锚不入册；目录/海关数据不直导群发 | 无浏览器只收主人名单/名录入册标待核；无付费量小如实报不凑数；无联系人照常入册 |
+| ③b 联系人瀑布 | `ft-prospect-diligence` 决策链段 | 候选行→联系人+验证状态。公开源按可信度串联：官网团队页→展会/协会名录→工商登记→职业档案公开页→媒体/招聘→命中可信即停（通用邮箱只记录标职能邮箱，不在瀑布中外发转介），逐源记来源/日期/置信 | 格式推断须同域≥3 已知邮箱一致且只标未验证，永不进可发收件人；不编人名 | 无联系人停在公司层，⑥改 route-finding 型、⑦只出无收件人骨架 |
+| ④ 批量评分 | 五维判分：产品匹配/客户类型/市场匹配/企业规模/合作潜力各0–2等权合计10，A≥8、B5–7、C≤4；`registry.py update` 写分（自动算等级）、`gate` 核双门、`stats` 看过门率 | 候选+证据→Fit 分+逐项依据+等级。评分等级/价值档/温度三字段禁混用 | 任一维无依据整行不写分只记待核（脚本要求五维全填+依据）；双门未过不进审信 | 证据不足不凑分；无联系人可评分但触达门必不过 |
+| ⑤ A 级研究 | `ft-prospect-diligence`；`customer.py new/note` 建卡记研究 | 评分 A（≥8）→六维研究（已核/待核分栏）+决策人路径+邮箱置信 | 关键结论单源；主体矛盾 risk hold；≥5 外部主张过 red-team | 无浏览器只用已有材料标未核实；无付费靠两类独立公开源互证 |
+| ⑥ 销售切入点 | `ft-customer-development` Step3 opening_angle 路由；素材引 `ft-market-research` | 已核事实+我方档案→一句话切入点（事实→关联→已登记优势，每段带证据） | 优势不在档案；因果猜测未标；联系人 Guess | 只用⑤已核事实；无联系人用 route-finding 型 |
+| ⑦ 个性化方案 | `ft-outreach-writing` 落笔+`ft-customer-development` Step4 节奏；`cadence_check` 后 `registry.py queue` 出审信队列（通用邮箱仅 Fit 过门时以 route-finding 型进队列）、`customer.py plan/note`、`pre_send_check.py` | 切入点+联系人+温度→草稿+pitch+跟进计划，始终 NOT_SENT 人审 | 事实未锁/无收件人/未人审；勿扰；超节流；未批承诺 | 无联系人只出骨架不进 queue；通用邮箱只出转交请求信 |
+| ⑧ 跟进监控 | `ft-crm-system`+`ft-customer-development` Step6；`customer.py today/log/promise/stop`、`watch.py plan/record`（不联网，核原文交浏览器 AI） | 真实互动/信号→next_action/due/承诺/温度复评/词库复盘 | 勿扰退订即停；缺计龄锚不写天数；草稿不记 log；回复先停序列重评温 | 无浏览器 watch 只出清单不声称已监控 |
+
+`ft-customer-development` Step5（代理/独家渠道资格初筛）仅命中渠道合作需求时在⑤后条件调用，非八步必经。B级/展后B+过双门进⑥⑦前须轻量核验（主体锚+联系人验证）并 `customer.py new` 建卡，无已核事实不进⑥。
+
+## 去重、留痕与抑制（③④写信前必过）
+- 去重主键：域名优先，无域名用「公司名规范化+国家」；同主键合并为金记录，保留全部来源行不删，冲突字段标待核不覆盖已核值。
+- 分阶段留痕门禁：③入册必有来源+来源日期+主体锚；③b补验证状态；④写分补评分依据。缺当阶段留痕不进下一步。
+- 抑制名单先于队列：勿扰/退订/退信/已成交/同公司当日已触达或已有在途序列（休眠期满重开除外），`registry.py queue` 前逐项核，命中即剔并记原因。
+
+## 双轴评分与校准（④⑧）
+- Fit 轴＝五维分（适不适合）；Timing 轴＝公开信号（值不值得现在碰）：强信号（扩产/新市场/换供应商/采购岗招聘/融资）仅对已过双门与⑤核验者队列提优、不跳门；中信号（新品）按温度与采购周期定序列，参展走展后窗口，弱/无信号不硬凑个性化。两轴分开记，分数绑定动作不单独看分。
+- 硬门不降格：主体矛盾保持 risk hold 停手；退信归触达门失效+抑制；无回应只降温度不改发信前 Fit 分；信号>90天在 gate/queue 运行时按信号日期校验失效。
+- 校准回流：每批记录结果码（回复/退信/勿扰/无回应/成交），月度对照评分带看实际回复率，权重调整须主人确认并整批复算，不凭单批改权重。
+
+## laifaxin 冲突口径
+`laifaxin-leadgen` 仅主人授权批量场景备料；其量级目标不覆盖本系统 send-gate 与节流默认（新开 10/日、同公司 1/日、同联系人间隔 3 天、总 30/日），本流水线内仅经主人逐次确认后调其备料并经 `registry.py add` 入册，严禁调用其提交/群发功能，所有外发走⑦审信队列与 send-gate。
 
 ## 常规 30 天模板
 Day1 首次开发；Day5 价值跟进；Day12 案例分享；Day21 机会确认；Day30 阶段复盘。与四封制并存：T3 默认四封制；不适合四封且有明确五触点目的才用常规 30 天，T1/T2 快攻，T4/T5 慢序列。客户卡「30 天计划」每行记录基点、动作、日期、状态；用 `customer.py plan` 生成计划、下一步和承诺表。计划中的发信动作为待审草稿，计划生成不更新最近有效互动。
@@ -69,4 +87,4 @@ Mail Group＝主邮件＋补邮件＋价值邮件，可用于A级或展后热线
 Muse（及 Grok App）不得直接修改本地 `trade/clients/客户登记台.csv` 或 XLSX 表格，必须走收件门导入链路：
 1. Muse 每日按 ICP 挖掘与背调，产出客户登记台新增/更新行（带来源、主体锚与合规 frontmatter，`source: muse`）。
 2. 投入云端 `outbox/`，本地运行 `python3 os/bin/cloud_bridge.py pull` 拉取到 `os/inbox/pending/`。
-3. 核验来源与字段后，在本地运行 `python3 os/bin/registry.py import <文件路径>` 导入客户登记台（由脚本校验双门、邮箱状态与冲突，禁止手工直接改表）。
+3. 核验来源与字段后，在本地逐行运行 `python3 os/bin/registry.py add/update` 导入客户登记台（脚本校验双门、邮箱状态与冲突，禁止手工直接改表；registry 无 import 命令）。

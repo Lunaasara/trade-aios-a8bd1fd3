@@ -16,7 +16,7 @@ def counts():
     tests=0
     for p in (ROOT/'tests').glob('*.py'):
         tests+=sum(isinstance(n,ast.Call) and ((isinstance(n.func,ast.Name) and n.func.id in ('verify','expect')) or (isinstance(n.func,ast.Attribute) and n.func.attr in ('verify','expect'))) for n in ast.walk(ast.parse(p.read_text())))
-    return {'技能数':len(skills),'工具数':len(list((ROOT/'engine/bin').glob('*.py'))),'知识份数':len(list((ROOT/'engine/knowledge').rglob('*.md'))),'种子纠正卡':len(list((ROOT/'install/seeds/feedback').glob('*.md'))),'检查项数':tests}
+    return {'技能数':len(skills),'工具数':len(list((ROOT/'engine/bin').glob('*.py'))),'知识内容份数(不含索引)':len([x for x in (ROOT/'engine/knowledge').rglob('*.md') if x.name!='README.md']),'种子纠正卡':len(list((ROOT/'install/seeds/feedback').glob('*.md'))),'检查项数':tests}
 
 CONTENT='''# 外贸 AI 系统全景
 读者：两者。把一次提问接成有事实、有交接、有验收的销售工作；本地为正本，云端为工作副本。

@@ -168,12 +168,12 @@ PI JSON 示例（纯虚构，必须另有对应已批价目行；配置须与价
 |---|---:|---|
 | core | 8 | `_skeleton`、`onboarding`、`self-maintenance`、`merge-updates`、`connect-ai`、`muse-platform`、`intake`、`chatgpt-bridge` |
 | methods | 12 | `shang-zhuanjia`、`signal-capture`、`red-team`、`casebook`、`deep-reading`、`knowledge-distillation`、`visual-production`、`presentation-card`、`goal-runner`、`goal-shaping`、`jiejian-buqiang`、`skill-intake` |
-| trade | 24 | `ft-sales-router`、`ft-customer-development`、`ft-prospect-diligence`、`ft-market-research`、`ft-social-acquisition`、`ft-trade-show`、`ft-outreach-writing`、`ft-inquiry-conversion`、`ft-chat-reply`、`ft-quotation-pi`、`ft-negotiation`、`ft-business-english`、`ft-product-facts`、`ft-cert-quality`、`ft-legal-contract`、`ft-order-fulfillment`、`ft-claims-aftersales`、`ft-crm-system`、`ft-account-expand`、`ft-meeting`、`ft-team-training`、`ft-website-growth`、`ft-alibaba-ops`、`ft-product-visual` |
+| trade | 25 | `ft-sales-router`、`ft-customer-development`、`ft-prospect-diligence`、`ft-market-research`、`ft-social-acquisition`、`ft-trade-show`、`ft-outreach-writing`、`ft-inquiry-conversion`、`ft-chat-reply`、`ft-quotation-pi`、`ft-negotiation`、`ft-business-english`、`ft-product-facts`、`ft-cert-quality`、`ft-legal-contract`、`ft-order-fulfillment`、`ft-claims-aftersales`、`ft-crm-system`、`ft-account-expand`、`ft-meeting`、`ft-team-training`、`ft-website-growth`、`ft-alibaba-ops`、`ft-product-visual`、`ft-prospect-pipeline` |
 | vendor | 2 | `laifaxin-leadgen`、`b2b-platforms` |
 
 0.3.0-trade：muse-platform 承接安装、同步、开工门与训练；self-maintenance 承接 health.py 和 grow.py。专家层见 os/profile/expert-map.md，客户稿仍需独立审查。
 
-- `ft-prospect-pipeline`：AI 客户开发八步流水线，ICP→研究→草稿→监控。
+- `ft-prospect-pipeline`（已计入上表 trade 25）：AI 客户开发八步流水线，ICP 定位→搜索策略→多渠道搜客→批量评分→A 级研究→销售切入点→个性化方案→持续跟进监控。
 
 ## 本轮补强工具
 客户总表：customer export/import/sync；SDR：registry list/add/update/gate/queue/stats；节奏：cadence_check；监控：watch plan/record；落地适配：crm_adapter；工作簿：workbook_qa；五引擎：engine_setup/engine_gate/cloud_bridge/engine_status；跨引擎契约：adapt plan/verify/record/score。
