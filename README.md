@@ -6,7 +6,7 @@
 ```
 [完整架构全景](docs/ARCHITECTURE.html) · [文字版](docs/ARCHITECTURE.md)
 
-# Trade AI Sales OS · 外贸版
+# Sharon AIOS · 外贸通用版
 
 读者：两者。版本：`0.3.0-trade`。
 

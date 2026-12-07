@@ -1,6 +1,6 @@
 # 内核索引（读者：AI）
 
-> 版本以仓根 `VERSION` 为准。本目录是 Trade AI Sales OS · 外贸版的通用规则，不含真实公司数据；公司事实由安装者在 `trade/company-profile/` 确认，客户资料保存在实例私有目录。
+> 版本以仓根 `VERSION` 为准。本目录是 Sharon AIOS · 外贸通用版的通用规则，不含真实公司数据；公司事实由安装者在 `trade/company-profile/` 确认，客户资料保存在实例私有目录。
 
 ## 用法
 1. 安装后，本目录被复制到 `os/kernel/`。前门（`AGENTS.md` / `CLAUDE.md`）只放结论与触发条件，细则在这里，遇到对应情形再读。

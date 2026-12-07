@@ -17,9 +17,17 @@ ENGINE = 'muse'
 
 def setup_status():
     if ENGINE not in ('muse', 'grok'):
-        return {'status': 'READY', 'hint': '本地脚本能力仍须实测'}
-    engine_setup.configure(ENGINE)
-    return engine_setup.status()
+        out = {'status': 'READY', 'hint': '本地脚本能力仍须实测'}
+    else:
+        engine_setup.configure(ENGINE)
+        out = engine_setup.status()
+    if _kbpack_active():
+        ch_st = kbpack.challenge_status()
+        if ch_st is not None:
+            out = dict(out, challenges=ch_st)
+            if ch_st.get('low'):
+                out['reexport_hint'] = ch_st['hint']
+    return out
 
 
 from trade_common import main_guard
@@ -214,7 +222,8 @@ def context():
 
 
 def _cell_display_len(cell):
-    s = re.sub(r'\[([^\]]*)\]\([^)]*\)', r'\1', cell)
+    s = re.sub(r'\[source:[^\]]*\]', '', cell)
+    s = re.sub(r'\[([^\]]*)\]\([^)]*\)', r'\1', s)
     tokens = re.findall(r'[A-Za-z0-9]+(?:[-_./][A-Za-z0-9]+)*|[^\sA-Za-z0-9]', s)
     return len(tokens)
 
@@ -478,7 +487,29 @@ def _match_noscript_challenge(b_code, kb_manifest):
     for item in cdata.get('challenges', []):
         if item.get('code') == b_code:
             if item.get('used'):
-                return None, cdata, 'CHALLENGE_EXPIRED:一次性抽查题已使用并作废:' + str(item.get('challenge_id', b_code))
+                max_used = kbpack.max_used_challenge_seq(cdata)
+                unused = sorted(
+                    ((kbpack.challenge_seq(it, idx) or 0, it)
+                     for idx, it in enumerate(cdata.get('challenges', []), 1)
+                     if not it.get('used')),
+                    key=lambda x: x[0],
+                )
+                after_max = [pair for pair in unused if pair[0] > max_used]
+                next_pair = after_max[0] if after_max else (unused[0] if unused else None)
+                if next_pair is not None:
+                    next_seq, next_item = next_pair
+                    next_cid = next_item.get('challenge_id', f'C{next_seq:03d}')
+                    msg = (
+                        f'CHALLENGE_EXPIRED:一次性抽查题已使用并作废:{item.get("challenge_id", b_code)}；'
+                        f'请改取 outbox/used-challenges.md 台账中最大题号({max_used})之后的下一题（第 {next_seq} 题 {next_cid}）重新开工并追加台账'
+                    )
+                else:
+                    next_seq = max_used + 1
+                    msg = (
+                        f'CHALLENGE_EXPIRED:一次性抽查题已使用并作废:{item.get("challenge_id", b_code)}；'
+                        f'台账最大题号为 {max_used} 且当前题包已无剩余题（下一题号应从 {next_seq} 起），请先本地重新运行 kbpack.py export 导出新题包后再开工'
+                    )
+                return None, cdata, msg
             return item, cdata, None
     return None, cdata, 'CHALLENGE_INVALID:抽查题码无效或非当前包预生成抽查题（禁止复用固定 NO_CODE/锚点）'
 
@@ -659,35 +690,33 @@ def _verify_boot_frame(boot_line, rid, run, kb_manifest, kb_st, kind='', prose_b
                         fail('BOOT_FRAME_INVALID:技能@待算指定句引文为空:' + sname)
                         continue
                     sc = sc_map.get(sname)
-                    if not isinstance(sc, dict) or not isinstance(sc.get('sentence_index'), int):
-                        fail('SKILL_CHALLENGE_MISSING:缺少技能随机指定句序号:' + sname)
+                    if not isinstance(sc, dict) or (not isinstance(sc.get('sentence_index'), int) and not sc.get('hint') and sc.get('mode') != 'when_to_use'):
+                        fail('SKILL_CHALLENGE_MISSING:缺少技能抽查定位目标:' + sname)
                         continue
-                    sidx = sc['sentence_index']
                     raw_bytes = sf.read_bytes()
-                    sents = kbpack.extract_skill_sentences(raw_bytes.decode('utf-8'))
-                    if sidx < 1 or sidx > len(sents):
+                    raw_text = raw_bytes.decode('utf-8')
+                    sents = kbpack.extract_skill_sentences(raw_text)
+                    target_cands = kbpack.resolve_skill_challenge_candidates(raw_text, sc)
+                    if not target_cands:
                         fail('SKILL_QUOTE_MISMATCH:' + sname)
                         continue
-                    if allow_noscript and run is None:
-                        consumed = ((challenge_data or {}).get('consumed_skill_sentences') or {}).get(sname, [])
-                        if sidx in consumed and len(sents) > len(set(consumed)):
-                            fail('SKILL_CHALLENGE_EXPIRED:该技能抽查句已使用并作废:' + sname)
-                            continue
-                    elif run is not None:
+                    if run is not None:
+                        sidx = sc.get('sentence_index')
                         inv_sc = ((run.get('invalidated_skill_challenges') or {}).get(sname) or [])
-                        if (sidx in inv_sc and len(sents) > len(set(inv_sc))) or sname in (run.get('used_skill_challenges') or {}):
+                        if ((sc.get('mode') != 'when_to_use' and isinstance(sidx, int) and sidx in inv_sc and len(sents) > len(set(inv_sc)))
+                                or sname in (run.get('used_skill_challenges') or {})):
                             fail('SKILL_CHALLENGE_EXPIRED:该技能抽查句已使用并作废:' + sname)
                             continue
-                    expected_quote = kbpack.skill_sentence_prefix(sents[sidx - 1])
-                    if not expected_quote or provided_quote != expected_quote:
+                    expected_quotes = {q for q in (kbpack.skill_sentence_prefix(c) for c in target_cands) if q}
+                    if not expected_quotes or provided_quote not in expected_quotes:
                         fail('SKILL_QUOTE_MISMATCH:' + sname)
                         continue
                     actual12 = sha(raw_bytes)[:12]
                     boot_skills[sname] = actual12
                     if recomputed_skills is not None:
                         recomputed_skills[sname] = actual12
-                    if used_skill_sentences is not None:
-                        used_skill_sentences[sname] = sidx
+                    if used_skill_sentences is not None and isinstance(sc.get('sentence_index'), int):
+                        used_skill_sentences[sname] = sc['sentence_index']
                     continue
                 if re.match(r'^[a-zA-Z0-9_-]+@待算(?:=.*)?$', token):
                     pending_sha = True
@@ -800,8 +829,11 @@ def _boot_claim_text_and_skills(boot_line, kb_manifest=None, book=None):
                     provided_quote = re.sub(r'\\(["\'\\])', r'\1', pm_q.group(2)).strip()
                     sf = ROOT / 'os/skills' / sname / 'SKILL.md'
                     if sname in installed and provided_quote and sf.is_file() and not sf.is_symlink():
-                        sents = kbpack.extract_skill_sentences(sf.read_text(encoding='utf-8'))
-                        if any(kbpack.skill_sentence_prefix(s) == provided_quote for s in sents):
+                        raw_skill_text = sf.read_text(encoding='utf-8')
+                        sents = kbpack.extract_skill_sentences(raw_skill_text)
+                        when_sent = kbpack.extract_skill_when_first_sentence(raw_skill_text)
+                        candidates = sents + ([when_sent] if when_sent else [])
+                        if any(kbpack.skill_sentence_prefix(s) == provided_quote for s in candidates):
                             verified_skills.add(sname)
                             continue
                     unverified_skills.append(t)
@@ -949,6 +981,142 @@ def _scan_e02_fences(lines):
     return open_fence is not None, exempt_diagram_lines
 
 
+_E02_CURRENCY_WORD_PAT = r'(?:USD|EUR|GBP|RMB|CNY|HKD|AUD|CAD|JPY)'
+_E02_COMMERCIAL_SUFFIX_PAT = (
+    r'(?:' + _E02_CURRENCY_WORD_PAT +
+    r'|pcs|pc|unit|units|set|sets|ctn|ctns|carton|cartons|box|boxes|pack|packs|pallet|pallets|'
+    r'pair|pairs|roll|rolls|bag|bags|day|days|week|weeks|month|months|year|years|hour|hours|hr|hrs|min|mins|sec)'
+)
+_E02_ALPHA_CODE_RE = re.compile(
+    r'(?<![A-Za-z0-9_.-])(?!(?:' + _E02_CURRENCY_WORD_PAT + r')[-_]?\d)'
+    r'[A-Za-z][A-Za-z0-9_]*(?:[-_.][A-Za-z0-9_]+)*(?![A-Za-z0-9_.-])',
+    re.I,
+)
+_E02_DIGIT_ALPHA_CODE_RE = re.compile(
+    r'(?<![A-Za-z0-9_.-])\d+(?:\.\d+)?(?!' + _E02_COMMERCIAL_SUFFIX_PAT + r'(?![A-Za-z0-9]))'
+    r'[A-Za-z][A-Za-z0-9_-]*(?![A-Za-z0-9_.-])',
+    re.I,
+)
+# 数字连字母默认按数字查出处（1200w/5000mah/3000GPH 等规格一律要出处）；
+# 只放行明确的「代号」后缀白名单（不分大小写）：柜型 40HQ/20GP/40RF/20OT/40FR/45HC/40NOR、序数 1st/2nd/3rd/4th、3D/8D。
+_E02_CODE_SUFFIXES = {'st', 'nd', 'rd', 'th'}
+# 柜型后缀只在 20/40/45 尺柜前才算代号（24DC 是电压，不是柜型）。
+_E02_CONTAINER_SUFFIXES = {'hq', 'gp', 'rf', 'ot', 'fr', 'hc', 'nor', 'dc'}
+_E02_CONTAINER_SIZES = {'20', '40', '45'}
+# 整词例外（不是后缀规则，避免「30d」交期之类借道放行）：2D/3D/4D/8D、2G/3G/4G/5G。
+_E02_CODE_WORDS = {'2d', '3d', '4d', '8d', '2g', '3g', '4g', '5g'}
+
+
+def _e02_strip_digit_alpha_codes(text):
+    def _repl(m):
+        tok = m.group(0)
+        tail = re.sub(r'^\d+(?:\.\d+)?', '', tok)
+        num = tok[:len(tok) - len(tail)]
+        is_code = (
+            tail.lower() in _E02_CODE_SUFFIXES
+            or tok.lower() in _E02_CODE_WORDS
+            or (tail.lower() in _E02_CONTAINER_SUFFIXES and num in _E02_CONTAINER_SIZES)
+        )
+        return '' if is_code else tok
+    return _E02_DIGIT_ALPHA_CODE_RE.sub(_repl, text)
+
+
+# 防护/抗冲击等级（IP68、IPX8、IK08）属于事实主张，不当代号跳过。
+_E02_RATING_CODE_RE = re.compile(r'^(?:IPX?\d+[A-Z]?|IP\dX|IK\d+)$', re.I)
+
+
+def _e02_strip_alpha_codes(text):
+    return _E02_ALPHA_CODE_RE.sub(lambda m: m.group(0) if _E02_RATING_CODE_RE.match(m.group(0)) else '', text)
+# 只跳过上标、撇号这类附属于前一个字母代号的符号（如 m² 已作为整体出现时）；℃/°/㎡/Ω 等规格单位不跳过，须查出处。
+_E02_UNIT_SYMBOL_NUM_RE = re.compile(r'(?<=[A-Za-z])\d*[²³]')
+_E02_TABLE_SEP_RE = re.compile(r'^\s*\|?(?:\s*:?-+:?\s*\|)+\s*:?-+:?\s*\|?\s*$')
+_E02_CARD_LINE_RE = re.compile(r'^\s*(?:#+\s*)?(?:过程透明卡|[-*•]?\s*(?:读了什么|做了什么|证据|未核实项)\s*[:：])')
+_E02_LIST_START_RE = re.compile(r'^\s*(?:[-*+•]\s+|\d+(?:\.\s+|[、)）]\s*))')
+_E02_HEADING_RE = re.compile(r'^\s*#{1,6}(?:\s|$)')
+_E02_RULE_RE = re.compile(r'^\s*[-*_]{3,}\s*$')
+_E02_SOURCE_ONLY_RE = re.compile(r'^\s*(?:(?:来源|出处)\s*[:：]\s*)?(?:\[source:[^\]]+\][\s,;，；。]*)+\s*$')
+
+
+def _extract_e02_numbers(clean):
+    """提取 E02 需核验的数字：跳过与字母相连的代号及百分号以外的单位符号内嵌情形。"""
+    stripped = _e02_strip_alpha_codes(clean)
+    stripped = _e02_strip_digit_alpha_codes(stripped)
+    stripped = _E02_UNIT_SYMBOL_NUM_RE.sub('', stripped)
+    return re.findall(r'\d+(?:\.\d+)?', stripped)
+
+
+def _e02_table_line_indices(lines):
+    indices = set()
+    i = 0
+    in_fence = False
+    while i < len(lines):
+        s = lines[i].strip()
+        if s.startswith(('```', '~~~')):
+            in_fence = not in_fence
+            i += 1
+            continue
+        if not in_fence and i + 1 < len(lines) and '|' in lines[i] and _E02_TABLE_SEP_RE.match(lines[i + 1]):
+            indices.add(i)
+            indices.add(i + 1)
+            j = i + 2
+            while j < len(lines) and '|' in lines[j] and lines[j].strip() and not lines[j].strip().startswith(('```', '~~~')):
+                indices.add(j)
+                j += 1
+            i = j
+            continue
+        i += 1
+    return indices
+
+
+def _e02_prose_chunks(prose_lines, exempt_diagram_lines):
+    """把正文按表格行（逐行）与自然段落分组，支持 [source:...] 写在表格最后一列或段落末尾。"""
+    table_lines = _e02_table_line_indices(prose_lines)
+    chunks = []
+    cur_para = []
+    last_para_idx = None
+
+    def flush_para():
+        nonlocal cur_para, last_para_idx
+        if cur_para:
+            chunks.append(cur_para)
+            last_para_idx = len(chunks) - 1
+            cur_para = []
+
+    for idx, line in enumerate(prose_lines):
+        if '[BOOT|' in line:
+            flush_para()
+            last_para_idx = None
+            chunks.append([line])
+            continue
+        if idx in exempt_diagram_lines:
+            flush_para()
+            last_para_idx = None
+            continue
+        if not line.strip():
+            flush_para()
+            continue
+        if idx in table_lines:
+            flush_para()
+            last_para_idx = None
+            chunks.append([line])
+            continue
+        if _E02_HEADING_RE.match(line) or _E02_RULE_RE.match(line) or _E02_CARD_LINE_RE.match(line):
+            flush_para()
+            last_para_idx = None
+            chunks.append([line])
+            continue
+        if not cur_para and last_para_idx is not None and _E02_SOURCE_ONLY_RE.match(line):
+            chunks[last_para_idx].append(line)
+            continue
+        if _E02_LIST_START_RE.match(line):
+            flush_para()
+            cur_para = [line]
+            continue
+        cur_para.append(line)
+    flush_para()
+    return chunks
+
+
 def _strip_e02_non_claim_tokens(line, verified_skills=(), valid_anchors=None):
     clean = re.sub(r'\[source:[^\]]+\]', '', line)
     if valid_anchors is not None:
@@ -1020,34 +1188,36 @@ def evaluate(kind, body, ctx=None, draft_path=None):
     if _e01_triggered(prose_body) or (boot_claim_text and _e01_triggered(boot_claim_text)):
         fail('E01')
 
-    # 每一个数字必须在同一行带白名单内的可读取来源片段；一条引文不能给全篇数字背书。
-    # 豁免仅限首行开工帧合法技术字段（已校验技能名/引文/锚点编号）、闭合 mermaid/流程图代码块、步骤序号、纯写作日期（如「日期:」前缀）与运行号；
+    # 数字必须在同一表格行或所在段落末尾带白名单内的可读取来源片段；一条引文不能跨段/跨行给全篇数字背书。
+    # 跳过与字母相连的代号（如 B2B、L2、CD-20、ISO9001、40HQ、SKU 编码）、百分号以外的单位符号内嵌情形，
+    # 以及首行开工帧合法技术字段、闭合 mermaid/流程图代码块、步骤序号、纯写作日期（如「日期:」前缀）与运行号；
     # 首行开工帧除读证引文及已校验技术标记外的自由文字亦并入全部错题本与 E01/E02 检查。
     prose_lines = prose_body.splitlines()
     fence_unclosed, exempt_diagram_lines = _scan_e02_fences(prose_lines)
     if fence_unclosed:
         fail('FENCE_UNCLOSED:代码块未闭合')
 
-    e02_targets = [(line, idx in exempt_diagram_lines, True) for idx, line in enumerate(prose_lines)]
+    e02_chunks = [(chunk, True) for chunk in _e02_prose_chunks(prose_lines, exempt_diagram_lines)]
     if boot_claim_text:
-        e02_targets.append((boot_claim_text, False, False))
+        e02_chunks.append(([boot_claim_text], False))
 
-    for line, is_exempt, check_boot_misplaced in e02_targets:
-        has_misplaced_boot = check_boot_misplaced and ('[BOOT|' in line)
+    for chunk_lines, check_boot_misplaced in e02_chunks:
+        has_misplaced_boot = check_boot_misplaced and any('[BOOT|' in ln for ln in chunk_lines)
         if has_misplaced_boot:
             fail('BOOT_FRAME_MISPLACED:正文中不得夹带 [BOOT| 开工帧行')
-        elif is_exempt:
-            continue
 
-        clean = (
-            re.sub(r'\[source:[^\]]+\]', '', line)
+        raw_chunk = '\n'.join(chunk_lines)
+        clean_lines = [
+            re.sub(r'\[source:[^\]]+\]', '', ln)
             if has_misplaced_boot
-            else _strip_e02_non_claim_tokens(line, verified_skills=verified_skills, valid_anchors=valid_anchors)
-        )
-        nums = re.findall(r'\d+(?:\.\d+)?', clean)
+            else _strip_e02_non_claim_tokens(ln, verified_skills=verified_skills, valid_anchors=valid_anchors)
+            for ln in chunk_lines
+        ]
+        clean = '\n'.join(clean_lines)
+        nums = _extract_e02_numbers(clean)
         if not nums:
             continue
-        refs = re.findall(r'\[source:([^#\]]+)#([^\]]+)\]', line)
+        refs = re.findall(r'\[source:([^#\]]+)#([^\]]+)\]', raw_chunk)
         evidence = ''
         for rel, quote in refs:
             try:
@@ -1107,10 +1277,63 @@ def evaluate(kind, body, ctx=None, draft_path=None):
     return failures
 
 
+def _run_path(run_id):
+    return BASE / 'runs' / (run_id + '.json')
+
+
+def _run_state_path(run_id):
+    return BASE / 'runs' / (run_id + '.state.json')
+
+
+def _default_run_state(run):
+    started = run.get('started')
+    return {
+        'run_id': run.get('run_id'),
+        'started': started,
+        'active_code': run['active_code'] if 'active_code' in run else run.get('random_code'),
+        'invalidated_codes': list(run.get('invalidated_codes') or []),
+        'active_read_proof': list(run.get('active_read_proof') or run.get('read_proof') or []),
+        'invalidated_anchors': list(run.get('invalidated_anchors') or []),
+        'active_skill_challenges': dict(run.get('active_skill_challenges') or run.get('skill_challenges') or {}),
+        'invalidated_skill_challenges': dict(run.get('invalidated_skill_challenges') or {}),
+        'used_skill_challenges': dict(run.get('used_skill_challenges') or {}),
+        'turn_count': int(run.get('turn_count', 0)),
+        'last_reanchor_turn': int(run.get('last_reanchor_turn', 0)),
+        'last_reanchor_at': run.get('last_reanchor_at', started),
+        'cliche_streak': int(run.get('cliche_streak', 0)),
+        'reanchors': list(run.get('reanchors') or []),
+        'reanchor_fresh_for_large_file': bool(run.get('reanchor_fresh_for_large_file', False)),
+        'noscript_verified': bool(run.get('noscript_verified', False)),
+        'noscript_receipt_id': run.get('noscript_receipt_id'),
+    }
+
+
+def _load_run_state(run_id, run):
+    sp = _run_state_path(run_id)
+    state = _default_run_state(run)
+    loaded = read_json(sp) if sp.is_file() and not sp.is_symlink() else None
+    if not isinstance(loaded, dict):
+        # start 必写状态文件；缺失或损坏 = 被删改，按全部作废处理（失败关闭），不回落默认值。
+        raise SystemExit('RUN_STATE_MISSING:运行状态文件缺失或损坏，本运行号作废，请重新 start 开工')
+    state.update(loaded)
+    return state
+
+
+def _save_run_state(run_id, state):
+    write_json(_run_state_path(run_id), state)
+
+
+def _merged_run_view(run, state):
+    merged = dict(run)
+    if state:
+        merged.update(state)
+    return merged
+
+
 def valid_run(run_id, kind):
     if not re.fullmatch(r'[a-f0-9]{32}', run_id or ''):
         return None
-    p = BASE / 'runs' / (run_id + '.json')
+    p = _run_path(run_id)
     if not p.exists():
         return None
     r = read_json(p)
@@ -1124,7 +1347,7 @@ def valid_run(run_id, kind):
 def _load_run_any_type(run_id):
     if not re.fullmatch(r'[a-f0-9]{32}', run_id or ''):
         raise ValueError('运行号格式非法')
-    p = BASE / 'runs' / (run_id + '.json')
+    p = _run_path(run_id)
     if not p.is_file():
         raise ValueError('运行号不存在：' + run_id)
     r = read_json(p)
@@ -1187,17 +1410,16 @@ def start(kind, skills=None):
         kb_fp = kb_manifest.get('fingerprint', '')
         kb_gen = kb_manifest.get('generated_at', '')
 
+    moment = now()
     record = {
-        'source': ENGINE, 'run_id': rid, 'type': kind, 'started': now(), 'fingerprint': fingerprint(), 'context': ctx,
+        'source': ENGINE, 'run_id': rid, 'type': kind, 'started': moment, 'fingerprint': fingerprint(), 'context': ctx,
         'kbpack_version': kb_ver, 'kbpack_fingerprint': kb_fp, 'kbpack_generated_at': kb_gen,
-        'random_code': code, 'active_code': code, 'invalidated_codes': [],
-        'read_proof': proofs, 'active_read_proof': proofs, 'invalidated_anchors': [],
-        'skill_challenges': skill_challenges, 'active_skill_challenges': skill_challenges, 'invalidated_skill_challenges': {},
-        'turn_count': 0, 'last_reanchor_turn': 0, 'last_reanchor_at': now(),
-        'cliche_streak': 0,
-        'reanchors': [], 'reanchor_fresh_for_large_file': False,
+        'random_code': code,
+        'read_proof': proofs,
+        'skill_challenges': skill_challenges,
     }
-    write_json(BASE / 'runs' / (rid + '.json'), record)
+    write_json(_run_path(rid), record)
+    _save_run_state(rid, _default_run_state(record))
     must = ['读开工卡与来源', '数字逐项取证', '附过程透明卡', '本地独立 verify', 'L2 标记人工待审']
     if kb_manifest:
         targets_txt = ' '.join(x['anchor'] for x in proofs)
@@ -1252,7 +1474,7 @@ def _resolve_turn(run, turn=None, advance=True, raise_on_negative=False):
 
 
 def reanchor(rid, turn=None, large_file=False, reason=''):
-    run, run_path = _load_run_any_type(rid)
+    run, _ = _load_run_any_type(rid)
     kb_manifest, kb_st = _kbpack_state()
     if not kb_manifest:
         raise ValueError('知识库包未构建，无法重锚；先运行 kbpack.py build')
@@ -1261,14 +1483,15 @@ def reanchor(rid, turn=None, large_file=False, reason=''):
     if run.get('kbpack_fingerprint') != kb_manifest.get('fingerprint'):
         raise ValueError('运行记录包指纹与当前知识库包不符，须重新 start')
 
-    cur_turn, ra_warnings, _ = _resolve_turn(run, turn=turn, advance=True, raise_on_negative=True)
+    state = _load_run_state(rid, run)
+    cur_turn, ra_warnings, _ = _resolve_turn(state, turn=turn, advance=True, raise_on_negative=True)
 
-    old_code = run.get('active_code') or run.get('random_code')
-    if old_code and old_code not in run.setdefault('invalidated_codes', []):
-        run['invalidated_codes'].append(old_code)
+    old_code = state.get('active_code') or run.get('random_code')
+    if old_code and old_code not in state.setdefault('invalidated_codes', []):
+        state['invalidated_codes'].append(old_code)
 
-    old_proofs = run.get('active_read_proof') or run.get('read_proof') or []
-    inv_anchors = run.setdefault('invalidated_anchors', [])
+    old_proofs = state.get('active_read_proof') or run.get('read_proof') or []
+    inv_anchors = state.setdefault('invalidated_anchors', [])
     for item in old_proofs:
         if item.get('anchor') and item['anchor'] not in inv_anchors:
             inv_anchors.append(item['anchor'])
@@ -1277,8 +1500,8 @@ def reanchor(rid, turn=None, large_file=False, reason=''):
     if len(sampled) < 3:
         raise ValueError('知识库包剩余可重锚段落不足 3 个')
 
-    old_sc = run.get('active_skill_challenges') or run.get('skill_challenges') or {}
-    inv_sc = run.setdefault('invalidated_skill_challenges', {})
+    old_sc = state.get('active_skill_challenges') or run.get('skill_challenges') or {}
+    inv_sc = state.setdefault('invalidated_skill_challenges', {})
     for sname, sc in old_sc.items():
         if isinstance(sc, dict) and isinstance(sc.get('sentence_index'), int):
             lst = inv_sc.setdefault(sname, [])
@@ -1299,15 +1522,15 @@ def reanchor(rid, turn=None, large_file=False, reason=''):
     }
     if ra_warnings:
         entry['warnings'] = ra_warnings
-    run.setdefault('reanchors', []).append(entry)
-    run['active_code'] = code
-    run['active_read_proof'] = sampled
-    run['active_skill_challenges'] = new_sc
-    run['turn_count'] = cur_turn
-    run['last_reanchor_turn'] = cur_turn
-    run['last_reanchor_at'] = moment
-    run['reanchor_fresh_for_large_file'] = True
-    write_json(run_path, run)
+    state.setdefault('reanchors', []).append(entry)
+    state['active_code'] = code
+    state['active_read_proof'] = sampled
+    state['active_skill_challenges'] = new_sc
+    state['turn_count'] = cur_turn
+    state['last_reanchor_turn'] = cur_turn
+    state['last_reanchor_at'] = moment
+    state['reanchor_fresh_for_large_file'] = True
+    _save_run_state(rid, state)
     return {
         'status': 'REANCHORED',
         'run_id': rid,
@@ -1317,14 +1540,14 @@ def reanchor(rid, turn=None, large_file=False, reason=''):
         'random_code': code,
         'read_proof': sampled,
         'skill_challenges': new_sc,
-        'invalidated_codes': list(run['invalidated_codes']),
+        'invalidated_codes': list(state['invalidated_codes']),
         'invalidated_anchors': list(inv_anchors),
         'warnings': ra_warnings,
         'must': '旧随机码与旧锚点已作废，请按新随机码与新抽样锚点刷新开工帧：' + ' '.join(x['anchor'] for x in sampled),
     }
 
 
-def _check_runtime_guards(kind, body, rid, run, turn=None, large_file=False, mutate_run=False, allow_noscript=False, warnings=None, recomputed_skills=None, used_skill_sentences=None):
+def _check_runtime_guards(kind, body, rid, run, turn=None, large_file=False, mutate_run=False, allow_noscript=False, warnings=None, recomputed_skills=None, used_skill_sentences=None, run_state=None):
     failures = []
 
     def fail(code):
@@ -1337,10 +1560,11 @@ def _check_runtime_guards(kind, body, rid, run, turn=None, large_file=False, mut
     prose = _strip_frontmatter(body)
     boot_line, prose_body = _split_boot_and_body(prose)
 
-    require_boot = kind in STRICT_KBPACK_TYPES or bool(kb_manifest or (run and run.get('read_proof')) or boot_line)
+    active_run = _merged_run_view(run, run_state) if (run is not None and run_state is not None) else run
+    require_boot = kind in STRICT_KBPACK_TYPES or bool(kb_manifest or (active_run and active_run.get('read_proof')) or boot_line)
     if require_boot:
         bfails, boot_skills = _verify_boot_frame(
-            boot_line, rid, run, kb_manifest, kb_st,
+            boot_line, rid, active_run, kb_manifest, kb_st,
             kind=kind, prose_body=prose_body, allow_noscript=allow_noscript,
             recomputed_skills=recomputed_skills, used_skill_sentences=used_skill_sentences,
         )
@@ -1355,35 +1579,36 @@ def _check_runtime_guards(kind, body, rid, run, turn=None, large_file=False, mut
         for f in _check_skill_claims(claim_target, boot_skills):
             fail(f)
 
-    if run:
-        cur_turn, turn_warnings, turn_invalid = _resolve_turn(run, turn=turn, advance=mutate_run, raise_on_negative=False)
+    if active_run:
+        cur_turn, turn_warnings, turn_invalid = _resolve_turn(active_run, turn=turn, advance=mutate_run, raise_on_negative=False)
         if warnings is not None:
             warnings.extend(turn_warnings)
         if turn_invalid:
             fail('TURN_INVALID')
-        last_ra_turn = int(run.get('last_reanchor_turn', 0))
+        last_ra_turn = int(active_run.get('last_reanchor_turn', 0))
         if cur_turn - last_ra_turn >= 8:
             fail(f'REANCHOR_EXPIRED:距上次重锚已达 {cur_turn - last_ra_turn} 轮(≥8轮)，须运行 reanchor')
-        if age(run.get('last_reanchor_at', run.get('started'))) > 26:
+        if age(active_run.get('last_reanchor_at', active_run.get('started'))) > 26:
             fail('REANCHOR_EXPIRED:重锚已超26小时')
-        if large_file and not run.get('reanchor_fresh_for_large_file'):
+        if large_file and not active_run.get('reanchor_fresh_for_large_file'):
             fail('REANCHOR_EXPIRED:大文件后须运行 reanchor')
         if mutate_run:
+            target_state = run_state if run_state is not None else _load_run_state(rid, run)
             changed = False
-            if run.get('turn_count') != cur_turn:
-                run['turn_count'] = cur_turn
+            if target_state.get('turn_count') != cur_turn:
+                target_state['turn_count'] = cur_turn
                 changed = True
-            if large_file and run.get('reanchor_fresh_for_large_file'):
-                run['reanchor_fresh_for_large_file'] = False
+            if large_file and target_state.get('reanchor_fresh_for_large_file'):
+                target_state['reanchor_fresh_for_large_file'] = False
                 changed = True
             if changed:
-                write_json(BASE / 'runs' / (rid + '.json'), run)
+                _save_run_state(rid, target_state)
     return failures
 
 
-def _update_cliche_streak(ratio, hollow_reasons, run=None, rid=None):
-    if run is not None:
-        prev = int(run.get('cliche_streak', 0))
+def _update_cliche_streak(ratio, hollow_reasons, run_state=None, rid=None):
+    if run_state is not None:
+        prev = int(run_state.get('cliche_streak', 0))
     else:
         path = BASE / 'cliche-streak.json'
         data = read_json(path)
@@ -1402,9 +1627,9 @@ def _update_cliche_streak(ratio, hollow_reasons, run=None, rid=None):
         if streak >= 3:
             failed = True
 
-    if run is not None and rid:
-        run['cliche_streak'] = streak
-        write_json(BASE / 'runs' / (rid + '.json'), run)
+    if run_state is not None and rid:
+        run_state['cliche_streak'] = streak
+        _save_run_state(rid, run_state)
     else:
         path = BASE / 'cliche-streak.json'
         data = read_json(path)
@@ -1420,10 +1645,11 @@ def check(kind, draft, rid, turn=None, large_file=False):
     failures = evaluate(kind, body, draft_path=draft)
     warnings = []
     run = valid_run(rid, kind)
+    run_state = _load_run_state(rid, run) if run else None
     if not run:
         failures.append('RUN_UNKNOWN_OR_CHANGED')
     else:
-        for f in _check_runtime_guards(kind, body, rid, run, turn=turn, large_file=large_file, mutate_run=True, warnings=warnings):
+        for f in _check_runtime_guards(kind, body, rid, run, turn=turn, large_file=large_file, mutate_run=True, warnings=warnings, run_state=run_state):
             if f not in failures:
                 failures.append(f)
 
@@ -1432,7 +1658,7 @@ def check(kind, draft, rid, turn=None, large_file=False):
         _, prose_body = _split_boot_and_body(_strip_frontmatter(body))
         ratio = effective_info_ratio(prose_body)
         hollow_reasons = _hollow_transparency_card(prose_body, kb_active=_kbpack_active())
-        cliche_warnings, cliche_fail = _update_cliche_streak(ratio, hollow_reasons, run=run, rid=rid if run else None)
+        cliche_warnings, cliche_fail = _update_cliche_streak(ratio, hollow_reasons, run_state=run_state, rid=rid if run else None)
         warnings.extend(cliche_warnings)
         if cliche_fail:
             failures.append('CLICHE_FAIL:连续3次套话或空洞透明卡警告升为FAIL')
@@ -1448,9 +1674,15 @@ def check(kind, draft, rid, turn=None, large_file=False):
             res['effective_info_ratio'] = round(ratio, 3)
         return res
 
+    run_snapshot = _merged_run_view(run, run_state)
+    issued_code = run_snapshot.get('active_code')
     result = {
         'source': ENGINE, 'type': kind, 'run_id': rid, 'draft_sha256': sha(body), 'fingerprint': fingerprint(),
-        'run_sha256': sha(json.dumps(run, sort_keys=True)), 'time': now(), 'fails': failures,
+        'run_sha256': sha(json.dumps(run_snapshot, sort_keys=True)),
+        'base_run_sha256': sha(json.dumps(run, sort_keys=True)),
+        'boot_code': issued_code,
+        'run_snapshot': run_snapshot,
+        'time': now(), 'fails': failures,
         'warnings': warnings, 'verdict': 'PASS',
         'meaning': '机器规则结果，不是独立审阅或发送批准',
     }
@@ -1459,7 +1691,7 @@ def check(kind, draft, rid, turn=None, large_file=False):
     result['receipt_id'] = sha(json.dumps(result, sort_keys=True))
     p = BASE / 'receipts' / (result['receipt_id'] + '.json')
     write_json(p, result)
-    bundle = {'run': run, 'receipt': result, 'draft': body}
+    bundle = {'run': run_snapshot, 'receipt': result, 'draft': body}
     out = inside('outbox/delivery-' + result['receipt_id'] + '.md')
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text('---\ncategory: 交付物\nsource: ' + ENGINE + '\ncreated_at: ' + now() + '\n---\n```json\n' + json.dumps(bundle, ensure_ascii=False, indent=2) + '\n```\n', encoding='utf-8')
@@ -1490,10 +1722,13 @@ def verify_noscript_draft(draft, kind=None):
 
     b_rid = parsed['run_id']
     run_obj = None
+    run_state = None
     rid_for_check = 'NO_RUN'
     if b_rid != 'NO_RUN':
         rid_for_check = b_rid
         run_obj = valid_run(b_rid, kind)
+        if run_obj is not None:
+            run_state = _load_run_state(b_rid, run_obj)
 
     recomputed_skills = {}
     used_skill_sentences = {}
@@ -1504,7 +1739,7 @@ def verify_noscript_draft(draft, kind=None):
             if f not in failures:
                 failures.append(f)
     else:
-        for f in _check_runtime_guards(kind, body, rid_for_check, run_obj, mutate_run=False, allow_noscript=True, recomputed_skills=recomputed_skills, used_skill_sentences=used_skill_sentences):
+        for f in _check_runtime_guards(kind, body, rid_for_check, run_obj, mutate_run=False, allow_noscript=True, recomputed_skills=recomputed_skills, used_skill_sentences=used_skill_sentences, run_state=run_state):
             if f not in failures:
                 failures.append(f)
 
@@ -1527,6 +1762,14 @@ def verify_noscript_draft(draft, kind=None):
         }
         if ratio is not None:
             res['effective_info_ratio'] = round(ratio, 3)
+        if any(f.startswith('CHALLENGE_EXPIRED') for f in failures) and _kbpack_active():
+            ch_st = kbpack.challenge_status(kbpack.load_manifest())
+            if ch_st is not None:
+                res['max_used_seq'] = ch_st.get('max_used_seq')
+                res['next_challenge_seq'] = ch_st.get('next_seq')
+                res['redo_hint'] = f'请改取 outbox/used-challenges.md 台账中最大题号({ch_st.get("max_used_seq")})之后的下一题（第 {ch_st.get("next_seq")} 题）重新开工并追加台账'
+                if ch_st.get('low'):
+                    res['reexport_hint'] = ch_st.get('hint')
         return res
 
     result = {
@@ -1543,22 +1786,29 @@ def verify_noscript_draft(draft, kind=None):
     p = BASE / 'receipts' / (result['receipt_id'] + '.json')
     write_json(p, result)
     if run_obj is not None:
-        run_obj['noscript_verified'] = True
-        run_obj['noscript_receipt_id'] = result['receipt_id']
-        old_code = run_obj.get('active_code') or run_obj.get('random_code')
-        if old_code and old_code not in run_obj.setdefault('invalidated_codes', []):
-            run_obj['invalidated_codes'].append(old_code)
-        run_obj['active_code'] = None
+        run_state['noscript_verified'] = True
+        run_state['noscript_receipt_id'] = result['receipt_id']
+        old_code = run_state.get('active_code') or run_obj.get('random_code')
+        if old_code and old_code not in run_state.setdefault('invalidated_codes', []):
+            run_state['invalidated_codes'].append(old_code)
+        run_state['active_code'] = None
         if used_skill_sentences:
-            run_obj.setdefault('used_skill_challenges', {}).update(used_skill_sentences)
-            inv_sc = run_obj.setdefault('invalidated_skill_challenges', {})
+            run_state.setdefault('used_skill_challenges', {}).update(used_skill_sentences)
+            inv_sc = run_state.setdefault('invalidated_skill_challenges', {})
             for sname, sidx in used_skill_sentences.items():
                 if sidx not in inv_sc.setdefault(sname, []):
                     inv_sc[sname].append(sidx)
-        write_json(BASE / 'runs' / (b_rid + '.json'), run_obj)
+        _save_run_state(b_rid, run_state)
     else:
         _consume_noscript_challenge(parsed['code'], result['receipt_id'], result['draft_sha256'], used_skill_sentences=used_skill_sentences)
-    return dict(result, receipt=p.relative_to(ROOT).as_posix())
+    out = dict(result, receipt=p.relative_to(ROOT).as_posix())
+    if run_obj is None and _kbpack_active():
+        ch_st = kbpack.challenge_status(kbpack.load_manifest())
+        if ch_st is not None:
+            out['challenges'] = ch_st
+            if ch_st.get('low'):
+                out['reexport_hint'] = ch_st['hint']
+    return out
 
 
 def verify(receipt, draft):
@@ -1571,9 +1821,33 @@ def verify(receipt, draft):
         failures.append('RECEIPT_TAMPERED')
     if read_json(BASE / 'receipts' / (rid + '.json')) != r:
         failures.append('RECEIPT_UNREGISTERED')
-    run = valid_run(r.get('run_id'), r.get('type'))
-    if not run or sha(json.dumps(run, sort_keys=True)) != r.get('run_sha256'):
-        failures.append('RUN_UNKNOWN_OR_CHANGED')
+    base_run = valid_run(r.get('run_id'), r.get('type'))
+    snapshot = r.get('run_snapshot')
+    if isinstance(snapshot, dict):
+        base_ok = (
+            bool(base_run)
+            and (not r.get('base_run_sha256') or sha(json.dumps(base_run, sort_keys=True)) == r.get('base_run_sha256'))
+            and snapshot.get('run_id') == base_run.get('run_id')
+            and snapshot.get('type') == base_run.get('type')
+            and snapshot.get('source', 'muse') == base_run.get('source', 'muse')
+            and snapshot.get('started') == base_run.get('started')
+            and snapshot.get('fingerprint') == base_run.get('fingerprint')
+            and snapshot.get('kbpack_fingerprint') == base_run.get('kbpack_fingerprint')
+            and snapshot.get('random_code') == base_run.get('random_code')
+        )
+        if not base_ok or sha(json.dumps(snapshot, sort_keys=True)) != r.get('run_sha256'):
+            failures.append('RUN_UNKNOWN_OR_CHANGED')
+            run_for_check = None
+        else:
+            if 'boot_code' in r and r.get('boot_code') != snapshot.get('active_code'):
+                failures.append('BOOT_CODE_MISMATCH')
+            run_for_check = snapshot
+    else:
+        if not base_run or sha(json.dumps(base_run, sort_keys=True)) != r.get('run_sha256'):
+            failures.append('RUN_UNKNOWN_OR_CHANGED')
+            run_for_check = None
+        else:
+            run_for_check = base_run
     body = Path(draft).read_text(encoding='utf-8')
     if sha(body) != r.get('draft_sha256'):
         failures.append('DRAFT_CHANGED')
@@ -1583,8 +1857,8 @@ def verify(receipt, draft):
         failures.append('INVALID_RECEIPT')
     else:
         failures += evaluate(r['type'], body, draft_path=draft)
-        if run:
-            for f in _check_runtime_guards(r['type'], body, r.get('run_id'), run, mutate_run=False):
+        if run_for_check:
+            for f in _check_runtime_guards(r['type'], body, r.get('run_id'), run_for_check, mutate_run=False):
                 if f not in failures:
                     failures.append(f)
     return {'verdict': 'FAIL' if failures else 'PASS', 'fails': failures, 'meaning': '本地机器复算；仍需人工独立审查'}
@@ -1610,6 +1884,8 @@ def verify_packet(packet):
         failures.append('RUN_UNKNOWN_OR_CHANGED')
     if sha(json.dumps(run, sort_keys=True)) != r.get('run_sha256'):
         failures.append('RUN_TAMPERED')
+    if 'boot_code' in r and run and r.get('boot_code') != run.get('active_code'):
+        failures.append('BOOT_CODE_MISMATCH')
     if sha(draft) != r.get('draft_sha256'):
         failures.append('DRAFT_CHANGED')
     if r.get('fingerprint') != fingerprint() or (run or {}).get('fingerprint') != fingerprint():
@@ -1659,18 +1935,28 @@ def selftest():
 def heartbeat():
     result = selftest()
     from health import exam_records
+    ch_st = kbpack.challenge_status() if _kbpack_active() else None
     data = {
         'time': now(), 'setup': setup_status(), 'sync': sync_status(), 'backlog': backlog(), 'selftest': result,
         'receipts': [read_json(p) for p in sorted((BASE / 'receipts').glob('*.json')) if age(read_json(p).get('time')) <= 24],
         'training_answers': [r for r in exam_records() if age(r.get('time')) <= 168],
         'training_result': '待独立核验；自测不计正式通过率',
     }
+    if ch_st is not None:
+        data['challenges'] = ch_st
+        if ch_st.get('low'):
+            data['reexport_hint'] = ch_st['hint']
     write_json(STATE / (ENGINE + '-heartbeat.json'), data)
     out = inside('outbox/heartbeat-' + stamp() + '.md')
     out.parent.mkdir(parents=True, exist_ok=True)
     body = '---\ncategory: 心跳\nsource: ' + ENGINE + '\ncreated_at: ' + now() + '\n---\n```json\n' + json.dumps(data, ensure_ascii=False, indent=2) + '\n```\n'
     out.write_text(body, encoding='utf-8')
-    return {'heartbeat': out.relative_to(ROOT).as_posix(), 'selftest': result}
+    ret = {'heartbeat': out.relative_to(ROOT).as_posix(), 'selftest': result}
+    if ch_st is not None:
+        ret['challenges'] = ch_st
+        if ch_st.get('low'):
+            ret['reexport_hint'] = ch_st['hint']
+    return ret
 
 
 def main():

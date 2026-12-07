@@ -127,11 +127,19 @@ def publish(remote):
     return {'published':len(files),'marked_at':moment,'transport':'local-simulation' if remote.local and remote.channel=='github' else remote.channel,'sha256':sha(encoded)}
 
 def pull(remote):
-    ledger=read_json(STATE/'muse-pull.json'); results=[]
+    ledger=read_json(STATE/'muse-pull.json'); results=[]; reexport_hint=None
     for rel in remote.items():
         try:
             raw=remote.read(rel); h=sha(raw)
             if ledger.get(rel)==h: continue
+            if rel=='outbox/used-challenges.md':
+                import kbpack
+                body=raw.decode('utf-8')
+                synced=kbpack.sync_used_challenges_ledger(body,source=rel)
+                if synced.get('reexport_hint'): reexport_hint=synced['reexport_hint']
+                ledger[rel]=h
+                results.append({'file':rel,'status':'synced',**synced})
+                continue
             if not rel.endswith('.md'): raise ValueError('只收 Markdown 文件')
             body=raw.decode('utf-8'); meta=validate_item(body)
             ident=meta['source']+'-'+stamp(); folder=inside('os/inbox/pending/'+ident); folder.mkdir(parents=True)
@@ -149,7 +157,9 @@ def pull(remote):
             record={'file':rel,'status':'rejected','reason':str(exc),'time':now()}
             append(STATE/'muse-rejections.jsonl',record); results.append(record)
     write_json(STATE/'muse-pull.json',ledger)
-    return {'results':results,'backlog':backlog()}
+    out={'results':results,'backlog':backlog()}
+    if reexport_hint: out['reexport_hint']=reexport_hint
+    return out
 
 def refresh(remote):
     if sync_status().get('authority')!='cloud-copy': raise ValueError('refresh 仅允许 Muse 工作副本；本地正本不接收镜像覆盖')
@@ -288,7 +298,13 @@ def main():
     a=sub.add_parser('write'); a.add_argument('--target',required=True); a.add_argument('--file',required=True)
     a=sub.add_parser('adopt'); a.add_argument('--source',required=True)
     a=p.parse_args()
-    if a.cmd=='status':result={'sync':sync_status(),'backlog':backlog(),'settings':__import__('muse_setup').status()}
+    if a.cmd=='status':
+        import kbpack
+        ch_st=kbpack.challenge_status()
+        result={'sync':sync_status(),'backlog':backlog(),'settings':__import__('muse_setup').status()}
+        if ch_st is not None:
+            result['challenges']=ch_st
+            if ch_st.get('low'): result['reexport_hint']=ch_st['hint']
     elif a.cmd=='checkpoint':result=checkpoint()
     elif a.cmd=='write':result=device_write(a.target,a.file)
     elif a.cmd=='adopt':result=adopt(a.source)

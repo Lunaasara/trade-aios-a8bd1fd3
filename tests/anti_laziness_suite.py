@@ -213,15 +213,6 @@ def suite(t, work):
     skills_idx = (pack_dir / 'skills-index.md').read_text(encoding='utf-8')
     t.verify('kbpack 技能索引只列目录不夹带正文', 'ft-chat-reply' in skills_idx and '第四反射' not in skills_idx and '## 输出格式' not in skills_idx)
     t.expect('kbpack status 就绪', run('kbpack', 'status'), includes=('"status": "READY"',))
-    export_dir = work / 'kb-export'
-    t.expect('kbpack export 导出成功', run('kbpack', 'export', '--to', export_dir), includes=('"status": "EXPORTED"', 'challenges.json'))
-    t.verify(
-        'kbpack 导出目录与包文件逐字节一致且含 challenges.json',
-        (export_dir / 'manifest.json').is_file()
-        and (export_dir / 'challenges.json').is_file()
-        and bool(_read_json(export_dir / 'challenges.json').get('challenges'))
-        and all((export_dir / f).read_bytes() == (pack_dir / f).read_bytes() for f in expected_pack_files),
-    )
 
     tr_path = inst / 'os/kernel/trade-rules.md'
     tr_orig = tr_path.read_bytes()
@@ -231,8 +222,17 @@ def suite(t, work):
     t.expect('kbpack 改源后重建成功', run('kbpack', 'build'), includes=('"status": "BUILT"',))
     t.expect('kbpack 重建后恢复 READY', run('kbpack', 'status'), includes=('"status": "READY"',))
     tr_path.write_bytes(tr_orig)
-    run('kbpack', 'build')
-    run('kbpack', 'export', '--to', export_dir)
+    t.expect('kbpack 恢复源文件重建成功', run('kbpack', 'build'), includes=('"status": "BUILT"',))
+
+    export_dir = work / 'kb-export'
+    t.expect('kbpack export 导出成功', run('kbpack', 'export', '--to', export_dir), includes=('"status": "EXPORTED"', 'challenges.json'))
+    t.verify(
+        'kbpack 导出目录与包文件逐字节一致且含 challenges.json',
+        (export_dir / 'manifest.json').is_file()
+        and (export_dir / 'challenges.json').is_file()
+        and bool(_read_json(export_dir / 'challenges.json').get('challenges'))
+        and all((export_dir / f).read_bytes() == (pack_dir / f).read_bytes() for f in expected_pack_files),
+    )
     kb_manifest = _read_json(manifest_path)
     kb_fp = kb_manifest['fingerprint']
     challenges_data = _read_json(export_dir / 'challenges.json')
@@ -661,8 +661,9 @@ def suite(t, work):
     )
     draft.write_text(cl_boot + cliche_text, encoding='utf-8')
     t.expect('套话第 2 次 WARN 2/3', run('muse_gate', 'check', '--type', 'report', '--draft', draft, '--run', cl_rid), includes=('"verdict": "PASS"', 'CLICHE_WARN', '2/3'))
-    run_state = _read_json(inst / 'os/state/muse-gate/runs' / (cl_rid + '.json'))
-    t.verify('连续套话计数写入运行状态文件', run_state.get('cliche_streak') == 2)
+    run_state = _read_json(inst / 'os/state/muse-gate/runs' / (cl_rid + '.state.json'))
+    run_immutable = _read_json(inst / 'os/state/muse-gate/runs' / (cl_rid + '.json'))
+    t.verify('连续套话计数写入独立运行状态文件且运行记录保持不可变', run_state.get('cliche_streak') == 2 and 'cliche_streak' not in run_immutable)
     expect_fail_no_receipt('套话/空洞透明卡第 3 次 WARN 升 FAIL', 'report', cl_boot + cliche_text, cl_rid, ('CLICHE_WARN', '3/3', 'CLICHE_FAIL'))
 
     # 12. kb 状态为空判漂移（evaluate、_verify_boot_frame、check 全路径及空清单 manifest）
@@ -1112,4 +1113,373 @@ def suite(t, work):
         '错题字段夹态:降(无脚本)而态为常时仍须提供回执不得免复算',
         smuggle_res.returncode == 1 and '"receipt"' not in smuggle_out and before_smuggle == after_smuggle and '仅 态:降(无脚本)' in smuggle_out,
         smuggle_out.strip(),
+    )
+
+    # 16. P1-1 回归：运行记录 start 后不可变；A 稿通过→同运行号 check B 稿→reanchor→verify A 仍 PASS；adapt_handoff 交接仍通过
+    p1_imm_start = json.loads(run('muse_gate', 'start', '--type', 'report').stdout)
+    p1_imm_rid = p1_imm_start['run_id']
+    p1_imm_run_path = inst / 'os/state/muse-gate/runs' / (p1_imm_rid + '.json')
+    p1_imm_run_bytes = p1_imm_run_path.read_bytes()
+    p1_imm_boot = _build_boot(inst, p1_imm_rid, kb_manifest, p1_imm_start['random_code'], p1_imm_start['read_proof'])
+    draft_a = inst / 'p1-draft-a.md'
+    draft_b = inst / 'p1-draft-b.md'
+    draft_a.write_text(p1_imm_boot + '\n结论：A 稿已核对本周样品进度。\n' + concrete_card, encoding='utf-8')
+    draft_b.write_text(p1_imm_boot + '\n结论：B 稿已核对下周发样计划。\n' + concrete_card, encoding='utf-8')
+    res_a = run('muse_gate', 'check', '--type', 'report', '--draft', draft_a, '--run', p1_imm_rid)
+    t.expect('P1-1 A 稿 check 通过并签发回执', res_a, includes=('"verdict": "PASS"', '"receipt"', '"boot_code"', '"run_snapshot"'))
+    res_a_data = json.loads(res_a.stdout)
+    receipt_a = inst / res_a_data['receipt']
+    packet_a = inst / res_a_data['packet']
+    t.expect('P1-1 同运行号再 check B 稿通过', run('muse_gate', 'check', '--type', 'report', '--draft', draft_b, '--run', p1_imm_rid), includes=('"verdict": "PASS"',))
+    t.expect('P1-1 同运行号再执行 reanchor 成功', run('muse_gate', 'reanchor', '--run', p1_imm_rid), includes=('"status": "REANCHORED"',))
+    t.verify('P1-1 运行记录 start 后保持不可变', p1_imm_run_path.read_bytes() == p1_imm_run_bytes)
+    t.expect('P1-1 B 稿 check 与重锚后 verify A 的回执仍 PASS', run('muse_gate', 'verify', '--receipt', receipt_a, '--draft', draft_a), includes=('"verdict": "PASS"',))
+    t.expect('P1-1 B 稿 check 与重锚后 verify A 证据包仍 PASS', run('muse_gate', 'verify', '--packet', packet_a), includes=('"verdict": "PASS"',))
+
+    handoff_probe = subprocess.run(
+        [
+            sys.executable, '-B', '-c',
+            (
+                "import hashlib, json, sys; sys.path.insert(0, 'os/bin')\n"
+                "from pathlib import Path\n"
+                "import adapt, adapt_handoff as h, kbpack, muse_gate\n"
+                "task = h.delegate('startup', 'claude', 'codex')\n"
+                "folder = Path(task['return_to'])\n"
+                "folder.mkdir(parents=True, exist_ok=True)\n"
+                "payload = folder / 'payload.md'\n"
+                "payload.write_text('核对来源的跨引擎交接交付', encoding='utf-8')\n"
+                "registered = adapt.read(adapt.STATE / 'delegations' / (task['id'] + '.json'))\n"
+                "bind = {\n"
+                "    'delegation_id': task['id'],\n"
+                "    'delegation_sha256': registered['payload_sha256'],\n"
+                "    'artifact_sha256': adapt.digest(payload),\n"
+                "    'executor': 'codex',\n"
+                "    'reviewer': 'gemini',\n"
+                "    'verdict': 'PASS',\n"
+                "}\n"
+                "m = kbpack.load_manifest()\n"
+                "def prefix20(it):\n"
+                "    raw = (kbpack.KBPACK_DIR / it['file']).read_text(encoding='utf-8')\n"
+                "    return kbpack.sample_quote_prefix(kbpack.extract_anchors(it['file'], raw)[it['anchor']])\n"
+                "muse_gate.ENGINE = 'gemini'\n"
+                "rv_start = muse_gate.start('review')\n"
+                "rv_rid = rv_start['run_id']\n"
+                "rv_run_bytes = (muse_gate.BASE / 'runs' / (rv_rid + '.json')).read_bytes()\n"
+                "proofs_txt = ' '.join(f'{it[\"anchor\"]}=\"{prefix20(it)}\"' for it in rv_start['read_proof'])\n"
+                "rv_boot = f'[BOOT|{rv_rid}|{m[\"version\"]}|{m[\"fingerprint\"][:12]}|{rv_start[\"random_code\"]}] 读证:{proofs_txt} ; 技能:无 ; 错题:E01,E02,E10,E20 ; 态:常'\n"
+                "head = '---\\n' + '\\n'.join(f'{k}: {v}' for k, v in bind.items()) + '\\n' + '\\n'.join(f'assertion:{x}: PASS' for x in task['assertions']) + '\\n---\\n'\n"
+                "card = '\\n过程透明卡\\n读了什么：os/muse/kbpack/trade-rules.md〔K-TR-001〕、trade/流程卡.md [source:os/muse/kbpack/trade-rules.md#〔K-TR-001〕]\\n做了什么：独立核验委派与成品\\n证据：trade/company-profile/product-master.md\\n未核实项：真实平台身份待核\\n'\n"
+                "rv_draft_a = Path('handoff-review-a.md')\n"
+                "rv_draft_b = Path('handoff-review-b.md')\n"
+                "rv_draft_a.write_text(head + rv_boot + '\\n结论：已完成跨引擎独立审查 A 稿。' + card, encoding='utf-8')\n"
+                "rv_draft_b.write_text(head + rv_boot + '\\n结论：已完成跨引擎独立审查 B 稿。' + card, encoding='utf-8')\n"
+                "res_a = muse_gate.check('review', str(rv_draft_a), rv_rid)\n"
+                "assert res_a['verdict'] == 'PASS', res_a\n"
+                "res_b = muse_gate.check('review', str(rv_draft_b), rv_rid)\n"
+                "assert res_b['verdict'] == 'PASS', res_b\n"
+                "ra = muse_gate.reanchor(rv_rid)\n"
+                "assert ra['status'] == 'REANCHORED', ra\n"
+                "assert (muse_gate.BASE / 'runs' / (rv_rid + '.json')).read_bytes() == rv_run_bytes\n"
+                "assert muse_gate.verify(res_a['receipt'], str(rv_draft_a))['verdict'] == 'PASS'\n"
+                "meta = {\n"
+                "    'id': folder.name,\n"
+                "    'type': 'delegation-return',\n"
+                "    'delegation_id': task['id'],\n"
+                "    'source': 'codex',\n"
+                "    'status': 'pending',\n"
+                "    'payload': 'payload.md',\n"
+                "    'original_name': '交付.md',\n"
+                "    'sha256': adapt.digest(payload),\n"
+                "    'time': adapt.now(),\n"
+                "    'review_receipt': res_a['receipt'],\n"
+                "    'review_draft': str(rv_draft_a),\n"
+                "}\n"
+                "out = h.validate_return(folder.resolve(), meta, payload)\n"
+                "assert out['delegation_id'] == task['id'] and out['reviewer'] == 'gemini', out\n"
+            ),
+        ],
+        cwd=str(inst), capture_output=True, text=True, timeout=30,
+    )
+    t.expect('P1-1 同运行号 check B 稿与重锚后 adapt_handoff 用 A 回执交接仍通过', handoff_probe)
+
+    # 17. P1-2 回归：challenges.json 连续题号；按序取题两份交付都通过；重复用同一题被拒且提示下一题号；outbox/used-challenges.md 同步与余题<5提示
+    t.verify(
+        'P1-2 导出 challenges.json 带连续题号 seq',
+        [c.get('seq') for c in challenges_data['challenges']] == list(range(1, len(challenges_data['challenges']) + 1)),
+    )
+    chg_seq8 = challenges_data['challenges'][7]
+    chg_seq9 = challenges_data['challenges'][8]
+    seq8_boot = _build_boot(inst, 'NO_RUN', kb_manifest, chg_seq8['code'], chg_seq8['read_proof'], state='降(无脚本)')
+    seq9_boot = _build_boot(inst, 'NO_RUN', kb_manifest, chg_seq9['code'], chg_seq9['read_proof'], state='降(无脚本)')
+    draft.write_text(cust_head + seq8_boot + '\n待本地复算。\n' + concrete_card, encoding='utf-8')
+    t.expect('P1-2 按序取第 8 题交付通过', run('muse_gate', 'verify', '--draft', draft, '--type', 'customer'), includes=('"verdict": "PASS"', '"receipt"'))
+    draft.write_text(cust_head + seq9_boot + '\n待本地复算。\n' + concrete_card, encoding='utf-8')
+    t.expect('P1-2 按序取第 9 题交付通过', run('muse_gate', 'verify', '--draft', draft, '--type', 'customer'), includes=('"verdict": "PASS"', '"receipt"'))
+
+    draft.write_text(cust_head + seq8_boot + '\n待本地复算。\n' + concrete_card, encoding='utf-8')
+    dup_seq_res = run('muse_gate', 'verify', '--draft', draft, '--type', 'customer')
+    dup_seq_out = dup_seq_res.stdout + dup_seq_res.stderr
+    t.verify(
+        'P1-2 重复用同一题被拒且提示下一题号(10)',
+        dup_seq_res.returncode == 1 and 'CHALLENGE_EXPIRED' in dup_seq_out and '第 10 题' in dup_seq_out and '"next_challenge_seq": 10' in dup_seq_out,
+        dup_seq_out.strip(),
+    )
+
+    p1_remote = work / 'p1-ledger-remote'
+    (p1_remote / 'outbox').mkdir(parents=True, exist_ok=True)
+    today_iso = dt.date.today().isoformat()
+    ledger_lines = ['# 已用题号台账'] + [f'{s} | {today_iso}' for s in range(10, 17)]
+    (p1_remote / 'outbox/used-challenges.md').write_text('\n'.join(ledger_lines) + '\n', encoding='utf-8')
+    pending_before_pull = len(list((inst / 'os/inbox/pending').glob('*/meta.json')))
+    pull_res = run('cloud_bridge', 'pull', '--channel', 'folder', '--remote', p1_remote)
+    pending_after_pull = len(list((inst / 'os/inbox/pending').glob('*/meta.json')))
+    local_challenges = _read_json(inst / 'os/state/muse-gate/challenges.json')['challenges']
+    used_seqs_after_pull = sorted(c['seq'] for c in local_challenges if c.get('used') or c.get('claimed'))
+    unused_seqs_after_pull = [c['seq'] for c in local_challenges if not c.get('used') and not c.get('claimed')]
+    claimed_not_voided = all(not c.get('used') for c in local_challenges if 10 <= c['seq'] <= 16)
+    t.verify(
+        'P1-2 cloud_bridge pull 同步台账只标领用（不作废）且不污染收件门',
+        pull_res.returncode == 0
+        and '"status": "synced"' in pull_res.stdout
+        and pending_before_pull == pending_after_pull
+        and used_seqs_after_pull == list(range(1, 17))
+        and unused_seqs_after_pull == [17, 18, 19, 20]
+        and claimed_not_voided,
+        pull_res.stdout + pull_res.stderr,
+    )
+
+    chg_seq10 = challenges_data['challenges'][9]
+    seq10_boot = _build_boot(inst, 'NO_RUN', kb_manifest, chg_seq10['code'], chg_seq10['read_proof'], state='降(无脚本)')
+    draft.write_text(cust_head + seq10_boot + '\n待本地复算。\n' + concrete_card, encoding='utf-8')
+    t.expect('P1-2 云端已登记领用的第 10 题合格稿本地 verify 仍可签回执（不死锁）',
+             run('muse_gate', 'verify', '--draft', draft, '--type', 'customer'), includes=('"verdict": "PASS"', '"receipt"'))
+    synced_dup_res = run('muse_gate', 'verify', '--draft', draft, '--type', 'customer')
+    synced_dup_out = synced_dup_res.stdout + synced_dup_res.stderr
+    t.verify(
+        'P1-2 第 10 题签过回执后再复用被拒且提示下一题号(17)',
+        synced_dup_res.returncode == 1 and 'CHALLENGE_EXPIRED' in synced_dup_out and '第 17 题' in synced_dup_out and '"next_challenge_seq": 17' in synced_dup_out,
+        synced_dup_out.strip(),
+    )
+
+    kb_low_st = run('kbpack', 'status')
+    gate_low_st = run('muse_gate', 'status')
+    hb_low_res = run('muse_gate', 'heartbeat')
+    hb_low_json = _read_json(inst / 'os/state/muse-heartbeat.json')
+    t.verify(
+        'P1-2 剩余题数少于 5 时 kbpack/gate status 与心跳提示本地重新导出',
+        kb_low_st.returncode == 0 and '"remaining": 4' in kb_low_st.stdout and '"reexport_hint"' in kb_low_st.stdout
+        and '"remaining": 4' in gate_low_st.stdout and '"reexport_hint"' in gate_low_st.stdout
+        and '"remaining": 4' in hb_low_res.stdout and '"reexport_hint"' in hb_low_res.stdout
+        and bool(hb_low_json.get('reexport_hint')),
+        hb_low_res.stdout + gate_low_st.stdout,
+    )
+
+    export_dir2 = work / 'kb-export-2'
+    t.expect('P1-2 提示后本地重新导出追加连续新题包', run('kbpack', 'export', '--to', export_dir2), includes=('"status": "EXPORTED"',))
+    challenges_data2 = _read_json(export_dir2 / 'challenges.json')
+    kb_after_reexport = json.loads(run('kbpack', 'status').stdout)
+    t.verify(
+        'P1-2 重新导出题号连续接续(21..40)且解除低余量提醒',
+        [c.get('seq') for c in challenges_data2['challenges']] == list(range(21, 41))
+        and kb_after_reexport.get('challenges', {}).get('remaining') == 24
+        and not kb_after_reexport.get('reexport_hint'),
+    )
+
+    # 18. 新修两项 P1 回归：
+    # 18.1 E02 跳过与字母相连代号（B2B/L2/CD-20/ISO9001/40HQ/SKU-001）与百分号以外单位符号内嵌；% 与无空格货币仍拦
+    e02_code_start = json.loads(run('muse_gate', 'start', '--type', 'customer').stdout)
+    e02_code_rid = e02_code_start['run_id']
+    e02_code_boot = _build_boot(inst, e02_code_rid, kb_manifest, e02_code_start['random_code'], e02_code_start['read_proof'])
+    e02_codes_body = (
+        '\n结论：已核对 Demo Trading LLC 对 B2B 渠道 L2 级别产品 CD-20（SKU-001、ISO9001、40HQ）的包装询问，待主人审核后发送。\n\n'
+        '```draft\n'
+        'Hi Alex, we noted your B2B inquiry for CD-20 (SKU-001) under ISO9001 and 40HQ loading.\n'
+        '```\n'
+        + concrete_card
+    )
+    draft.write_text(cust_head + e02_code_boot + e02_codes_body, encoding='utf-8')
+    t.expect(
+        '含 B2B/CD-20/40HQ/ISO9001/SKU-001 代号的合格客户稿不被 E02 拦',
+        run('muse_gate', 'check', '--type', 'customer', '--draft', draft, '--run', e02_code_rid),
+        includes=('"verdict": "PASS"', '"receipt"'),
+    )
+    expect_fail_no_receipt(
+        '无出处规格 1200W/220V/5000mAh/10kg/45℃/3HP/50Hz/15m/8h 仍触发 E02', 'customer',
+        cust_head + e02_code_boot + '\n结论：CD-20 功率 1200W，电压 220V，电池 5000mAh，整机 10kg，工作温度 45℃，3HP、50Hz、15m、8h。\n' + concrete_card,
+        e02_code_rid, ('E02',),
+    )
+    for _spec in ('1200w', '5000mah', '1.5KW', '3000GPH', '200CFM', '2Ton', '30deg', '30d', '45D', '24DC', 'IP69K', 'IP6X', '220V-240V', '50x30x20cm', '10kΩ', 'IP68'):
+        expect_fail_no_receipt(
+            f'无出处规格 {_spec}（小写/复合/等级写法）仍触发 E02', 'customer',
+            cust_head + e02_code_boot + f'\n结论：CD-20 参数 {_spec}。\n' + concrete_card,
+            e02_code_rid, ('E02',),
+        )
+    expect_fail_no_receipt(
+        '百分号 15% 无出处仍触发 E02', 'customer',
+        cust_head + e02_code_boot + '\n结论：本次 B2B 客户申请 15% 折扣。\n' + concrete_card,
+        e02_code_rid, ('E02',),
+    )
+    expect_fail_no_receipt(
+        '无空格货币 100USD 无出处仍触发 E02', 'customer',
+        cust_head + e02_code_boot + '\n结论：CD-20 报价 100USD。\n' + concrete_card,
+        e02_code_rid, ('E02',),
+    )
+
+    # 18.2 呈现检查算表格格字数先剥 [source:...]；E02 允许 [source:...] 写在表格行末列或段落末尾
+    tbl_src_start = json.loads(run('muse_gate', 'start', '--type', 'report').stdout)
+    tbl_src_rid = tbl_src_start['run_id']
+    tbl_src_boot = _build_boot(inst, tbl_src_rid, kb_manifest, tbl_src_start['random_code'], tbl_src_start['read_proof'])
+    src_ref = f'[source:trade/company-profile/product-master.md#{valid_fact}]'
+    tbl_src_report = (
+        '\n结论：已核对 CD-20 样品单价与最小起订量。\n\n'
+        '| 型号 | 起订量 | 来源 |\n'
+        '|---|---|---|\n'
+        f'| CD-20 | 150 pcs | {src_ref} |\n\n'
+        '本期样品单价 320.50 USD，\n'
+        f'最小起订量 150 pcs，交期 30 天。{src_ref}\n'
+        + concrete_card
+    )
+    draft.write_text(tbl_src_boot + tbl_src_report, encoding='utf-8')
+    t.expect(
+        '表格带出处标记且段落末尾附来源的合格汇报通过 E02 与呈现检查',
+        run('muse_gate', 'check', '--type', 'report', '--draft', draft, '--run', tbl_src_rid),
+        includes=('"verdict": "PASS"', '"receipt"'),
+    )
+    para_next_line_report = (
+        '\n结论：已核对 CD-20 样品单价。\n\n'
+        '本期样品单价 320.50 USD，\n'
+        '最小起订量 150 pcs，交期 30 天。\n'
+        f'{src_ref}\n'
+        + concrete_card
+    )
+    draft.write_text(tbl_src_boot + para_next_line_report, encoding='utf-8')
+    t.expect(
+        '多行段落紧随末尾单独写 [source:...] 通过 E02',
+        run('muse_gate', 'check', '--type', 'report', '--draft', draft, '--run', tbl_src_rid),
+        includes=('"verdict": "PASS"', '"receipt"'),
+    )
+    expect_fail_no_receipt(
+        '未带出处的前段不被后段 [source:...] 越段背书', 'report',
+        tbl_src_boot + f'\n结论：前段报价 98765 USD。\n\n后段 MOQ 150 pcs。{src_ref}\n' + concrete_card,
+        tbl_src_rid, ('E02',),
+    )
+    expect_fail_no_receipt(
+        '表格无出处行不被下一行 [source:...] 背书', 'report',
+        tbl_src_boot + f'\n结论：核对表。\n\n| 型号 | 数量 | 来源 |\n|---|---|---|\n| CD-20 | 999 pcs | 待补 |\n| CD-20 | 150 pcs | {src_ref} |\n' + concrete_card,
+        tbl_src_rid, ('E02',),
+    )
+
+    # 18.3 无脚本技能读证：前 6 字定位提示、短技能（<3 句）降级「什么时候用」节首句、同句跨题可复用、仅禁同题复用
+    short_skill_dir = inst / 'os/skills/short-demo'
+    short_skill_dir.mkdir(parents=True, exist_ok=True)
+    when_sentence = '当客户询问标准箱规与托盘装载方案时使用本技能，其余情况转路由。'
+    (short_skill_dir / 'SKILL.md').write_text(
+        '---\nname: short-demo\ndescription: 简短箱规核对技能。\n---\n\n'
+        '# 短技能示例\n\n'
+        '## 什么时候用\n'
+        f'{when_sentence}\n\n'
+        '## 步骤\n'
+        '1. 核对箱规。\n',
+        encoding='utf-8',
+    )
+    three_skill_dir = inst / 'os/skills/three-sent-demo'
+    three_skill_dir.mkdir(parents=True, exist_ok=True)
+    (three_skill_dir / 'SKILL.md').write_text(
+        '---\nname: three-sent-demo\ndescription: 三句技能跨题复用测试。\n---\n\n'
+        '# 三句技能示例\n\n'
+        '## 什么时候用\n'
+        '当需要核对三句技能测试场景时使用本技能，不得跳过校验。\n\n'
+        '## 步骤\n'
+        '1. 第一步先核对客户来信中的产品型号与包装要求。\n'
+        '2. 第二步核对公司档案中的标准箱规与装载参数。\n',
+        encoding='utf-8',
+    )
+    short_sha12 = hashlib.sha256((short_skill_dir / 'SKILL.md').read_bytes()).hexdigest()[:12]
+    three_sha12 = hashlib.sha256((three_skill_dir / 'SKILL.md').read_bytes()).hexdigest()[:12]
+    t.expect('新增短技能与三句技能后 kbpack build 成功', run('kbpack', 'build'), includes=('"status": "BUILT"',))
+    export_dir3 = work / 'kb-export-short'
+    t.expect('新增短技能后 kbpack export 成功', run('kbpack', 'export', '--to', export_dir3), includes=('"status": "EXPORTED"',))
+    # 新增技能会改变设置渲染来源，先重渲染并回显核对，让设置回到 READY（避免 E12 干扰本段要测的抽查题逻辑）。
+    t.expect('新增技能后 muse 重渲染', run('engine_setup', 'render', '--engine', 'muse'))
+    t.expect('新增技能后 muse 回显就绪', run('engine_setup', 'status', '--engine', 'muse', '--echo-dir', inst / 'os/muse/export'), includes=('READY',))
+    kb_manifest_short = _read_json(manifest_path)
+    short_challenges = _read_json(export_dir3 / 'challenges.json')['challenges']
+
+    def _locate_quote_by_hint(skill_path, hint, mode=None):
+        raw = skill_path.read_text(encoding='utf-8').replace('\r\n', '\n')
+        prose = raw.split('\n---\n', 1)[1] if raw.startswith('---\n') and '\n---\n' in raw else raw
+        body_lines = []
+        for line in prose.splitlines():
+            st = line.strip()
+            if not st or re.match(r'^#{1,6}(?:\s|$)', st) or st.startswith(('>', '|', '```', '~~~')):
+                continue
+            s = re.sub(r'^(?:[-*+]\s+|\d{1,3}(?:\.\s+|[)）]\s*|、\s*))', '', st)
+            if mode == 'when_to_use':
+                s = re.sub(r'^\*{0,2}(?:什么时候用|用)\*{0,2}(?:[（(][^）)]*[）)])?\s*[:：]\s*', '', s).strip()
+            body_lines.append(s)
+            pos = s.find(hint)
+            if pos != -1:
+                return re.sub(r'\s+', ' ', s[pos:]).strip()[:20].strip()
+        norm_all = re.sub(r'\s+', ' ', ' '.join(body_lines))
+        pos = norm_all.find(hint)
+        if pos != -1:
+            return norm_all[pos:].strip()[:20].strip()
+        raise AssertionError(f'未按前6字提示 {hint!r} 定位到 {skill_path}')
+
+    t.verify(
+        '短技能与普通技能抽查题均直接含目标技能名与唯一定位提示（6–20 字）',
+        len(short_challenges) >= 5
+        and all(
+            sc.get('short-demo', {}).get('skill') == 'short-demo'
+            and sc.get('short-demo', {}).get('hint') == '当客户询问标'
+            and sc.get('three-sent-demo', {}).get('skill') == 'three-sent-demo'
+            and 1 <= len(sc.get('three-sent-demo', {}).get('hint', '')) <= 20
+            and sc.get('ft-chat-reply', {}).get('skill') == 'ft-chat-reply'
+            and 1 <= len(sc.get('ft-chat-reply', {}).get('hint', '')) <= 20
+            for sc in (c['skill_challenges'] for c in short_challenges)
+        ),
+    )
+
+    short_5_ok = True
+    short_5_detail = ''
+    for i in range(5):
+        sc_item = short_challenges[i]
+        sd_sc = sc_item['skill_challenges']['short-demo']
+        sd_quote = _locate_quote_by_hint(short_skill_dir / 'SKILL.md', sd_sc['hint'], mode=sd_sc.get('mode'))
+        th_sc = sc_item['skill_challenges']['three-sent-demo']
+        th_quote = _locate_quote_by_hint(three_skill_dir / 'SKILL.md', th_sc['hint'], mode=th_sc.get('mode'))
+        chat_sc = sc_item['skill_challenges']['ft-chat-reply']
+        chat_quote = _locate_quote_by_hint(inst / 'os/skills/ft-chat-reply/SKILL.md', chat_sc['hint'], mode=chat_sc.get('mode'))
+        sc_boot = _build_boot(
+            inst, 'NO_RUN', kb_manifest_short, sc_item['code'], sc_item['read_proof'],
+            skill_expr=f'short-demo@待算="{sd_quote}", three-sent-demo@待算="{th_quote}", ft-chat-reply@待算="{chat_quote}"',
+            state='降(无脚本)',
+        )
+        draft.write_text(
+            cust_head + sc_boot + '\n待本地复算。\n结论：已按 short-demo、three-sent-demo 与 ft-chat-reply 核对箱规草稿。\n' + concrete_card,
+            encoding='utf-8',
+        )
+        vres = run('muse_gate', 'verify', '--draft', draft, '--type', 'customer')
+        if vres.returncode != 0 or '"verdict": "PASS"' not in vres.stdout or short_sha12 not in vres.stdout or three_sha12 not in vres.stdout:
+            short_5_ok = False
+            short_5_detail = vres.stdout + vres.stderr
+            break
+    t.verify('短技能与三句技能连续 5 题按前6字提示定位引对句子 verify 全通过', short_5_ok, short_5_detail.strip())
+
+    reuse_item = short_challenges[0]
+    reuse_sc = reuse_item['skill_challenges']['short-demo']
+    reuse_quote = _locate_quote_by_hint(short_skill_dir / 'SKILL.md', reuse_sc['hint'], mode=reuse_sc.get('mode'))
+    reuse_boot = _build_boot(
+        inst, 'NO_RUN', kb_manifest_short, reuse_item['code'], reuse_item['read_proof'],
+        skill_expr=f'short-demo@待算="{reuse_quote}"',
+        state='降(无脚本)',
+    )
+    draft.write_text(
+        cust_head + reuse_boot + '\n待本地复算。\n结论：已按 short-demo 核对箱规草稿。\n' + concrete_card,
+        encoding='utf-8',
+    )
+    t.expect(
+        '短技能同一抽查题复用仍被拒绝',
+        run('muse_gate', 'verify', '--draft', draft, '--type', 'customer'),
+        1, ('CHALLENGE_EXPIRED',),
     )

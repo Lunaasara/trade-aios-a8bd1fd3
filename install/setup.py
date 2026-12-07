@@ -1364,7 +1364,7 @@ def verify_package() -> None:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description="Trade AI Sales OS · 外贸版安装问答")
+    ap = argparse.ArgumentParser(description="Sharon AIOS · 外贸通用版安装问答")
     ap.add_argument("--target", required=True, help="安装到哪个目录（建议一个新目录）")
     ap.add_argument("--reconfigure", action="store_true", help="显式允许以 --answers 覆盖实例配置；未给文件时重新问答")
     ap.add_argument("--answers", help="用 JSON 文件代替交互问答")

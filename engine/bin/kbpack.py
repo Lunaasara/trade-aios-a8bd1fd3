@@ -4,6 +4,7 @@
 import sys
 sys.dont_write_bytecode = True
 import argparse
+import datetime as dt
 import json
 import random
 import re
@@ -15,7 +16,10 @@ from trade_common import main_guard
 
 KBPACK_DIR = ROOT / 'os/muse/kbpack'
 CHALLENGES_STATE = ROOT / 'os/state/muse-gate/challenges.json'
+USED_LEDGER_STATE = ROOT / 'os/state/muse-gate/used-challenges.json'
+USED_LEDGER_REL = 'outbox/used-challenges.md'
 CHALLENGE_BATCH_SIZE = 20
+LOW_CHALLENGES_THRESHOLD = 5
 FORBIDDEN_SAMPLE_CHARS = ('|', '｜', '"', '`')
 SAMPLE_QUOTE_SEPS = ('；', ';', '，')
 
@@ -476,6 +480,151 @@ def skill_sentence_prefix(sentence):
     return re.sub(r'\s+', ' ', sentence).strip()[:20].strip()
 
 
+def skill_sentence_hint(sentence, length=6):
+    return re.sub(r'\s+', ' ', sentence).strip()[:length].strip()
+
+
+def unique_skill_sentence_hint(sentence, sentences, min_len=6, max_len=20, raw_text=None):
+    """从 6 字起逐字加长提示，直到没有别的句子以同样开头、且在整篇原文（空白归一后）只出现一次；
+    最多加到 20 字（即引文长度）。无脚本的 Muse 按提示在原文里搜，出现多次就可能定位错句。"""
+    others = [skill_sentence_prefix(c) for c in sentences if c != sentence]
+    norm_raw = re.sub(r'\s+', ' ', raw_text) if raw_text else None
+    hint = skill_sentence_hint(sentence, min_len)
+    for n in range(min_len, max_len + 1):
+        hint = skill_sentence_hint(sentence, n)
+        if any(o.startswith(hint) for o in others):
+            continue
+        if norm_raw is not None and norm_raw.count(hint) > 1:
+            continue
+        return hint
+    return hint
+
+
+_WHEN_HEADING_RE = re.compile(r'^(#{1,6})\s+(.*)$')
+_WHEN_STOP_LINE_RE = re.compile(r'^(?:[-*+]\s+)?\*{0,2}(?:什么时候不用|不用)\*{0,2}(?:[（(][^）)]*[）)])?\s*[:：]')
+_WHEN_LABEL_PREFIX_RE = re.compile(r'^(?:\*{0,2}(?:什么时候用|用)\*{0,2}(?:[（(][^）)]*[）)])?\s*[:：]\s*)')
+
+
+def extract_skill_when_first_sentence(raw_text):
+    """提取技能 SKILL.md「什么时候用」节的首句；用于正文可抽句少于 3 句时的降级。"""
+    prose = _strip_frontmatter(raw_text)
+    in_section = False
+    sec_level = 0
+    section_lines = []
+    open_fence = None
+    fence_open_re = re.compile(r'^\s*(`{3,}|~{3,})(.*)$')
+    fence_close_re = re.compile(r'^\s*(`{3,}|~{3,})\s*$')
+
+    for line in prose.splitlines():
+        if open_fence is not None:
+            cm = fence_close_re.match(line)
+            if cm and cm.group(1)[0] == open_fence[0] and len(cm.group(1)) >= open_fence[1]:
+                open_fence = None
+            continue
+        fm = fence_open_re.match(line)
+        if fm:
+            marker, info = fm.group(1), fm.group(2).strip()
+            if not (marker[0] == '`' and '`' in info):
+                if in_section:
+                    section_lines.append('')
+                open_fence = (marker[0], len(marker))
+                continue
+        s = line.strip()
+        hm = _WHEN_HEADING_RE.match(s)
+        if hm:
+            lvl = len(hm.group(1))
+            title = hm.group(2).strip()
+            if '什么时候用' in title:
+                in_section = True
+                sec_level = lvl
+                section_lines = []
+                continue
+            if in_section:
+                if lvl <= sec_level or '不用' in title:
+                    break
+                section_lines.append('')
+            continue
+        if not in_section:
+            continue
+        if _WHEN_STOP_LINE_RE.match(s):
+            break
+        if not s or s.startswith('>') or s.startswith('|') or re.fullmatch(r'[-*_]{3,}', s):
+            section_lines.append('')
+            continue
+        lm = re.match(r'^(?:[-*+]\s+|\d{1,3}(?:\.\s+|[)）]\s*|、\s*))(.*)$', s)
+        if lm:
+            section_lines.append('')
+            item = _WHEN_LABEL_PREFIX_RE.sub('', lm.group(1).strip()).strip()
+            if item:
+                section_lines.append(item)
+            continue
+        cleaned_line = _WHEN_LABEL_PREFIX_RE.sub('', s).strip()
+        if cleaned_line:
+            section_lines.append(cleaned_line)
+        else:
+            section_lines.append('')
+
+    if not section_lines:
+        return None
+    blocks = []
+    buf = []
+    for sl in section_lines:
+        if not sl:
+            if buf:
+                blocks.append(' '.join(buf))
+                buf = []
+        else:
+            buf.append(sl)
+    if buf:
+        blocks.append(' '.join(buf))
+
+    candidates = []
+    for raw_block in blocks:
+        para = re.sub(r'\s+', ' ', raw_block).strip()
+        if not para:
+            continue
+        pos = 0
+        for m in _SKILL_SENTENCE_END_RE.finditer(para):
+            seg = para[pos:m.end()].strip()
+            if seg and re.search(r'[A-Za-z0-9\u4e00-\u9fff]', seg):
+                candidates.append(seg)
+            pos = m.end()
+        tail = para[pos:].strip()
+        if tail and re.search(r'[A-Za-z0-9\u4e00-\u9fff]', tail):
+            candidates.append(tail)
+    for c in candidates:
+        if _char_count(c) >= 8:
+            return c
+    return candidates[0] if candidates else None
+
+
+def resolve_skill_challenge_candidates(raw_text, sc):
+    """根据抽查定位目标（mode / sentence_index / hint）解析允许匹配的 SKILL.md 候选句列表。"""
+    if not isinstance(sc, dict):
+        return []
+    sents = extract_skill_sentences(raw_text)
+    if sc.get('mode') == 'when_to_use':
+        when_sent = extract_skill_when_first_sentence(raw_text)
+        return [when_sent] if when_sent else []
+    out = []
+    sidx = sc.get('sentence_index')
+    if isinstance(sidx, int) and 1 <= sidx <= len(sents):
+        out.append(sents[sidx - 1])
+        return out
+    hint = str(sc.get('hint') or '').strip()
+    if hint:
+        for cand in sents:
+            if (skill_sentence_prefix(cand).startswith(hint) or skill_sentence_hint(cand) == hint) and cand not in out:
+                out.append(cand)
+    return out
+
+
+def resolve_skill_challenge_sentence(raw_text, sc):
+    """根据抽查定位目标（mode / sentence_index / hint）解析对应的 SKILL.md 句子。"""
+    cands = resolve_skill_challenge_candidates(raw_text, sc)
+    return cands[0] if cands else None
+
+
 def sample_skill_sentence_index(sentences, exclude=(), rng=None):
     """从候选句中随机抽 1 个 1-based 句序号，优先避开含双引号/竖线及已排除序号。"""
     if not sentences:
@@ -493,20 +642,67 @@ def sample_skill_sentence_index(sentences, exclude=(), rng=None):
     return rng.choice(pool)
 
 
+def _build_skill_challenge_entry(sname, raw_text, sents=None, recent_picks=None, prev_pick=None, rng=None):
+    """生成单个技能抽查目标：含目标技能名与前 6 字定位提示；正文不足 3 句时降级为「什么时候用」节首句。"""
+    sents = extract_skill_sentences(raw_text) if sents is None else sents
+    if len(sents) < 3:
+        when_sent = extract_skill_when_first_sentence(raw_text)
+        if when_sent:
+            sidx = sents.index(when_sent) + 1 if when_sent in sents else 1
+            return {
+                'skill': sname,
+                'hint': unique_skill_sentence_hint(when_sent, sents, raw_text=raw_text),
+                'mode': 'when_to_use',
+                'sentence_index': sidx,
+            }
+    if not sents:
+        return None
+    excl = set(recent_picks or ())
+    idx = sample_skill_sentence_index(sents, exclude=excl, rng=rng)
+    if idx is None:
+        return None
+    if recent_picks is not None and len(excl) >= len(sents):
+        recent_picks.clear()
+        if prev_pick is not None and len(sents) >= 2:
+            recent_picks.add(prev_pick)
+        idx = sample_skill_sentence_index(sents, exclude=recent_picks, rng=rng) or idx
+    norm_raw = re.sub(r'\s+', ' ', raw_text)
+    def _hint_ok(i):
+        return norm_raw.count(unique_skill_sentence_hint(sents[i - 1], sents, raw_text=raw_text)) == 1
+    if not _hint_ok(idx):
+        # 原文里整句重复的句子提示无法唯一定位，换一句（没有可换的才保留）
+        alt = [i for i in range(1, len(sents) + 1) if i != idx and i not in (recent_picks or ()) and _hint_ok(i)]
+        alt = alt or [i for i in range(1, len(sents) + 1) if i != idx and _hint_ok(i)]
+        if alt:
+            idx = (rng or random.SystemRandom()).choice(alt)
+    if recent_picks is not None:
+        recent_picks.add(idx)
+    return {
+        'skill': sname,
+        'hint': unique_skill_sentence_hint(sents[idx - 1], sents, raw_text=raw_text),
+        'sentence_index': idx,
+    }
+
+
 def sample_skill_challenges(skill_files=None, exclude=None):
-    """为指定（或全部）已安装技能随机抽取 SKILL.md 正文指定句序号（1-based，不含引文原文）。"""
+    """为指定（或全部）已安装技能随机抽取抽查句（含目标技能名与前 6 字定位提示）。"""
     files = _skill_files() if skill_files is None else skill_files
     excl_map = exclude or {}
     rng = random.SystemRandom()
     out = {}
     for sname, sf in files:
         try:
-            sents = extract_skill_sentences(sf.read_text(encoding='utf-8'))
+            raw_text = sf.read_text(encoding='utf-8')
         except (OSError, UnicodeError):
-            sents = []
-        idx = sample_skill_sentence_index(sents, exclude=excl_map.get(sname, ()), rng=rng)
-        if idx is not None:
-            out[sname] = {'sentence_index': idx}
+            continue
+        entry = _build_skill_challenge_entry(
+            sname,
+            raw_text,
+            recent_picks=set(excl_map.get(sname, ())),
+            rng=rng,
+        )
+        if entry is not None:
+            out[sname] = entry
     return out
 
 
@@ -526,13 +722,13 @@ def render_boot_checklist(version, sample_proofs=None, sample_skill_sha12=None, 
         '## 一、七步开工硬顺序（不可跳过、不可颠倒）\n\n'
         '1. **读入口卡与镜像新鲜度**：先读 `MUSE.md`（或 `GROKBOT.md`）、`MUSE-CORE.md`、`os/state/SYNC-STATUS.json`、`os/kernel/frontdoor.md`、`os/memory/profile.md`、`trade/流程卡.md`。镜像 `SYNC-STATUS.json` 的 `marked_at` 缺失、不可解析或超过 26 小时均视为过期，商业事实锁待核，`customer` / `pi` / `report` 一律判 FAIL。\n'
         '2. **核对知识库 11 件套包指纹（按内容漂移判断）**：核对置顶指纹与 `manifest.json`（含 11 份文件：`MUSE.md`、`MUSE-CORE.md`、`trade-rules.md`、`send-gate.md`、`compliance.md`、`self-improvement.md`、`anti-laziness.md`、`skills-index.md`、`errorbook.json`、`presentation-standard.md`、`boot-checklist.md`）。有脚本环境运行 `python3 os/bin/kbpack.py status`；知识库包只按内容漂移（`DRIFT`）判断，不按生成时间 26 小时过期；缺清单、状态为空或 `DRIFT` 时禁止产出 `customer` / `pi` / `report`。\n'
-        '3. **运行开工门命令或领取一次性抽查题**：有脚本环境运行 `python3 os/bin/muse_gate.py start --type <类型>`（或 `engine_gate.py start --engine <引擎> --type <类型>`），获取唯一 `run_id`、一次性 `random_code`、3 个段落锚点读证目标（已跳过含 `|`/`｜`/`"`/`` ` ``、段首被 `；`/`;`/`，` 截断致不足 8 字的段、表格、代码块及少于 8 个字的段）及各技能的随机指定句序号 `skill_challenges`。无脚本环境严禁伪造 `run_id` 或复用固定锚点/固定 `NO_CODE`/旧抽句：从随包导出的 `challenges.json` 领取 1 道未用抽查题，固定写 `NO_RUN` 与该题一次性 `code`（每题用后作废）、按该题指定的 3 个锚点读证，态写 `态:降(无脚本)`，并在交付中标注「待本地复算」。任何降级对 `customer` 与 `pi` 在 `check` 阶段一律 FAIL 不出回执，只有纯无脚本降级经本地 `muse_gate.py verify --draft <草稿> --type <类型>` 复算通过才出回执。\n'
+        '3. **运行开工门命令或领取一次性抽查题**：有脚本环境运行 `python3 os/bin/muse_gate.py start --type <类型>`（或 `engine_gate.py start --engine <引擎> --type <类型>`），获取唯一 `run_id`、一次性 `random_code`、3 个段落锚点读证目标（已跳过含 `|`/`｜`/`"`/`` ` ``、段首被 `；`/`;`/`，` 截断致不足 8 字的段、表格、代码块及少于 8 个字的段）及各技能抽查定位提示 `skill_challenges`（直接给出目标技能名与前 6 个字 `hint`，无需数「第几句」）。无脚本环境严禁伪造 `run_id` 或复用固定锚点/固定 `NO_CODE`/旧抽句：导出 `challenges.json` 内每道题均带连续题号 `seq`，开工前须先读工作副本固定台账 `outbox/used-challenges.md`（每行一个题号与日期，如 `1 | 2026-12-07`），**按题号从小到大顺序取最大已用题号之后的下一道未用题**，用后立即向 `outbox/used-challenges.md` 追加一行题号与日期；固定写 `NO_RUN` 与该题一次性 `code`（只禁止同一道题重复使用，同一技能句子可在不同题中重复出现）、按该题指定的 3 个锚点读证，态写 `态:降(无脚本)`，并在交付中标注「待本地复算」。本地 `cloud_bridge.py` / `muse_bridge.py pull` 会把 `outbox/used-challenges.md` 同步回本地已用状态；若本地 `muse_gate.py verify` 遇到已用题，将拒绝签发并给出明确重做路径（取台账中最大题号之后的下一题重新开工）；剩余可用题少于 5 道时，本地 `status` 与 `heartbeat` 会提示重新运行 `kbpack.py export` 导出新题包。任何降级对 `customer` 与 `pi` 在 `check` 阶段一律 FAIL 不出回执，只有纯无脚本降级经本地 `muse_gate.py verify --draft <草稿> --type <类型>` 复算通过才出回执。\n'
         '4. **按段落锚点精准读证**：打开包内目标文件定位到指定锚点（如 `〔K-MC-001〕`），原样摘录该段前 20 个字（若前 20 字含 `；` / `;` / `，`，只取首个分隔符之前的不含分隔符部分）填进 `读证:<锚点>="<引文>"`，禁止凭记忆默写或跨轮复用旧锚点。\n'
-        '5. **加载命中技能正文并算 sha256**：先查 `skills-index.md`（仅目录）；技能正文不入知识库包，命中技能后必须读取镜像或本地 `os/skills/<技能名>/SKILL.md` 全文并计算原始字节 `sha256` 前 12 位，写入 `技能:<技能名>@<sha前12位>`。声称「按/用/调用/依据 <技能名>」却未加载 sha 判 FAIL；纯转交或建议用其他技能不触发拦截。无脚本平台已读取技能正文但无法运行脚本算 sha256 时，不再使用固定首句，必须在 `@待算` 后附 `gate start` 或 `challenges.json` 为该技能随机指定的 `SKILL.md` 正文句（跳过 frontmatter、标题行、引用行、列表符号与少于 8 字的句子）前 20 字引文，写为 `技能:<技能名>@待算="<该句前20字>"` 并配 `态:降(无脚本)` / `降（无脚本）`（引标题、引非指定句、复用旧抽句或不带引文一律判 FAIL），视为纯无脚本降级（不叠加技能降级锁），`check` 阶段仍不出回执、交付须标「待本地复算」，由本地 `muse_gate.py verify --draft <草稿> --type <类型>` 按记录句序号核对引文一致并复算 sha256 后才出回执，用后作废。无法读取技能正文时写 `技能:<技能名>@降(<原因>)` 与 `态:降(<原因>)`（全角括号 `降（…）` 同认），对 `customer` / `pi` 一律判 FAIL 不出回执，停在草稿并标「待本地复算」/「待核」。\n'
-        '6. **逐条对照错题本与呈现标准**：核对 `errorbook.json`（特别注意 `E01`、`E02`、`E06`、`E10`、`E11`、`E12`、`E20`、`E31`、`E32`）与 `presentation-standard.md`（`mermaid` 流程图后接 `1. ` / `1、` / `1）` 编号步骤或带来源「结论：」；数据表不计表头分隔行 ≤3 列×8 数据行×12 字，链接语法去掉、英文单词计 1 字；`customer` 类型不做表格限制）。\n'
+        '5. **加载命中技能正文并算 sha256**：先查 `skills-index.md`（仅目录）；技能正文不入知识库包，命中技能后必须读取镜像或本地 `os/skills/<技能名>/SKILL.md` 全文并计算原始字节 `sha256` 前 12 位，写入 `技能:<技能名>@<sha前12位>`。声称「按/用/调用/依据 <技能名>」却未加载 sha 判 FAIL；纯转交或建议用其他技能不触发拦截。无脚本平台已读取技能正文但无法运行脚本算 sha256 时，不要求数「第几句」：按 `gate start` 或 `challenges.json` 中 `skill_challenges` 给出的目标技能名与该句前 6 个字定位提示（`hint`），在对应 `SKILL.md` 中找到整句并摘录前 20 字填进 `技能:<技能名>@待算="<该句前20字>"`，配 `态:降(无脚本)` / `降（无脚本）`（正文可抽句少于 3 句时降级为引用该技能「什么时候用」节的首句；同一技能句子可在不同题中重复出现，不因句子少而耗尽题目，只禁止同一道题重复使用；引标题、引非指定句或不带引文一律判 FAIL），此时视为纯无脚本降级（不叠加技能降级锁），`check` 阶段仍不出回执、交付须标「待本地复算」，由本地 `muse_gate.py verify --draft <草稿> --type <类型>` 核对引文一致并复算 sha256 后才出回执，该题用后作废。无法读取技能正文时写 `技能:<技能名>@降(<原因>)` 与 `态:降(<原因>)`（全角括号 `降（…）` 同认），对 `customer` / `pi` 一律判 FAIL 不出回执，停在草稿并标「待本地复算」/「待核」。\n'
+        '6. **逐条对照错题本与呈现标准**：核对 `errorbook.json`（特别注意 `E01`、`E02`、`E06`、`E10`、`E11`、`E12`、`E20`、`E31`、`E32`；`E02` 跳过与字母相连的代号如 `B2B`/`L2`/`CD-20`/`ISO9001`/`40HQ`/SKU 编码及 `%` 以外单位符号内嵌情形，`[source:...]` 允许写在同一表格行最后一列或紧随段落末尾）与 `presentation-standard.md`（`mermaid` 流程图后接 `1. ` / `1、` / `1）` 编号步骤或带来源「结论：」；数据表不计表头分隔行 ≤3 列×8 数据行×12 字，算字前先剥 `[source:...]` 标记、链接语法去掉、英文单词计 1 字；`customer` 类型不做表格限制）。\n'
         '7. **输出唯一格式开工帧后才干活**：开工帧只认内部说明**第一行**（第一行之后的任何行哪怕以 `读证:`/`技能:`/`错题:`/`降级:`/`态:` 开头均一律算正文，照常做 `E01`/`E02`/错题本/呈现检查；绝不放进客户正文 ` ```draft `），交付末尾附真实具象的「过程透明卡」（写明具体文件/锚点、动作、证据与未核实项；空洞卡如只写「读了什么：流程卡」不带锚点或有效信息比 < 0.5 判 WARN，连续 3 次 WARN 升 FAIL）。\n\n'
         '## 二、boot-template（开工帧唯一正本：只认交付第一行，字段仅以 ` ; ` 分隔，禁止换行、禁止未知/重复/多余段，禁止用 `|` 切分字段值）\n\n'
-        '> 白名单字段仅限 `[BOOT|...]` 头、`读证:`、`技能:`、`错题:`、`态:`；除读证引文、已校验技能名/引文、已校验锚点编号与错题编号外，开工帧内其余自由文字（如 `错题` 等字段自由文字）与正文一样跑全部错题本规则（`E01`、`E02`、`E05`、`E11` 及其余正则规则）；`E02` 提取数字前会剔除已校验的技能名与锚点编号；无脚本判定只读取 `态` 字段的值，不在整行或其他字段搜索「降(无脚本)」。\n\n'
+        '> 白名单字段仅限 `[BOOT|...]` 头、`读证:`、`技能:`、`错题:`、`态:`；除读证引文、已校验技能名/引文、已校验锚点编号与错题编号外，开工帧内其余自由文字（如 `错题` 等字段自由文字）与正文一样跑全部错题本规则（`E01`、`E02`、`E05`、`E11` 及其余正则规则）；`E02` 提取数字前会剔除已校验的技能名与锚点编号，并跳过代号与非百分号单位符号内嵌情形；无脚本判定只读取 `态` 字段的值，不在整行或其他字段搜索「降(无脚本)」。\n\n'
         '```text\n'
         '[BOOT|<运行号>|<版本>|<包指纹前12位>|<随机码>] 读证:<锚点1>="<该段前20字>" <锚点2>="<该段前20字>" <锚点3>="<该段前20字>" ; 技能:<技能名>@<sha前12位>|<技能名>@待算="<该句前20字>"|无|降(<原因>) ; 错题:<E编号列表或无> ; 态:常|降(无脚本)|降(<原因>)\n'
         '```\n\n'
@@ -540,13 +736,13 @@ def render_boot_checklist(version, sample_proofs=None, sample_skill_sha12=None, 
         '```text\n'
         f'[BOOT|a1b2c3d4e5f60718293a4b5c6d7e8f90|{version}|9f8e7d6c5b4a|a1b2c3d4] 读证:{proof_ex} ; 技能:ft-chat-reply@{sk_sha} ; 错题:E01,E02,E06,E10,E11,E12,E20,E31 ; 态:常\n'
         '```\n\n'
-        '无脚本平台降级示例（`c001a2b3` 仅作字段位置示意，实际须填随包导出的 `challenges.json` 中未用题目的 `code` 与对应 `read_proof` 锚点，技能 `@待算` 须按该题 `skill_challenges` 指定的 `sentence_index` 摘录对应 `SKILL.md` 正文句前 20 字；`check` 不出回执，交付正文须标「待本地复算」，由本地 `python3 os/bin/muse_gate.py verify --draft <草稿路径> --type <类型>` 按记录句序号核对并复算通过后才出回执，每题与抽句用后作废）：\n\n'
+        '无脚本平台降级示例（`c001a2b3` 仅作字段位置示意，实际须先读 `outbox/used-challenges.md` 已用题号台账，再从随包导出的 `challenges.json` 按 `seq` 连续题号顺序取最大已用题号之后的下一道未用题，填其 `code` 与 `read_proof` 锚点，用后在 `outbox/used-challenges.md` 追加一行 `<题号> | <YYYY-MM-DD>`；技能 `@待算` 不要求数「第几句」，按该题 `skill_challenges` 给出的目标技能名与前 6 字定位提示 `hint` 在对应 `SKILL.md` 找到整句并摘录前 20 字，正文可抽句少于 3 句时降级引用该技能「什么时候用」节的首句，同一技能句子可在不同题中复用、只禁止同一题复用；`check` 不出回执，交付正文须标「待本地复算」，由本地 `python3 os/bin/muse_gate.py verify --draft <草稿路径> --type <类型>` 核对引文一致并复算通过后才出回执，每题用后作废；遇已用题按台账最大题号之后的下一题重做）：\n\n'
         '```text\n'
         f'[BOOT|NO_RUN|{version}|9f8e7d6c5b4a|c001a2b3] 读证:{proof_ex} ; 技能:ft-chat-reply@待算="{sk_quote}" ; 错题:E01,E11,E12,E20 ; 态:降(无脚本)\n'
         '```\n\n'
         '## 三、长会话重锚与交付门\n\n'
-        '1. **每满 8 轮或读入大文件重锚**：门禁累计对话轮次（`check` 传 `--turn` 或从运行记录自动累计），距上次重锚达 `≥ 8` 轮未重锚直接 FAIL。必须运行 `python3 os/bin/muse_gate.py reanchor --run <运行号>`，**重锚后立即作废旧随机码与旧锚点**，并换用新随机码与新抽出的 3 个锚点。\n'
-        '2. **交付门与本地复算**：有脚本环境运行 `python3 os/bin/muse_gate.py check --type <类型> --draft <草稿文件> --run <运行号>`（或 `engine_gate.py check --engine <引擎> ...`）；无脚本环境交付标「待本地复算」交本地 `muse_gate.py verify --draft <草稿> --type <类型>` 复算签发回执。机器 `PASS` 不代表人工审查或发送授权。\n'
+        '1. **每满 8 轮或读入大文件重锚**：门禁累计对话轮次（`check` 传 `--turn` 或写入运行状态文件 `<运行号>.state.json` 自动累计），距上次重锚达 `≥ 8` 轮未重锚直接 FAIL。必须运行 `python3 os/bin/muse_gate.py reanchor --run <运行号>`，**重锚后立即在运行状态文件作废旧随机码与旧锚点**，并换用新随机码与新抽出的 3 个锚点；`start` 生成的运行记录 `<运行号>.json` 保持不可变。\n'
+        '2. **交付门与本地复算**：有脚本环境运行 `python3 os/bin/muse_gate.py check --type <类型> --draft <草稿文件> --run <运行号>`（或 `engine_gate.py check --engine <引擎> ...`），回执记录签发时的运行快照哈希与当时生效的开工码，`verify` 按回执内快照与签发时开工码核对（同一运行号先通过的回执不因后续 `check` 或重锚而失效）；无脚本环境交付标「待本地复算」交本地 `muse_gate.py verify --draft <草稿> --type <类型>` 复算签发回执。机器 `PASS` 不代表人工审查或发送授权。\n'
     )
 
 
@@ -663,6 +859,200 @@ def load_manifest():
         return {}
 
 
+def challenge_seq(item, fallback_idx=None):
+    """提取抽查题连续整数题号，兼容历史无 seq 字段的旧记录。"""
+    if isinstance(item, dict) and isinstance(item.get('seq'), int) and not isinstance(item.get('seq'), bool):
+        return item['seq']
+    cid = str((item or {}).get('challenge_id', ''))
+    m = re.match(r'^C0*(\d+)-', cid)
+    if m:
+        return int(m.group(1))
+    return fallback_idx
+
+
+def _strip_frontmatter_for_ledger(raw_text):
+    normalized = raw_text.replace('\r\n', '\n')
+    if normalized.startswith('---\n'):
+        if '\n---\n' in normalized:
+            return normalized.split('\n---\n', 1)[1]
+        if normalized.endswith('\n---'):
+            return ''
+    return normalized
+
+
+def parse_used_challenges_ledger(raw_text):
+    """解析 outbox/used-challenges.md 已用题号台账，每行一个题号与日期。"""
+    body = _strip_frontmatter_for_ledger(raw_text)
+    entries = []
+    line_re = re.compile(
+        r'^(?:第\s*)?(?:C0*(\d+)-[A-Za-z0-9]+|(\d+))\s*(?:号)?'
+        r'(?:\s*[|｜,，;；:\s]+\s*(\d{4}-\d{2}-\d{2}(?:[T\s]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?))'
+        r'(?:\s*[|｜,，;；\s]+\s*([A-Za-z0-9_-]*))?.*$'
+    )
+    for lineno, raw_line in enumerate(body.splitlines(), 1):
+        s = raw_line.strip()
+        if not s or s.startswith(('#', '>')) or re.fullmatch(r'[-*=]{3,}', s):
+            continue
+        if s.startswith('|') and s.endswith('|'):
+            s = s.strip('|').strip()
+            if not s or re.fullmatch(r'(?:\s*:?-+:?\s*\|?)+\s*', raw_line.strip().strip('|')):
+                continue
+            if re.match(r'^(?:题号|编号|seq|challenge)', s, re.I):
+                continue
+        s = re.sub(r'^(?:[-*+•]\s+)', '', s).strip()
+        if not s:
+            continue
+        m = line_re.match(s)
+        if not m:
+            raise ValueError(f'已用题号台账第 {lineno} 行格式非法（须为 <题号> | <YYYY-MM-DD>）：{raw_line[:60]}')
+        seq = int(m.group(1) or m.group(2))
+        if seq < 1:
+            raise ValueError(f'已用题号台账第 {lineno} 行题号必须 >= 1：{seq}')
+        date_str = m.group(3)
+        try:
+            dt.date.fromisoformat(date_str[:10])
+        except ValueError as exc:
+            raise ValueError(f'已用题号台账第 {lineno} 行日期非法：{date_str}') from exc
+        extra = (m.group(4) or '').lower()
+        fp12 = extra if re.fullmatch(r'[a-f0-9]{12}', extra) else ''
+        entries.append({'seq': seq, 'date': date_str, 'fp12': fp12})
+    return entries
+
+
+def max_used_challenge_seq(cdata=None):
+    """计算已用题号最大值（综合本地 challenges.json、已同步台账与工作区台账）。"""
+    max_seq = 0
+    if cdata is None and CHALLENGES_STATE.is_file():
+        try:
+            cdata = read_json(CHALLENGES_STATE)
+        except (OSError, ValueError):
+            cdata = None
+    cur_fp = ''
+    if isinstance(cdata, dict):
+        cur_fp = str(cdata.get('kbpack_fingerprint') or '')
+        max_seq = max(max_seq, int(cdata.get('ledger_max_seq', 0) or 0))
+        for idx, item in enumerate(cdata.get('challenges', []), 1):
+            if item.get('used'):
+                s = challenge_seq(item, idx)
+                if isinstance(s, int):
+                    max_seq = max(max_seq, s)
+    if USED_LEDGER_STATE.is_file():
+        try:
+            ldata = read_json(USED_LEDGER_STATE)
+            if isinstance(ldata, dict) and (not cur_fp or not ldata.get('kbpack_fingerprint') or ldata.get('kbpack_fingerprint') == cur_fp):
+                for s in ldata.get('seqs', []):
+                    if isinstance(s, int):
+                        max_seq = max(max_seq, s)
+        except (OSError, ValueError):
+            pass
+    local_ledger = ROOT / USED_LEDGER_REL
+    if local_ledger.is_file() and not local_ledger.is_symlink():
+        try:
+            for e in parse_used_challenges_ledger(local_ledger.read_text(encoding='utf-8')):
+                if not cur_fp or not e['fp12'] or e['fp12'] == cur_fp[:12]:
+                    max_seq = max(max_seq, e['seq'])
+        except (OSError, ValueError):
+            pass
+    return max_seq
+
+
+def challenge_status(manifest=None):
+    """统计本地抽查题剩余情况；当已导出且剩余少于 5 题时给出重导出提示。"""
+    manifest = load_manifest() if manifest is None else manifest
+    if not manifest or not CHALLENGES_STATE.is_file():
+        return None
+    try:
+        cdata = read_json(CHALLENGES_STATE)
+    except (OSError, ValueError):
+        return None
+    if not isinstance(cdata, dict):
+        return None
+    cur_fp = str(manifest.get('fingerprint') or '')
+    if cdata.get('kbpack_fingerprint') != cur_fp:
+        return {
+            'total': 0,
+            'used': 0,
+            'remaining': 0,
+            'max_used_seq': 0,
+            'next_seq': 1,
+            'low': True,
+            'hint': '当前知识库包尚未导出抽查题（剩余 0 道 < 5），请本地重新运行 python3 os/bin/kbpack.py export --to <目录> 导出新题包',
+        }
+    items = cdata.get('challenges', [])
+    total = len(items)
+    used = sum(1 for item in items if item.get('used') or item.get('claimed'))
+    remaining = total - used
+    max_used = max_used_challenge_seq(cdata)
+    unused_seqs = sorted(
+        s for s in (challenge_seq(it, idx) for idx, it in enumerate(items, 1) if not it.get('used') and not it.get('claimed'))
+        if isinstance(s, int)
+    )
+    after_max = [s for s in unused_seqs if s > max_used]
+    next_seq = after_max[0] if after_max else (unused_seqs[0] if unused_seqs else max_used + 1)
+    low = remaining < LOW_CHALLENGES_THRESHOLD
+    hint = (
+        f'剩余可用抽查题仅 {remaining} 道（少于 {LOW_CHALLENGES_THRESHOLD} 道），请本地重新运行 python3 os/bin/kbpack.py export --to <目录> 导出新题包'
+        if low else None
+    )
+    return {
+        'total': total,
+        'used': used,
+        'remaining': remaining,
+        'max_used_seq': max_used,
+        'next_seq': next_seq,
+        'low': low,
+        'hint': hint,
+    }
+
+
+def sync_used_challenges_ledger(raw_text, source=USED_LEDGER_REL):
+    """将云端 outbox/used-challenges.md 台账同步回本地抽查题已用状态。"""
+    entries = parse_used_challenges_ledger(raw_text)
+    manifest = load_manifest()
+    cur_fp = str(manifest.get('fingerprint') or '') if manifest else ''
+    cur_fp12 = cur_fp[:12]
+    relevant = [e for e in entries if not e['fp12'] or not cur_fp12 or e['fp12'] == cur_fp12]
+    seq_dates = {}
+    for e in relevant:
+        seq_dates[e['seq']] = e['date']
+    write_json(USED_LEDGER_STATE, {
+        'kbpack_fingerprint': cur_fp,
+        'updated_at': now(),
+        'source': source,
+        'entries': relevant,
+        'seqs': sorted(seq_dates),
+    })
+    newly_marked = []
+    if CHALLENGES_STATE.is_file():
+        cdata = read_json(CHALLENGES_STATE)
+        if isinstance(cdata, dict) and (not cur_fp or cdata.get('kbpack_fingerprint') == cur_fp):
+            for idx, item in enumerate(cdata.get('challenges', []), 1):
+                s = challenge_seq(item, idx)
+                if isinstance(s, int) and 'seq' not in item:
+                    item['seq'] = s
+                # 台账只表示「云端已领用」，不等于作废：领用题的合格稿仍须能在本地 verify 签回执，
+                # 真正作废（used）只在本地签发回执时由 muse_gate 消费写入。
+                if s in seq_dates and not item.get('used') and not item.get('claimed'):
+                    item['claimed'] = True
+                    item['claimed_at'] = seq_dates[s]
+                    item['claimed_via'] = source
+                    newly_marked.append(s)
+            cdata['ledger_max_seq'] = max(int(cdata.get('ledger_max_seq', 0) or 0), max(seq_dates, default=0))
+            cdata['updated_at'] = now()
+            write_json(CHALLENGES_STATE, cdata)
+    ch_st = challenge_status(manifest) if manifest else None
+    out = {
+        'synced_seqs': sorted(seq_dates),
+        'newly_marked': sorted(newly_marked),
+        'max_seq': max(seq_dates, default=0),
+    }
+    if ch_st is not None:
+        out['challenges'] = ch_st
+        if ch_st.get('low'):
+            out['reexport_hint'] = ch_st['hint']
+    return out
+
+
 def status():
     if KBPACK_DIR.is_symlink():
         return {'status': 'DRIFT', 'reasons': ['kbpack 目录为符号链接']}
@@ -726,7 +1116,7 @@ def status():
         reasons.append('源文件变化：' + ', '.join(changed[:10]))
 
     # 知识库包只按内容漂移判断，不按生成时间 26 小时过期。
-    return {
+    out = {
         'status': 'DRIFT' if reasons else 'READY',
         'reasons': reasons,
         'version': manifest.get('version'),
@@ -735,6 +1125,39 @@ def status():
         'fresh': not reasons,
         'expired': False,
     }
+    ch_st = challenge_status(manifest)
+    if ch_st is not None:
+        out['challenges'] = ch_st
+        if ch_st.get('low'):
+            out['reexport_hint'] = ch_st['hint']
+    return out
+
+
+def _historic_max_seq(existing_state):
+    """跨指纹的历史最大题号：旧题包、已同步台账、工作区台账（不看指纹）。"""
+    m = 0
+    if isinstance(existing_state, dict):
+        m = max(m, int(existing_state.get('ledger_max_seq', 0) or 0))
+        for idx, item in enumerate(existing_state.get('challenges', []) or [], 1):
+            s = challenge_seq(item, idx)
+            if isinstance(s, int):
+                m = max(m, s)
+    if USED_LEDGER_STATE.is_file():
+        try:
+            ldata = read_json(USED_LEDGER_STATE)
+            for s in (ldata.get('seqs', []) if isinstance(ldata, dict) else []):
+                if isinstance(s, int):
+                    m = max(m, s)
+        except (OSError, ValueError):
+            pass
+    local_ledger = ROOT / USED_LEDGER_REL
+    if local_ledger.is_file() and not local_ledger.is_symlink():
+        try:
+            for e in parse_used_challenges_ledger(local_ledger.read_text(encoding='utf-8')):
+                m = max(m, e['seq'])
+        except (OSError, ValueError):
+            pass
+    return m
 
 
 def _generate_export_challenges(manifest, batch_size=CHALLENGE_BATCH_SIZE):
@@ -744,25 +1167,31 @@ def _generate_export_challenges(manifest, batch_size=CHALLENGE_BATCH_SIZE):
     existing_state = read_json(CHALLENGES_STATE, default={})
     if isinstance(existing_state, dict) and existing_state.get('kbpack_fingerprint') == fp:
         all_records = list(existing_state.get('challenges', []))
+        ledger_max_seq = int(existing_state.get('ledger_max_seq', 0) or 0)
         consumed_skill_sentences = {
             k: list(v) for k, v in (existing_state.get('consumed_skill_sentences') or {}).items()
             if isinstance(v, list)
         }
     else:
+        # 换了知识库包指纹：题号不归零，接着历史最大题号往后编（全局单调），
+        # 否则云端旧台账里不带指纹的「1 | 日期」会误命中新包同号题。
         all_records = []
+        ledger_max_seq = _historic_max_seq(existing_state)
         consumed_skill_sentences = {}
     used_codes = {str(item.get('code', '')) for item in all_records}
-    next_idx = len(all_records) + 1
+    for idx, item in enumerate(all_records, 1):
+        if 'seq' not in item:
+            item['seq'] = challenge_seq(item, idx)
+    max_existing_seq = max((challenge_seq(item, idx) or 0 for idx, item in enumerate(all_records, 1)), default=0)
+    next_idx = max(max_existing_seq, ledger_max_seq) + 1
     skill_files = _skill_files()
+    skill_raw_map = {sname: sf.read_text(encoding='utf-8') for sname, sf in skill_files}
     skill_sents_map = {
-        sname: extract_skill_sentences(sf.read_text(encoding='utf-8'))
-        for sname, sf in skill_files
+        sname: extract_skill_sentences(raw_text)
+        for sname, raw_text in skill_raw_map.items()
     }
     rng = random.SystemRandom()
-    recent_skill_picks = {
-        sname: set(consumed_skill_sentences.get(sname, []))
-        for sname, _ in skill_files
-    }
+    recent_skill_picks = {sname: set() for sname, _ in skill_files}
     prev_skill_pick = {}
     for rec in all_records:
         for sname, sc in (rec.get('skill_challenges') or {}).items():
@@ -776,29 +1205,26 @@ def _generate_export_challenges(manifest, batch_size=CHALLENGE_BATCH_SIZE):
             raise ValueError('知识库包可用抽查段落不足 3 个，无法生成 challenges.json')
         skill_challenges = {}
         for sname, _ in skill_files:
-            sents = skill_sents_map.get(sname, [])
-            if not sents:
-                continue
-            excl = recent_skill_picks.setdefault(sname, set())
-            idx = sample_skill_sentence_index(sents, exclude=excl, rng=rng)
-            if idx is None:
-                continue
-            if len(excl) >= len(sents):
-                excl.clear()
-                excl.update(consumed_skill_sentences.get(sname, []))
-                if sname in prev_skill_pick and len(sents) >= 2:
-                    excl.add(prev_skill_pick[sname])
-                idx = sample_skill_sentence_index(sents, exclude=excl, rng=rng) or idx
-            excl.add(idx)
-            prev_skill_pick[sname] = idx
-            skill_challenges[sname] = {'sentence_index': idx}
+            entry = _build_skill_challenge_entry(
+                sname,
+                skill_raw_map[sname],
+                sents=skill_sents_map.get(sname, []),
+                recent_picks=recent_skill_picks.setdefault(sname, set()),
+                prev_pick=prev_skill_pick.get(sname),
+                rng=rng,
+            )
+            if entry is not None:
+                prev_skill_pick[sname] = entry['sentence_index']
+                skill_challenges[sname] = entry
         code = secrets.token_hex(4)
         while code in used_codes:
             code = secrets.token_hex(4)
         used_codes.add(code)
-        cid = f'C{next_idx:03d}-{code[:4]}'
+        seq_num = next_idx
+        cid = f'C{seq_num:03d}-{code[:4]}'
         next_idx += 1
         rec = {
+            'seq': seq_num,
             'challenge_id': cid,
             'code': code,
             'read_proof': proofs,
@@ -810,6 +1236,7 @@ def _generate_export_challenges(manifest, batch_size=CHALLENGE_BATCH_SIZE):
         }
         all_records.append(rec)
         new_batch.append({
+            'seq': seq_num,
             'challenge_id': cid,
             'code': code,
             'read_proof': proofs,
@@ -820,6 +1247,7 @@ def _generate_export_challenges(manifest, batch_size=CHALLENGE_BATCH_SIZE):
         'kbpack_version': ver,
         'kbpack_fingerprint': fp,
         'updated_at': generated_now,
+        'ledger_max_seq': ledger_max_seq,
         'consumed_skill_sentences': consumed_skill_sentences,
         'challenges': all_records,
     })
@@ -829,7 +1257,9 @@ def _generate_export_challenges(manifest, batch_size=CHALLENGE_BATCH_SIZE):
         'kbpack_fingerprint': fp,
         'kbpack_fingerprint_12': fp[:12],
         'generated_at': generated_now,
-        'usage': '无脚本平台每次开工从 challenges 中任选 1 道未用题，填 [BOOT|NO_RUN|<版本>|<包指纹前12位>|<code>]，按 read_proof 的 3 个锚点摘录原文前 20 字（含「；」「;」「，」时只取首个分隔符前部分），并按 skill_challenges 中对应技能的 sentence_index 摘录 SKILL.md 正文指定句前 20 字填入 <技能名>@待算="<该句前20字>"；每题与抽句一次性，本地 muse_gate.py verify 通过后作废。',
+        'seq_start': new_batch[0]['seq'] if new_batch else 0,
+        'seq_end': new_batch[-1]['seq'] if new_batch else 0,
+        'usage': '无脚本平台每次开工前先读 outbox/used-challenges.md（每行一个题号与日期，如 1 | 2026-12-07），按 seq 连续题号顺序取最大已用题号之后的下一道未用题，用后立即追加到 outbox/used-challenges.md；填 [BOOT|NO_RUN|<版本>|<包指纹前12位>|<code>]，按 read_proof 的 3 个锚点摘录原文前 20 字（含「；」「;」「，」时只取首个分隔符前部分），并按 skill_challenges 给出的目标技能名与前 6 字定位提示 hint 在对应 SKILL.md 找到整句（不要求数「第几句」；正文可抽句少于 3 句时降级引用该技能「什么时候用」节的首句；同一技能句子可在不同题中复用，只禁止同一道题重复使用）摘录前 20 字填入 <技能名>@待算="<该句前20字>"；每题一次性，本地 muse_gate.py verify 通过后作废。',
         'challenges': new_batch,
     }
 
