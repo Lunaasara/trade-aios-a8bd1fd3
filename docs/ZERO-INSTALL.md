@@ -169,7 +169,7 @@
 
 ### 完整版参考信息（供需要时对照）
 
-- **模板仓**：`Sharon AIOS · 外贸通用版`（`trade-aios-template`）。目前为邀请制私有仓：需要维护者邀请才能访问。
+- **模板仓**：`Sharon AIOS · 外贸通用版`（`trade-aios-template`）。目前为私有仓：由维护者在需要时临时开放链接，安装完成后关闭。
 - **目前支持平台**：目前仅承诺 **macOS** 电脑与本篇介绍的 **零安装版**；**Windows 系统目前未实测**，暂不做可用承诺。
 - **安装命令（macOS 终端中运行）**：
   - 交互安装：`git clone <模板仓地址> && cd trade-aios-template && python3 install/setup.py --target ~/TradeOS`

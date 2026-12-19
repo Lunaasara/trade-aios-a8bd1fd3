@@ -4,7 +4,7 @@
   ↓ 外贸舱：公司档案・客户总表・开发项目・知识・成品・原件
   ↓ 五家座位：Claude / Codex / Gemini / Muse / Grok
 ```
-[完整架构全景](docs/ARCHITECTURE.html) · [文字版](docs/ARCHITECTURE.md)
+[系统架构介绍版（给人看）](docs/系统架构-介绍版.html) · [完整架构全景（技术版）](docs/ARCHITECTURE.html) · [文字版](docs/ARCHITECTURE.md)
 
 # Sharon AIOS · 外贸通用版
 
