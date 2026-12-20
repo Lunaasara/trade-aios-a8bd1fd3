@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""读者：两者。十项健康检查；只修派生物，不能自动改规则、技能和主人资料。"""
+"""读者：两者。十一项健康检查；只修派生物，不能自动改规则、技能和主人资料。"""
 import sys
 sys.dont_write_bytecode = True
 import argparse
@@ -52,14 +52,20 @@ def measure():
         ok,detail=probe('schedule.py','status'); good=ok and '有文件但未加载' not in detail and '未启用' not in detail and '不支持' not in detail
         item('定时任务状态',10 if good else 0,detail)
     else:item('定时任务状态',5,'尚未启用；建议任务不等于真实触发')
+    config = ROOT / 'trade/我的系统配置.md'
+    if not config.exists() and not config.is_symlink():
+        item('我的系统配置',5,'未配置：请说「开始上手」确认五段对应')
+    else:
+        ok,detail=probe('adapt_config.py','check')
+        item('我的系统配置',5 if ok else 0,detail + ('；部分：未核验停用技能的实际路由执行记录' if ok and '未配置' not in detail else ''))
     from engine_status import statuses
     engines=statuses()
     silent=[]
     for line in text(STATE/'adapt-log.jsonl').splitlines():
         record=json.loads(line)
         if record.get('degraded') and not record.get('disclosed'):silent.append(record.get('run_id','未知'))
-    score=max(0,sum(r['score'] for r in rows)-min(20,5*len(silent))-sum(2 for r in engines if r['active'] and r['color']=='red'))
-    return {'time':now(),'score':score,'items':rows,'engines':engines,'silent_degradation':silent,'muse':muse['status'],'sync':sync,'correction_count':len(cards),'exam_pass_rate':rate}
+    score=max(0,round(100*sum(r['score'] for r in rows)/sum(r['max'] for r in rows))-min(20,5*len(silent))-sum(2 for r in engines if r['active'] and r['color']=='red'))
+    return {'time':now(),'score':score,'items':rows,'engines':engines,'silent_degradation':silent,'muse':muse['status'],'sync':sync,'authority':sync.get('authority','未登记'),'adopted_at':sync.get('adopted_at'),'correction_count':len(cards),'exam_pass_rate':rate}
 
 def safe_fix():
     from muse_setup import render
@@ -129,6 +135,7 @@ def main():
     out=inside('trade/outputs/health.md');out.parent.mkdir(parents=True,exist_ok=True)
     lines=['# 系统健康（读者：两者）','',str(report['score'])+'/100；'+report['time'],'']
     lines += ['- '+r['name']+'：'+str(r['score'])+'/10 · '+r['color']+' · '+r['detail'].strip().replace('\n','；') for r in report['items']]
+    lines += ['- 正本位置：'+str(report['authority'])+'；收回本地：'+('已记录接管 '+str(report['adopted_at'])+'；仍须核对云端停写' if report['adopted_at'] else '初始本地正本，无需接管' if report['authority']=='local' else '未记录接管回执')]
     lines += ['- 引擎 '+r['engine']+'：'+r['color']+'；入口 '+str(r['entry'])+'；技能 '+str(r['skills'])+'；设置 '+r['setup']+'；心跳 '+r['heartbeat'] for r in report['engines']]
     if report['silent_degradation']:lines.append('静默降级扣分：'+','.join(report['silent_degradation']))
     out.write_text('\n'.join(lines)+'\n',encoding='utf-8')

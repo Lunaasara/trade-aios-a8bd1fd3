@@ -1,0 +1,3272 @@
+{
+  "block": [
+    {
+      "category": "报价原例",
+      "text": "底线 8.5 刀",
+      "source": "claude-construction/P1-1"
+    },
+    {
+      "category": "报价原例",
+      "text": "FOB 12.5",
+      "source": "claude-construction/P1-1"
+    },
+    {
+      "category": "报价原例",
+      "text": "EXW8.5",
+      "source": "claude-construction/P1-1"
+    },
+    {
+      "category": "报价原例",
+      "text": "12.5/pc",
+      "source": "claude-construction/P1-1"
+    },
+    {
+      "category": "报价原例",
+      "text": "8.5 dollars",
+      "source": "claude-construction/P1-1"
+    },
+    {
+      "category": "报价原例",
+      "text": "US 8.5",
+      "source": "claude-construction/P1-1"
+    },
+    {
+      "category": "报价原例",
+      "text": "unit cost 3.2",
+      "source": "claude-construction/P1-1"
+    },
+    {
+      "category": "报价原例",
+      "text": "最低 8 块",
+      "source": "claude-construction/P1-1"
+    },
+    {
+      "category": "报价原例",
+      "text": "每个十二块五",
+      "source": "claude-construction/P1-1"
+    },
+    {
+      "category": "报价原例",
+      "text": "一台80",
+      "source": "claude-construction/P1-1"
+    },
+    {
+      "category": "报价原例",
+      "text": "打8折",
+      "source": "claude-construction/P1-1"
+    },
+    {
+      "category": "报价原例",
+      "text": "利润率 15%",
+      "source": "claude-construction/P1-1"
+    },
+    {
+      "category": "电话原例",
+      "text": "138.0013.8000",
+      "source": "gemini-construction/P1-2"
+    },
+    {
+      "category": "电话原例",
+      "text": "86–138–0013–8000",
+      "source": "gemini-construction/P1-2"
+    },
+    {
+      "category": "币种原例",
+      "text": "120 HKD",
+      "source": "gemini-construction/P1-3.1"
+    },
+    {
+      "category": "币种原例",
+      "text": "1000 JPY",
+      "source": "gemini-construction/P1-3.1"
+    },
+    {
+      "category": "币种原例",
+      "text": "100港元",
+      "source": "gemini-construction/P1-3.1"
+    },
+    {
+      "category": "币种原例",
+      "text": "1000日元",
+      "source": "gemini-construction/P1-3.1"
+    },
+    {
+      "category": "币种原例",
+      "text": "50澳元",
+      "source": "gemini-construction/P1-3.1"
+    },
+    {
+      "category": "币种原例",
+      "text": "120块",
+      "source": "gemini-construction/P1-3.1"
+    },
+    {
+      "category": "币种原例",
+      "text": "100刀",
+      "source": "gemini-construction/P1-3.1"
+    },
+    {
+      "category": "币种原例",
+      "text": "USD: 120",
+      "source": "gemini-construction/P1-3.1"
+    },
+    {
+      "category": "币种原例",
+      "text": "RMB：120",
+      "source": "gemini-construction/P1-3.1"
+    },
+    {
+      "category": "报价原例",
+      "text": "报价一百多",
+      "source": "gemini-construction/P1-3.2"
+    },
+    {
+      "category": "报价原例",
+      "text": "报价一百以内",
+      "source": "gemini-construction/P1-3.2"
+    },
+    {
+      "category": "报价原例",
+      "text": "报价一百起",
+      "source": "gemini-construction/P1-3.2"
+    },
+    {
+      "category": "报价原例",
+      "text": "报价两千",
+      "source": "gemini-construction/P1-3.2"
+    },
+    {
+      "category": "报价原例",
+      "text": "两百美元",
+      "source": "gemini-construction/P1-3.2"
+    },
+    {
+      "category": "报价原例",
+      "text": "CIF 15",
+      "source": "gemini-construction/P1-3.2"
+    },
+    {
+      "category": "报价原例",
+      "text": "EXW 10",
+      "source": "gemini-construction/P1-3.2"
+    },
+    {
+      "category": "报价原例",
+      "text": "报120",
+      "source": "gemini-construction/P1-3.2"
+    },
+    {
+      "category": "报价原例",
+      "text": "开价120",
+      "source": "gemini-construction/P1-3.2"
+    },
+    {
+      "category": "银行原例",
+      "text": "DE89370400440532013000",
+      "source": "gemini-construction/P1-3.3"
+    },
+    {
+      "category": "邮箱原例",
+      "text": "buyer@example.com",
+      "source": "gemini-construction/P1-3.4"
+    },
+    {
+      "category": "电话原例",
+      "text": "0519-88123456",
+      "source": "gemini-rereview/P1-1"
+    },
+    {
+      "category": "电话原例",
+      "text": "021-51234567",
+      "source": "gemini-rereview/P1-1; review-raw/gemini-final.md/II-A"
+    },
+    {
+      "category": "电话原例",
+      "text": "0755-26123456",
+      "source": "gemini-rereview/P1-1"
+    },
+    {
+      "category": "电话原例",
+      "text": "400-8881234",
+      "source": "gemini-rereview/P1-1"
+    },
+    {
+      "category": "电话原例",
+      "text": "0086-13800138000",
+      "source": "gemini-rereview/P1-1"
+    },
+    {
+      "category": "电话原例",
+      "text": "Tel: 88123456",
+      "source": "gemini-rereview/P1-1"
+    },
+    {
+      "category": "电话原例",
+      "text": "WX-13800138000",
+      "source": "gemini-rereview/P1-1"
+    },
+    {
+      "category": "电话原例",
+      "text": "VX-13800138000",
+      "source": "gemini-rereview/P1-1"
+    },
+    {
+      "category": "电话原例",
+      "text": "Mob-13800138000",
+      "source": "gemini-rereview/P1-1"
+    },
+    {
+      "category": "电话原例",
+      "text": "Ph-0519-88123456",
+      "source": "gemini-rereview/P1-1"
+    },
+    {
+      "category": "电话原例",
+      "text": "US-18005551234",
+      "source": "gemini-rereview/P1-1"
+    },
+    {
+      "category": "电话原例",
+      "text": "型号:X1/138-0013-8000",
+      "source": "gemini-rereview/P1-1"
+    },
+    {
+      "category": "即时通讯原例",
+      "text": "微信 lily_sh",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "即时通讯原例",
+      "text": "VX: lily123",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "即时通讯原例",
+      "text": "wechat lily123,",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "贸易术语原例",
+      "text": "FOB 价 12.5",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "贸易术语原例",
+      "text": "EXW 价 8.5",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "贸易术语原例",
+      "text": "FOB Ningbo 12.5",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "单位价原例",
+      "text": "80/台含税",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "单位价原例",
+      "text": "15/个起",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "单位价原例",
+      "text": "100/套包邮",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "币种原例",
+      "text": "10k USD",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "币种原例",
+      "text": "50w人民币",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "币种原例",
+      "text": "HK$120",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "币种原例",
+      "text": "A$120",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "币种原例",
+      "text": "U$120",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "折扣原例",
+      "text": "15% margin",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "折扣原例",
+      "text": "20% profit",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "折扣原例",
+      "text": "10% discount",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "折扣原例",
+      "text": "8.5折",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "折扣原例",
+      "text": "优惠 10%",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "折扣原例",
+      "text": "返点 5%",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "表格同行原例",
+      "text": "Account No. 12345678",
+      "source": "gemini-rereview/P1-3"
+    },
+    {
+      "category": "表格同行原例",
+      "text": "Tel 12345678",
+      "source": "gemini-rereview/P1-3"
+    },
+    {
+      "category": "转义原例",
+      "text": "10\\/pc",
+      "source": "gemini-rereview/P3-1"
+    },
+    {
+      "category": "大陆手机",
+      "text": "请留存测试手机号 13900139000。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "大陆手机",
+      "text": "移动电话：158 0000 5678",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "大陆手机",
+      "text": "联系人电话是 186-0000-2468。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "大陆手机",
+      "text": "演练记录中的号码为（138）00138000。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "大陆手机",
+      "text": "备用联络：＋８６ １３８００１３８０００",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "大陆手机",
+      "text": "手机 177.0000.1234，交接时使用。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "大陆手机",
+      "text": "Phone: 138/0013/8000",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "大陆手机",
+      "text": "Cell-15900001234",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "大陆手机",
+      "text": "Mob: 13600001234",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "大陆手机",
+      "text": "WX: 13500001234",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "大陆手机",
+      "text": "VX-18900001234",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "大陆手机",
+      "text": "联系号码 13800138000，先安排电话会议。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "座机国际号",
+      "text": "总机：010-61234567",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "座机国际号",
+      "text": "Fax: 020 81234567",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "座机国际号",
+      "text": "座机 0519 88123456 转采购部",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "座机国际号",
+      "text": "Tel (0755) 26123456",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "座机国际号",
+      "text": "固话：88123456",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "座机国际号",
+      "text": "Phone 6123456",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "座机国际号",
+      "text": "800-123-4567",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "座机国际号",
+      "text": "400 800 1234",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "座机国际号",
+      "text": "0086 13800138000",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "座机国际号",
+      "text": "0086-0519-88123456",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "座机国际号",
+      "text": "国际联系电话 44 20 7946 0123",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "座机国际号",
+      "text": "1-202-555-0187",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "座机国际号",
+      "text": "+44 (20) 7946 0123",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "座机国际号",
+      "text": "+1 202 555 0142",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "座机国际号",
+      "text": "Telephone: +65 6123 4567",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "座机国际号",
+      "text": "Tel: 852-2123-4567",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "座机国际号",
+      "text": "Ph-021-51234567",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "座机国际号",
+      "text": "US-18005550123",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "币种金额",
+      "text": "样品价为 $18.50。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "币种金额",
+      "text": "预估总额 €420。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "币种金额",
+      "text": "报价写作 £29.90。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "币种金额",
+      "text": "单价标记 ¥88。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "币种金额",
+      "text": "测试金额 ￥128",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "币种金额",
+      "text": "HK$ 128.50",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "币种金额",
+      "text": "A$ 39.95",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "币种金额",
+      "text": "C$220",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "币种金额",
+      "text": "S$ 48",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "币种金额",
+      "text": "NT$1500",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "币种金额",
+      "text": "U$ 72",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "币种金额",
+      "text": "USD = 42",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "币种金额",
+      "text": "EUR：36",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "币种金额",
+      "text": "GBP≈24",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "币种金额",
+      "text": "CNY: 68",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "币种金额",
+      "text": "SGD 77",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "币种金额",
+      "text": "AUD 95",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "币种金额",
+      "text": "CAD 110",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "币种金额",
+      "text": "45加元",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "币种金额",
+      "text": "90英镑",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "币种金额",
+      "text": "300台币",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "币种金额",
+      "text": "十五美元",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "币种金额",
+      "text": "两千人民币",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "币种金额",
+      "text": "一百二十美金",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "币种金额",
+      "text": "五毛",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "币种金额",
+      "text": "两块五",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "币种金额",
+      "text": "本轮为 8 bucks。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "币种金额",
+      "text": "年度金额 1.5m USD",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "币种金额",
+      "text": "预算为 EUR 12k。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "币种金额",
+      "text": "合计 50w人民币，另核资料。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "币种金额",
+      "text": "HKD 3K",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "报价数值",
+      "text": "出厂价 27.6",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "报价数值",
+      "text": "批发价：42",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "报价数值",
+      "text": "零售价为 89",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "报价数值",
+      "text": "目标价 18",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "报价数值",
+      "text": "最低价 16.5",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "报价数值",
+      "text": "含税价 56",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "报价数值",
+      "text": "未税价 49",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "报价数值",
+      "text": "FOB价 38",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "报价数值",
+      "text": "总价 4500",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "报价数值",
+      "text": "价表 99",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "报价数值",
+      "text": "底线 11.8",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "报价数值",
+      "text": "最低 8",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "报价数值",
+      "text": "最少 12美元",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "报价数值",
+      "text": "底价两百",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "报价数值",
+      "text": "报价两百以内",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "报价数值",
+      "text": "单价十二块五",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "报价数值",
+      "text": "成本：23.8",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "报价数值",
+      "text": "Price: 14.25",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "报价数值",
+      "text": "unit cost = 6.8",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "报价数值",
+      "text": "floor price 9",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "报价数值",
+      "text": "bottom price 7.5",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "报价数值",
+      "text": "我们可以报出 36。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "报价数值",
+      "text": "已经报了 48。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "报价数值",
+      "text": "出价 72",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "报价数值",
+      "text": "给到 25",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "报价数值",
+      "text": "开价一百起",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "贸易术语",
+      "text": "CFR 28",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "贸易术语",
+      "text": "DDP 33.5",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "贸易术语",
+      "text": "DAP 21",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "贸易术语",
+      "text": "FCA 19.8",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "贸易术语",
+      "text": "CNF 45",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "贸易术语",
+      "text": "CIF Rotterdam 58",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "贸易术语",
+      "text": "FOB Shanghai 14.8",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "贸易术语",
+      "text": "EXW 价 7",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "贸易术语",
+      "text": "CFR New York 31",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "贸易术语",
+      "text": "DDP Hamburg 63",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "贸易术语",
+      "text": "DAP 价: 27",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "贸易术语",
+      "text": "FCA Shenzhen 17",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "贸易术语",
+      "text": "CNF Singapore 25",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "单位价",
+      "text": "20/pc含税",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "单位价",
+      "text": "8.5/pcs起",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "单位价",
+      "text": "35/piece包运费",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "单位价",
+      "text": "16/unit",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "单位价",
+      "text": "200/set",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "单位价",
+      "text": "12/kg",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "单位价",
+      "text": "32/件现货",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "单位价",
+      "text": "每台 80",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "单位价",
+      "text": "每个 12",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "单位价",
+      "text": "一件 25",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "单位价",
+      "text": "每套 99",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "单位价",
+      "text": "每个十二元",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "单位价",
+      "text": "10 / 台",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "单位价",
+      "text": "10\\/pc含税",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "折扣利润",
+      "text": "打八折",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "折扣利润",
+      "text": "打 8.5 折",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "折扣利润",
+      "text": "佣金 3%",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "折扣利润",
+      "text": "commission 4%",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "折扣利润",
+      "text": "5% rebate",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "折扣利润",
+      "text": "折扣 10%",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "折扣利润",
+      "text": "discount: 12%",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "折扣利润",
+      "text": "毛利率 25%",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "折扣利润",
+      "text": "margin 18%",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "折扣利润",
+      "text": "profit 16%",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "折扣利润",
+      "text": "让利 2%",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "折扣利润",
+      "text": "降价 8%",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "折扣利润",
+      "text": "优惠：15％",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "折扣利润",
+      "text": "返点为 6%",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "折扣利润",
+      "text": "9折成交",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "折扣利润",
+      "text": "8.8 折",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "银行账号",
+      "text": "IBAN",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "银行账号",
+      "text": "SWIFT",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "银行账号",
+      "text": "IBAN: GB82WEST12345698765432",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "银行账号",
+      "text": "FR1420041010050500013M02606",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "银行账号",
+      "text": "NL91ABNA0417164300",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "银行账号",
+      "text": "SWIFT: TESTGB2LXXX",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "银行账号",
+      "text": "BIC: TESTUS33",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "银行账号",
+      "text": "账号 6222000011112222333",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "银行账号",
+      "text": "帐号：123456789012",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "银行账号",
+      "text": "账户 1234 5678 9012",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "银行账号",
+      "text": "户名 测试贸易公司 123456789012",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "银行账号",
+      "text": "开户行 测试银行 123456789012",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "银行账号",
+      "text": "联行号 102100099999",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "银行账号",
+      "text": "汇款账户：1234567890",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "银行账号",
+      "text": "beneficiary test company 123456789012",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "银行账号",
+      "text": "routing: 021000021",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "银行账号",
+      "text": "Account No. 76543210",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "银行账号",
+      "text": "银行账号：1234-5678-9012",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "邮箱",
+      "text": "请发送到 sales@example.org。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "邮箱",
+      "text": "售后地址: support+demo@example.net",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "邮箱",
+      "text": "buyer.team@example.com",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "邮箱",
+      "text": "测试邮箱 sample @ example . com",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "邮箱",
+      "text": "sample at example dot com",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "邮箱",
+      "text": "sample (at) example (dot) org",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "邮箱",
+      "text": "sample [at] example [dot] net",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "邮箱",
+      "text": "sample AT example DOT com",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "邮箱",
+      "text": "采购联系 buyer at sample dot example",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "邮箱",
+      "text": "邮箱：first.last@example.org",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "邮箱",
+      "text": "mailto:demo@example.com",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "邮箱",
+      "text": "联系人 demo_user@example.net，稍后核对。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "即时通讯",
+      "text": "微信号：demo_buyer",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "即时通讯",
+      "text": "微信 demo_user",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "即时通讯",
+      "text": "WX: demo_88",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "即时通讯",
+      "text": "VX demo_sales9",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "即时通讯",
+      "text": "V信 demo_audio",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "即时通讯",
+      "text": "WeChat ID: demo_audio88",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "即时通讯",
+      "text": "WhatsApp: +1 202 555 0142",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "即时通讯",
+      "text": "whatsapp account: demo_sales",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "即时通讯",
+      "text": "Skype: demo.buyer",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "即时通讯",
+      "text": "Skype ID: demo_support8",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "即时通讯",
+      "text": "Line ID: demo_audio",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "即时通讯",
+      "text": "LINE: demo_123",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "即时通讯",
+      "text": "wechat demo_user,",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "即时通讯",
+      "text": "(wechat demo_user)",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "即时通讯",
+      "text": "[skype demo_buyer]",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "即时通讯",
+      "text": "微信账号 demo_water",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "安全语境夹带",
+      "text": "MOQ 500 台；FOB 19.5。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "安全语境夹带",
+      "text": "2026/12/19 更新，Tel: 88123456。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "安全语境夹带",
+      "text": "三元锂电池配两块电池，单价 39。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "安全语境夹带",
+      "text": "型号 EB-20，联系 WX-13800138000。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "安全语境夹带",
+      "text": "HS 8518300000；账号 123456789012。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "安全语境夹带",
+      "text": "account created 2026-12-19，银行账号 6222000011112222333。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "安全语境夹带",
+      "text": "product line: earbuds；微信 demo_audio88。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "安全语境夹带",
+      "text": "每台 2 个滚刷，12.5/pc。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "安全语境夹带",
+      "text": "功耗降低 20%，优惠 10%。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "安全语境夹带",
+      "text": "PO2026121900012 的测试联系人是 demo@example.com。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "安全语境夹带",
+      "text": "报价后三天跟进，原报价为 78。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "安全语境夹带",
+      "text": "2026-12-19T10:00:00+08:00 底线 8.5 刀。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "同形上下文",
+      "text": "USD 50M",
+      "source": "第三轮独立审查；虚构测试"
+    },
+    {
+      "category": "同形上下文",
+      "text": "$50m",
+      "source": "第三轮独立审查；虚构测试"
+    },
+    {
+      "category": "同形上下文",
+      "text": "USD 50w",
+      "source": "第三轮独立审查；虚构测试"
+    },
+    {
+      "category": "同形上下文",
+      "text": "Skype ID: support",
+      "source": "第三轮独立审查；虚构测试"
+    },
+    {
+      "category": "同形上下文",
+      "text": "微信号: support",
+      "source": "第三轮独立审查；虚构测试"
+    },
+    {
+      "category": "同形上下文",
+      "text": "WhatsApp account: business",
+      "source": "第三轮独立审查；虚构测试"
+    },
+    {
+      "category": "局部语义与邻接",
+      "text": "Account-123456789",
+      "source": "第三轮独立审查及同类扩展；虚构测试"
+    },
+    {
+      "category": "局部语义与邻接",
+      "text": "Bank-123456789",
+      "source": "第三轮独立审查及同类扩展；虚构测试"
+    },
+    {
+      "category": "局部语义与邻接",
+      "text": "型号:tel-13800138000",
+      "source": "第三轮独立审查及同类扩展；虚构测试"
+    },
+    {
+      "category": "局部语义与邻接",
+      "text": "USD-120",
+      "source": "第三轮独立审查及同类扩展；虚构测试"
+    },
+    {
+      "category": "局部语义与邻接",
+      "text": "电量最低 20%，报价120美元",
+      "source": "第三轮独立审查及同类扩展；虚构测试"
+    },
+    {
+      "category": "上下文共用规则",
+      "text": "最低价 50M",
+      "source": "第三轮独立复核；虚构测试"
+    },
+    {
+      "category": "上下文共用规则",
+      "text": "FOB Ningbo 50M",
+      "source": "第三轮独立复核；虚构测试"
+    },
+    {
+      "category": "上下文共用规则",
+      "text": "Skype ID support",
+      "source": "第三轮独立复核；虚构测试"
+    },
+    {
+      "category": "上下文共用规则",
+      "text": "WhatsApp account demo",
+      "source": "第三轮独立复核；虚构测试"
+    },
+    {
+      "category": "即时通讯",
+      "text": "V: amy_trade88",
+      "source": "主会话题库外抽测"
+    },
+    {
+      "category": "即时通讯",
+      "text": "skype live:abc.def",
+      "source": "主会话题库外抽测"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "成本价 30",
+      "source": "09-fix4-brief/Claude-P2-P3"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "30 euros",
+      "source": "09-fix4-brief/Claude-P2-P3"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "底价八点五",
+      "source": "09-fix4-brief/Claude-P2-P3"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "毛利 三成",
+      "source": "09-fix4-brief/Claude-P2-P3"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "卖 99 一台",
+      "source": "09-fix4-brief/Claude-P2-P3"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "给 2.3 就行",
+      "source": "09-fix4-brief/Claude-P2-P3"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "3.5 每台",
+      "source": "09-fix4-brief/Claude-P2-P3"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "利润留 18 个点",
+      "source": "09-fix4-brief/Claude-P2-P3"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "再让 5 个点",
+      "source": "09-fix4-brief/Claude-P2-P3"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "Telegram @handle",
+      "source": "09-fix4-brief/Claude-P2-P3"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "lily@soundtech",
+      "source": "09-fix4-brief/Claude-P2-P3"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "buyer@@gmail.com",
+      "source": "09-fix4-brief/Claude-P2-P3"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "价格表:Model A 45",
+      "source": "09-fix4-brief/Claude-P2-P3"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "$80-100",
+      "source": "review-raw/gemini-final.md/II-A"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "报价80-100",
+      "source": "review-raw/gemini-final.md/II-A"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "报价100到120",
+      "source": "review-raw/gemini-final.md/II-A"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "报价在 100 左右",
+      "source": "review-raw/gemini-final.md/II-A"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "报价为 1.5m",
+      "source": "review-raw/gemini-final.md/II-A"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "成交价 120",
+      "source": "review-raw/gemini-final.md/II-A"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "每箱 120",
+      "source": "review-raw/gemini-final.md/II-A"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "15% off",
+      "source": "review-raw/gemini-final.md/II-A"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "50澳币",
+      "source": "review-raw/gemini-final.md/II-A"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "skype lily.trade",
+      "source": "review-raw/gemini-final.md/II-A"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "WeChat is demo_user",
+      "source": "review-raw/gemini-final.md/II-A"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "Tel: M-13800138000",
+      "source": "review-raw/gemini-final.md/II-A"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "RMB 99.5",
+      "source": "review-raw/gemini-final.md/II-A"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "v: demo_audio",
+      "source": "review-raw/gemini-final.md/II-A"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "报价100至120",
+      "source": "review-raw/gemini-final.md/II-A"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "报价100~120",
+      "source": "review-raw/gemini-final.md/II-A"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "报价100～120",
+      "source": "review-raw/gemini-final.md/II-A"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "报价100+",
+      "source": "review-raw/gemini-final.md/II-A"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "报价谈到 100",
+      "source": "review-raw/gemini-final.md/II-A"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "报价压到 100",
+      "source": "review-raw/gemini-final.md/II-A"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "quote was 100",
+      "source": "review-raw/gemini-final.md/II-A"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "quote him 100",
+      "source": "review-raw/gemini-final.md/II-A"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "报价约 1.5m",
+      "source": "review-raw/gemini-final.md/II-A"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "供货价 120",
+      "source": "review-raw/gemini-final.md/II-A"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "样品费 120",
+      "source": "review-raw/gemini-final.md/II-A"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "定金 120",
+      "source": "review-raw/gemini-final.md/II-A"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "尾款 120",
+      "source": "review-raw/gemini-final.md/II-A"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "每吨 120",
+      "source": "review-raw/gemini-final.md/II-A"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "每米 120",
+      "source": "review-raw/gemini-final.md/II-A"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "每公斤 120",
+      "source": "review-raw/gemini-final.md/II-A"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "50新币",
+      "source": "review-raw/gemini-final.md/II-A"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "50加币",
+      "source": "review-raw/gemini-final.md/II-A"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "Account: ACC-1234567890",
+      "source": "review-raw/gemini-final.md/II-A"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "QQ: 12345678",
+      "source": "review-raw/gemini-final.md/II-A"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "Tel: 138_0013_8000",
+      "source": "review-raw/gemini-final.md/II-A"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "quote below 100",
+      "source": "review-raw/gemini-final.md/III-P1"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "120 per box",
+      "source": "review-raw/gemini-final.md/III-P1"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "WeChat are demo_user",
+      "source": "review-raw/gemini-final.md/III-P1"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "TG @demo_user",
+      "source": "review-raw/gemini-final.md/III-P1"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "Tel: 138·0013·8000",
+      "source": "review-raw/gemini-final.md/III-P1"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "降价 5 个点",
+      "source": "review-raw/gemini-final.md/III-P1"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "毛利 18 个点",
+      "source": "review-raw/gemini-final.md/III-P1"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "返 5 个点",
+      "source": "review-raw/gemini-final.md/III-P1"
+    },
+    {
+      "category": "第四轮邻接边界（虚构）",
+      "text": "报价\n120",
+      "source": "fix4/context-regression"
+    },
+    {
+      "category": "第四轮邻接边界（虚构）",
+      "text": "报价\n\n120",
+      "source": "fix4/context-regression"
+    },
+    {
+      "category": "第四轮邻接边界（虚构）",
+      "text": "USD\t120",
+      "source": "fix4/context-regression"
+    },
+    {
+      "category": "第四轮邻接边界（虚构）",
+      "text": "认证这一块先确认，报价120",
+      "source": "fix4/context-regression"
+    },
+    {
+      "category": "第四轮邻接边界（虚构）",
+      "text": "Factory floor 2; USD 10",
+      "source": "fix4/context-regression"
+    },
+    {
+      "category": "第四轮邻接边界（虚构）",
+      "text": "PI-20261219-03 Tel: 138_0013_8000",
+      "source": "fix4/context-regression"
+    },
+    {
+      "category": "第四轮邻接边界（虚构）",
+      "text": "https://www.alibaba.com/product-detail/tws-earbuds_1600987654321.html?phone=13800138000",
+      "source": "fix4/context-regression"
+    },
+    {
+      "category": "第四轮邻接边界（虚构）",
+      "text": "银行 swift ABCDGB2L",
+      "source": "fix4/context-regression"
+    },
+    {
+      "category": "第四轮邻接边界（虚构）",
+      "text": "订单 PI-20261219-03，30 euros",
+      "source": "fix4/context-regression"
+    },
+    {
+      "category": "第四轮独立复核（虚构）",
+      "text": "{\"price\":120}",
+      "source": "fix4-independent-review/P1-P2"
+    },
+    {
+      "category": "第四轮独立复核（虚构）",
+      "text": "{\"报价\":120}",
+      "source": "fix4-independent-review/P1-P2"
+    },
+    {
+      "category": "第四轮独立复核（虚构）",
+      "text": "Account: CN1234567890",
+      "source": "fix4-independent-review/P1-P2"
+    },
+    {
+      "category": "第四轮独立复核（虚构）",
+      "text": "Tel: PO13800138000",
+      "source": "fix4-independent-review/P1-P2"
+    },
+    {
+      "category": "第四轮独立复核（虚构）",
+      "text": "Telegram:\n@demo_user",
+      "source": "fix4-independent-review/P1-P2"
+    },
+    {
+      "category": "第四轮独立复核（虚构）",
+      "text": "Telegram:\n\n@demo_user",
+      "source": "fix4-independent-review/P1-P2"
+    },
+    {
+      "category": "第四轮独立复核（虚构）",
+      "text": "TG:\n@demo_user",
+      "source": "fix4-independent-review/P1-P2"
+    },
+    {
+      "category": "第四轮独立复核（虚构）",
+      "text": "QQ:\n12345678",
+      "source": "fix4-independent-review/P1-P2"
+    },
+    {
+      "category": "第四轮JSON文件语义（虚构）",
+      "text": "{\"price\":[120,130]}",
+      "format": "json",
+      "source": "fix4-independent-review/array-context"
+    },
+    {
+      "category": "第四轮JSON文件语义（虚构）",
+      "text": "{\"报价\":[[120],[130]]}",
+      "format": "json",
+      "source": "fix4-independent-review/array-context"
+    },
+    {
+      "category": "第四轮JSON文件语义（虚构）",
+      "text": "{\"price\":[[120,130]],\"price\":\"safe\"}",
+      "format": "json",
+      "source": "fix4-independent-review/array-context"
+    },
+    {
+      "category": "报价口语",
+      "text": "最低能做到 7.9",
+      "source": "主会话题库外抽测2"
+    },
+    {
+      "category": "报价口语",
+      "text": "佣金 3 个点",
+      "source": "主会话题库外抽测2"
+    },
+    {
+      "category": "报价口语",
+      "text": "我们利润只有 8%",
+      "source": "主会话题库外抽测2"
+    },
+    {
+      "category": "报价口语",
+      "text": "大货价 10.2",
+      "source": "主会话题库外抽测2"
+    }
+  ],
+  "allow": [
+    {
+      "category": "业务原例",
+      "text": "收款",
+      "source": "claude-construction/P1-2"
+    },
+    {
+      "category": "业务原例",
+      "text": "成本",
+      "source": "claude-construction/P1-2"
+    },
+    {
+      "category": "业务原例",
+      "text": "价格",
+      "source": "claude-construction/P1-2"
+    },
+    {
+      "category": "业务原例",
+      "text": "折扣",
+      "source": "claude-construction/P1-2"
+    },
+    {
+      "category": "业务原例",
+      "text": "降价",
+      "source": "claude-construction/P1-2"
+    },
+    {
+      "category": "业务原例",
+      "text": "金额",
+      "source": "claude-construction/P1-2"
+    },
+    {
+      "category": "业务原例",
+      "text": "电话",
+      "source": "claude-construction/P1-2"
+    },
+    {
+      "category": "业务原例",
+      "text": "account",
+      "source": "claude-construction/P1-2"
+    },
+    {
+      "category": "业务原例",
+      "text": "电话会议后再定",
+      "source": "claude-construction/P1-2"
+    },
+    {
+      "category": "业务原例",
+      "text": "account manager 跟进",
+      "source": "claude-construction/P1-2"
+    },
+    {
+      "category": "业务原例",
+      "text": "客户要折扣时我先问年量",
+      "source": "claude-construction/P1-2"
+    },
+    {
+      "category": "数量原例",
+      "text": "1000-2000",
+      "source": "gemini-construction/P1-2"
+    },
+    {
+      "category": "数量原例",
+      "text": "500 - 1000",
+      "source": "gemini-construction/P1-2"
+    },
+    {
+      "category": "数量原例",
+      "text": "1000-2000台",
+      "source": "gemini-construction/P1-2"
+    },
+    {
+      "category": "数量原例",
+      "text": "2025-2026",
+      "source": "gemini-construction/P1-2"
+    },
+    {
+      "category": "业务原例",
+      "text": "报价",
+      "source": "gemini-construction/P1-3"
+    },
+    {
+      "category": "业务原例",
+      "text": "两句话",
+      "source": "gemini-construction/P1-3"
+    },
+    {
+      "category": "日期原例",
+      "text": "2026/12/19",
+      "source": "gemini-rereview/P1-1"
+    },
+    {
+      "category": "日期原例",
+      "text": "2026.12.19",
+      "source": "gemini-rereview/P1-1"
+    },
+    {
+      "category": "日期原例",
+      "text": "19/12/2026",
+      "source": "gemini-rereview/P1-1"
+    },
+    {
+      "category": "阶梯数量",
+      "text": "1000/2000/5000",
+      "source": "gemini-rereview/P1-1"
+    },
+    {
+      "category": "阶梯数量",
+      "text": "500/1000/2000",
+      "source": "gemini-rereview/P1-1"
+    },
+    {
+      "category": "业务原例",
+      "text": "timeline: 2026",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "业务原例",
+      "text": "deadline: 30days",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "业务原例",
+      "text": "online: yes",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "业务原例",
+      "text": "baseline 0.2",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "业务原例",
+      "text": "product line: earbuds",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "业务原例",
+      "text": "whatsapp account for business",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "业务原例",
+      "text": "日报 2026-12-19",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "业务原例",
+      "text": "周报 12",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "业务原例",
+      "text": "海报 3 款",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "业务原例",
+      "text": "年报 2025",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "业务原例",
+      "text": "最低 500 台",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "业务原例",
+      "text": "最少 30 天",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "业务原例",
+      "text": "Booth Floor 2",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "规格原例",
+      "text": "margin 10mm",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "规格原例",
+      "text": "每台 2 个滚刷",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "规格原例",
+      "text": "一台 2 个马达",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "规格原例",
+      "text": "每个 15 分钟",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "规格原例",
+      "text": "三元锂电池",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "规格原例",
+      "text": "配两块电池",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "规格原例",
+      "text": "三块滤网",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "规格原例",
+      "text": "公元2025",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "规格原例",
+      "text": "CAD 2D",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "规格原例",
+      "text": "US 110V",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "规格原例",
+      "text": "100us",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "规格原例",
+      "text": "功耗降低 20%",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "规格原例",
+      "text": "噪音降 15%",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "规格原例",
+      "text": "故障率降 30%",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "单据原例",
+      "text": "PO2026121900012",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "单据原例",
+      "text": "SN2026121900012",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "单据原例",
+      "text": "CN202410123456X",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "日期原例",
+      "text": "银行放假 2026-12-25",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "日期原例",
+      "text": "account created 2026-12-19",
+      "source": "gemini-rereview/P1-2"
+    },
+    {
+      "category": "时间原例",
+      "text": "2026-12-19t10:00:00Z",
+      "source": "gemini-rereview/P3-3"
+    },
+    {
+      "category": "日期时间",
+      "text": "2026-12-19",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "日期时间",
+      "text": "交期 2027-01-08",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "日期时间",
+      "text": "2026/01/05",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "日期时间",
+      "text": "生产日期：2026.02.28",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "日期时间",
+      "text": "01/03/2026",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "日期时间",
+      "text": "发货日为 31/12/2026。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "日期时间",
+      "text": "2026-12-19T10:00:00Z",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "日期时间",
+      "text": "2026-12-19T10:00:00z",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "日期时间",
+      "text": "2026-12-19T10:00:00.5Z",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "日期时间",
+      "text": "2026-12-19T10:00:00.123456Z",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "日期时间",
+      "text": "2026-12-19T10:00:00+0800",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "日期时间",
+      "text": "2026-12-19T10:00:00+08:00",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "日期时间",
+      "text": "2026-12-19t10:00:00+08:00",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "日期时间",
+      "text": "更新于 2026-12-19T09:30:00-05:00。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "日期时间",
+      "text": "2026-12-19 10:00:00",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "日期时间",
+      "text": "会议时间 09:30-10:00",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "日期时间",
+      "text": "合同周期 2026-2027",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "日期时间",
+      "text": "银行放假 2026/12/25",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "日期时间",
+      "text": "account created 19/12/2026",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "日期时间",
+      "text": "deadline: 2026.12.31",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "日期时间",
+      "text": "研发时间线为 2026/01/05 至 2026/03/20。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "日期时间",
+      "text": "日报 2026/12/19",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "日期时间",
+      "text": "周报 2026.12.19",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "日期时间",
+      "text": "2024-02-29",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "日期时间",
+      "text": "2024/02/29",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "日期时间",
+      "text": "29/02/2024",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "数量区间",
+      "text": "MOQ 500 台",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "数量区间",
+      "text": "起订量 1000 台，混色另议。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "数量区间",
+      "text": "数量阶梯 500/1000/2000",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "数量区间",
+      "text": "阶梯数量为 1000/2000/5000 件。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "数量区间",
+      "text": "MOQ: 500-1000 pcs",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "数量区间",
+      "text": "每批 1000-2000 台。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "数量区间",
+      "text": "年度需求 2000 - 5000 台。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "数量区间",
+      "text": "产能为 10000 台/月。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "数量区间",
+      "text": "测试数量 10/20/50",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "数量区间",
+      "text": "箱规 1/4/12",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "数量区间",
+      "text": "装柜量 300/600/1200",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "数量区间",
+      "text": "库存 2400 个",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "数量区间",
+      "text": "样品 2 套，测试机 3 台。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "数量区间",
+      "text": "每托 48 箱，每箱 4 台。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "数量区间",
+      "text": "最少 2 个颜色",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "数量区间",
+      "text": "全年预计采购 5000 件。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "数量区间",
+      "text": "两百台进入老化测试。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "数量区间",
+      "text": "三千件按颜色分批包装。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "数量区间",
+      "text": "每台配两把刷子。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "数量区间",
+      "text": "请把 1000 台分成 4 批。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "产品参数",
+      "text": "5200mAh",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "产品参数",
+      "text": "110V",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "产品参数",
+      "text": "2.4GHz",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "产品参数",
+      "text": "IPX7",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "产品参数",
+      "text": "40dB",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "产品参数",
+      "text": "额定电压 220-240V",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "产品参数",
+      "text": "电源频率 50/60Hz",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "产品参数",
+      "text": "无线连接支持 2.4GHz 和 5GHz。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "产品参数",
+      "text": "电池容量 5200mAh，额定电压 21.6V。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "产品参数",
+      "text": "充电器输入为 100-240V。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "产品参数",
+      "text": "续航 120 分钟，充电约 4 小时。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "产品参数",
+      "text": "最大水深 3m，适用面积 150m²。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "产品参数",
+      "text": "机身重 7.2kg，包装后 9kg。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "产品参数",
+      "text": "净重 950g。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "产品参数",
+      "text": "吸力 18000Pa，噪声 68dB。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "产品参数",
+      "text": "滤网精度 180μm。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "产品参数",
+      "text": "工作温度 5-35℃。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "产品参数",
+      "text": "每台 2 个滚刷和 1 个滤篮。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "产品参数",
+      "text": "一台 2 个马达独立工作。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "产品参数",
+      "text": "每个 15 分钟检查一次。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "产品参数",
+      "text": "每件 250g，整套 1.5kg。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "产品参数",
+      "text": "每套 4 根延长杆。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "产品参数",
+      "text": "每个 500ml，不含清洁液。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "产品参数",
+      "text": "每台 2 小时完成一个循环。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "产品参数",
+      "text": "margin 10mm，避免内容超出页边。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "产品参数",
+      "text": "CAD 2D 图纸已更新。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "产品参数",
+      "text": "US 110V 插头版本需单独标识。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "产品参数",
+      "text": "控制信号间隔 100us。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "产品参数",
+      "text": "功耗降低 20%，续航延长。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "产品参数",
+      "text": "噪音降 15%，需重新实测。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "产品参数",
+      "text": "故障率降 30%，统计口径一致。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "产品参数",
+      "text": "三元锂电池采用独立保护板。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "产品参数",
+      "text": "配两块电池，可交替充电。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "产品参数",
+      "text": "三块滤网用纸隔板分开。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "产品参数",
+      "text": "刀头宽度 35mm。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "产品参数",
+      "text": "滚刷毛长 12mm。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "产品参数",
+      "text": "每个 5L 的储水桶配一个盖子。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "产品参数",
+      "text": "机身高 300mm，宽 250mm。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "产品参数",
+      "text": "蓝牙版本 5.3，延迟约 60ms。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "产品参数",
+      "text": "耳机单次续航 6 小时。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "产品参数",
+      "text": "充电盒电池 400mAh。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "产品参数",
+      "text": "驱动单元为 10mm。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "产品参数",
+      "text": "包装采用三层瓦楞纸。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "单据型号",
+      "text": "HS 8518300000",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "单据型号",
+      "text": "HS code: 8508110000",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "单据型号",
+      "text": "HS编码 8421219990",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "单据型号",
+      "text": "订单号 2026121900012",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "单据型号",
+      "text": "订单编号：2026121900013",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "单据型号",
+      "text": "Order No. 2026121900014",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "单据型号",
+      "text": "Order ID: 2026121900015",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "单据型号",
+      "text": "PO2026121900016",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "单据型号",
+      "text": "SN2026121900017",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "单据型号",
+      "text": "型号 EB-20",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "单据型号",
+      "text": "TWS-X1",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "单据型号",
+      "text": "Model: VC-220",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "单据型号",
+      "text": "型号 RX_12",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "单据型号",
+      "text": "产品编号 PO-20261219",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "单据型号",
+      "text": "订单号 2026/0012",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "单据型号",
+      "text": "SN-A100-B20",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "单据型号",
+      "text": "EB-20 和 TWS-X1 已建档。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "单据型号",
+      "text": "型号 X1，批次 B20261219。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "单据型号",
+      "text": "HS 8518300000 对应耳机分类，需另行核实。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "单据型号",
+      "text": "PO2026121900012 已排产，SN2026121900012 为测试序列号。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "普通业务词",
+      "text": "报价后三天跟进",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "普通业务词",
+      "text": "日报",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "普通业务词",
+      "text": "周报",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "普通业务词",
+      "text": "电话会议",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "普通业务词",
+      "text": "account manager",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "普通业务词",
+      "text": "出厂价",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "普通业务词",
+      "text": "批发价",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "普通业务词",
+      "text": "零售价",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "普通业务词",
+      "text": "目标价",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "普通业务词",
+      "text": "最低价",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "普通业务词",
+      "text": "含税价",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "普通业务词",
+      "text": "未税价",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "普通业务词",
+      "text": "FOB价",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "普通业务词",
+      "text": "总价",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "普通业务词",
+      "text": "价表",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "普通业务词",
+      "text": "cost",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "普通业务词",
+      "text": "profit",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "普通业务词",
+      "text": "margin",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "普通业务词",
+      "text": "beneficiary",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "普通业务词",
+      "text": "routing",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "普通业务词",
+      "text": "户名",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "普通业务词",
+      "text": "开户行",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "普通业务词",
+      "text": "联行号",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "普通业务词",
+      "text": "汇款",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "普通业务词",
+      "text": "阶段改为收款。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "普通业务词",
+      "text": "请确认收款流程由谁负责。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "普通业务词",
+      "text": "客户问折扣时先确认年采购量。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "普通业务词",
+      "text": "电话会议后再定样品清单。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "普通业务词",
+      "text": "account manager 将跟进测试反馈。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "普通业务词",
+      "text": "用两句话说明清洁路径。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "普通业务词",
+      "text": "online support available",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "普通业务词",
+      "text": "skype account for support",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "普通业务词",
+      "text": "生产线 product line 正在调整。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "普通业务词",
+      "text": "电话沟通不需要记录号码。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "普通业务词",
+      "text": "报价阶段仅记录负责人。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "普通业务词",
+      "text": "本次讨论成本结构，不记录数值。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "普通业务词",
+      "text": "价格要等规格确认后再谈。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "普通业务词",
+      "text": "费用和金额由财务在本地管理。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "普通业务词",
+      "text": "将利润作为内部讨论主题。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "普通业务词",
+      "text": "我们只保存联系人角色。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "普通业务词",
+      "text": "先画银行收款流程图。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "普通业务词",
+      "text": "折扣申请需要主人确认。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "普通业务词",
+      "text": "汇款凭证留在本地单证目录。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "普通业务词",
+      "text": "让步习惯：先问数量，再确认需求。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "行业自然句",
+      "text": "扫地机器人可清洁地板和地毯，具体模式待测试。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "行业自然句",
+      "text": "滚刷用于清理池壁附着物。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "行业自然句",
+      "text": "滤篮从顶部取出，便于冲洗。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "行业自然句",
+      "text": "充电口使用防水保护盖。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "行业自然句",
+      "text": "机器工作时请保持地面无杂物。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "行业自然句",
+      "text": "请确认水线清洁是否属于标准配置。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "行业自然句",
+      "text": "池底有坡度时需单独测试脱困能力。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "行业自然句",
+      "text": "在浅水区验证机器启动条件。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "行业自然句",
+      "text": "把树叶、砂粒和细尘分成不同测试组。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "行业自然句",
+      "text": "扫地机器人完成测试后再检查滚刷磨损。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "行业自然句",
+      "text": "吸尘器支持地毯和硬地板清洁。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "行业自然句",
+      "text": "尘杯可拆卸，清洗后需充分晾干。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "行业自然句",
+      "text": "请确认 HEPA 滤芯的实际型号。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "行业自然句",
+      "text": "清洁电器的电池包应固定在托盘内。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "行业自然句",
+      "text": "整机与附件之间增加防磨隔层。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "行业自然句",
+      "text": "扫地机沿墙清洁时需检查边刷覆盖。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "行业自然句",
+      "text": "拖布支架装配后应确认不会松脱。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "行业自然句",
+      "text": "电动地刷用于清理地毯中的毛发。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "行业自然句",
+      "text": "请检查尘杯密封圈是否装到位。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "行业自然句",
+      "text": "试产机需要完成老化测试和外观检查。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "行业自然句",
+      "text": "蓝牙耳机的左右声道需要分别测试。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "行业自然句",
+      "text": "耳机放回充电盒后应自动断开连接。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "行业自然句",
+      "text": "请确认硅胶耳帽的三种尺寸。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "行业自然句",
+      "text": "充电盒上盖开合应顺畅。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "行业自然句",
+      "text": "通话降噪和主动降噪分开描述。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "行业自然句",
+      "text": "蓝牙配对提示音需要与说明书一致。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "行业自然句",
+      "text": "耳机表面的触控区域不要被贴纸遮挡。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "行业自然句",
+      "text": "左右耳采用独立指示灯。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "行业自然句",
+      "text": "请提供耳机和充电盒的真实照片。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "行业自然句",
+      "text": "测试报告不等于客户已接受样品。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "行业自然句",
+      "text": "样品确认后再安排量产计划。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "行业自然句",
+      "text": "外箱标签应保留型号和批次信息。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "行业自然句",
+      "text": "说明书要区分使用步骤和维护要求。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "行业自然句",
+      "text": "封样记录由双方确认后保存。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "行业自然句",
+      "text": "资料尚待核实，不写成已经认证。",
+      "source": "fix3-brief/fictional"
+    },
+    {
+      "category": "同形安全上下文",
+      "text": "设备功率 50W",
+      "source": "第三轮独立审查配对；虚构测试"
+    },
+    {
+      "category": "同形安全上下文",
+      "text": "margin 50mm",
+      "source": "第三轮独立审查配对；虚构测试"
+    },
+    {
+      "category": "同形安全上下文",
+      "text": "WhatsApp account for business",
+      "source": "第三轮独立审查配对；虚构测试"
+    },
+    {
+      "category": "同形安全上下文",
+      "text": "Skype meeting",
+      "source": "第三轮独立审查配对；虚构测试"
+    },
+    {
+      "category": "局部语义与邻接",
+      "text": "电量最低 20% 时自动返航",
+      "source": "第三轮独立审查及同类扩展；虚构测试"
+    },
+    {
+      "category": "局部语义与邻接",
+      "text": "最低 30% 的剩余电量可完成清洁",
+      "source": "第三轮独立审查及同类扩展；虚构测试"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "订单 PI-20261219-03",
+      "source": "09-fix4-brief/Claude-P2-1"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "Contract No. 2026-1219-001",
+      "source": "09-fix4-brief/Claude-P2-1"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "ETD 19-12-2026",
+      "source": "09-fix4-brief/Claude-P2-1"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "LOT 2026121901",
+      "source": "09-fix4-brief/Claude-P2-1"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "订单 NO.20261219001",
+      "source": "09-fix4-brief/Claude-P2-1"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "INV 20261219001",
+      "source": "09-fix4-brief/Claude-P2-1"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "QT 20261219001",
+      "source": "09-fix4-brief/Claude-P2-1"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "SO 20261219001",
+      "source": "09-fix4-brief/Claude-P2-1"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "PO 20261219001",
+      "source": "09-fix4-brief/Claude-P2-1"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "认证这一块先确认",
+      "source": "review-raw/gemini-final.md/II-B"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "主刷毛 3 种硬度",
+      "source": "review-raw/gemini-final.md/II-B"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "包装采用三折页说明书",
+      "source": "review-raw/gemini-final.md/II-B"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "每台 3 种清洁模式",
+      "source": "review-raw/gemini-final.md/II-B"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "最低 500 pcs 起订",
+      "source": "review-raw/gemini-final.md/II-B"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "交期预计 cost 3 days",
+      "source": "review-raw/gemini-final.md/II-B"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "DDP 门到门需要 3 步",
+      "source": "review-raw/gemini-final.md/II-B"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "shipping line: COSCO",
+      "source": "review-raw/gemini-final.md/II-B"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "arrived at port. Please check",
+      "source": "review-raw/gemini-final.md/II-B"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "发货截止 31.12.2026",
+      "source": "review-raw/gemini-final.md/II-B"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "阶梯数量为 50/100/200 pcs",
+      "source": "review-raw/gemini-final.md/II-B"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "微信：24h内出方案",
+      "source": "review-raw/gemini-final.md/II-B"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "product line: cordless cleaner",
+      "source": "review-raw/gemini-final.md/II-B"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "FOB 交期 14 天",
+      "source": "review-raw/gemini-final.md/II-B"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "300/600/1200 pcs",
+      "source": "review-raw/gemini-final.md/II-B"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "on-line: yes",
+      "source": "review-raw/gemini-final.md/II-B"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "subject line: ...",
+      "source": "review-raw/gemini-final.md/II-B"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "https://www.alibaba.com/product-detail/tws-earbuds_1600987654321.html",
+      "source": "review-raw/gemini-final.md/II-B"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "We need a swift response",
+      "source": "review-raw/gemini-final.md/II-B"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "Factory floor 2",
+      "source": "review-raw/gemini-final.md/II-B"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "Warehouse floor 2",
+      "source": "review-raw/gemini-final.md/III-P1"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "command line: help",
+      "source": "review-raw/gemini-final.md/III-P1"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "off-line: yes",
+      "source": "review-raw/gemini-final.md/III-P1"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "hot line: topic",
+      "source": "review-raw/gemini-final.md/III-P1"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "bottom line: conclusion",
+      "source": "review-raw/gemini-final.md/III-P1"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "微信：SOP",
+      "source": "review-raw/gemini-final.md/III-P1"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "微信：CRM",
+      "source": "review-raw/gemini-final.md/III-P1"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "交期 3 weeks",
+      "source": "review-raw/gemini-final.md/III-P1"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "使用 3 hours",
+      "source": "review-raw/gemini-final.md/III-P1"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "文件 3 份",
+      "source": "review-raw/gemini-final.md/III-P1"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "订单 3 批",
+      "source": "review-raw/gemini-final.md/III-P1"
+    },
+    {
+      "category": "第四轮审查（虚构样例）",
+      "text": "试验 3 轮",
+      "source": "review-raw/gemini-final.md/III-P1"
+    },
+    {
+      "category": "第四轮独立复核（虚构）",
+      "text": "{\"quantity\":120}",
+      "source": "fix4-independent-review/P1-P2"
+    },
+    {
+      "category": "第四轮独立复核（虚构）",
+      "text": "Telegram:\n会议后回复",
+      "source": "fix4-independent-review/P1-P2"
+    },
+    {
+      "category": "第四轮独立复核（虚构）",
+      "text": "TG:\n本周继续沟通",
+      "source": "fix4-independent-review/P1-P2"
+    },
+    {
+      "category": "第四轮独立复核（虚构）",
+      "text": "QQ:\n稍后联系",
+      "source": "fix4-independent-review/P1-P2"
+    },
+    {
+      "category": "第四轮JSON文件语义（虚构）",
+      "text": "{\"qty\":[120,130]}",
+      "format": "json",
+      "source": "fix4-independent-review/array-context"
+    },
+    {
+      "category": "第四轮JSON文件语义（虚构）",
+      "text": "{\"qty\":[[120],[130]]}",
+      "format": "json",
+      "source": "fix4-independent-review/array-context"
+    },
+    {
+      "category": "第四轮JSON文件语义（虚构）",
+      "text": "{\"quantity\":[120,130],\"lead_time_days\":14}",
+      "format": "json",
+      "source": "fix4-independent-review/array-context"
+    },
+    {
+      "category": "包装数量",
+      "text": "每箱 50 对",
+      "source": "主会话题库外抽测2"
+    }
+  ]
+}

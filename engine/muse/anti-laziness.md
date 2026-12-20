@@ -5,8 +5,8 @@
 
 ## 一、知识库单包与验真底座
 
-为避免云端 AI 只凭旧记忆或零散文件拼凑规则，知识库采用**单包 11 件套 + 动态指纹**机制：
-1. **11 件打包内容（另加 `manifest.json`，导出时附 `challenges.json`）**：`MUSE.md`、`MUSE-CORE.md`、`trade-rules.md`、`send-gate.md`、`compliance.md`、`self-improvement.md`、`anti-laziness.md`、`skills-index.md`（仅目录，正文不入包）、`errorbook.json`、`presentation-standard.md`、`boot-checklist.md`（唯一开工清单）。
+为避免云端 AI 只凭旧记忆或零散文件拼凑规则，知识库采用**单包 12 件套 + 动态指纹**机制：
+1. **12 件打包内容（另加 `manifest.json`，导出时附 `challenges.json`）**：`MUSE.md`、`MUSE-CORE.md`、`trade-rules.md`、`send-gate.md`、`compliance.md`、`self-improvement.md`、`anti-laziness.md`、`skills-index.md`（仅目录，正文不入包）、`errorbook.json`、`presentation-standard.md`、`boot-checklist.md`（唯一开工清单）、`我的系统配置.md`（个人配置，变更须重导出重传）。
 2. **构建与段落锚点**：本地由 `python3 os/bin/kbpack.py build && python3 os/bin/kbpack.py export --to <目录>` 生成。`kbpack build` 为包内每份文件的每个非空段落注入锚点编号（如 `〔K-TR-007〕`），在 `manifest.json` 记录每个锚点的内容 `sha256` 与包总指纹；`kbpack export` 同步生成带连续题号 `seq`（`1, 2, 3...`）的一次性抽查题 `challenges.json`（每题用后作废），导出后一并上传至平台知识库。
 3. **动态注指纹与锚点验真（写明前提与替代）**：
    - **前提**：平台支持在动态指令/人物设定顶部写入当前包版本与总指纹并注入每次会话；仅在平台或本机支持运行脚本时，每次开工由 `muse_gate.py start`（或 `engine_gate.py start`）抽 3 个段落锚点（跳过含 `|`/`｜`/`"`/`` ` ``、段首被 `；`/`;`/`，` 截断致不足 8 字的段、表格、代码块及少于 8 字的段）、一次性随机码，以及为命中技能生成抽查定位目标 `skill_challenges`（直接给出目标技能名 `skill` 与该句前 6 个字定位提示 `hint`，跳过 frontmatter、标题行、引用行、列表符号与少于 8 字的句子；正文可抽句少于 3 句时降级为引用该技能「什么时候用」节的首句）。`start` 生成的运行记录 `<运行号>.json` 保持不可变；轮次、套话连续计数、重锚状态、已用码写入同目录单独状态文件 `<运行号>.state.json`，回执绑定签发时的运行快照哈希与当时生效开工码，`verify` 按回执内快照与签发时开工码核对（与 `verify_packet` 一致），同一运行号先通过的回执不因后续 `check` 或重锚失效。

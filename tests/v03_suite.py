@@ -256,7 +256,7 @@ def suite(t,work):
     t.expect('绕过工具越界回滚',run('muse_review'),1,('ROLLED_BACK',));t.verify('内核恢复且事故留痕',kernel.read_bytes()==before and (inst/'os/state/muse-incidents.jsonl').is_file())
     t.expect('新会话建立',run('muse_bridge','checkpoint'));kernel.unlink();kernel.mkdir()
     t.expect('文件被换目录仍恢复',run('muse_review'),1,('ROLLED_BACK',));t.verify('目录攻击后正本恢复',kernel.is_file() and kernel.read_bytes()==before)
-    t.expect('健康打分',run('health'));h=read(inst/'os/state/health-latest.json');t.verify('十项 0–100 分',0<=h['score']<=100 and len(h['items'])==10)
+    t.expect('健康打分',run('health'));h=read(inst/'os/state/health-latest.json');t.verify('十一项归一为 0–100 分',0<=h['score']<=100 and len(h['items'])==11)
     owned={p:p.read_bytes() for p in [kernel,profile,source]}
     (inst/'AGENTS.md').write_text('broken derived')
     t.expect('安全修复派生入口',run('health','--fix'));t.verify('安全修复不动正本',all(p.read_bytes()==v for p,v in owned.items()))

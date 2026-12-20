@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""读者：两者。生成、校验与导出 Muse/Grok 知识库单包（11 件套 + manifest + 导出抽查题 challenges.json）。"""
+"""读者：两者。生成、校验与导出 Muse/Grok 知识库单包（12 件套 + manifest + 导出抽查题 challenges.json）。"""
 import sys
 sys.dont_write_bytecode = True
 import argparse
@@ -52,6 +52,7 @@ FILE_ABBR = {
     'errorbook.json': 'EB',
     'presentation-standard.md': 'PS',
     'boot-checklist.md': 'BC',
+    '我的系统配置.md': 'AC',
 }
 
 
@@ -80,7 +81,7 @@ def collect_sources():
     for _, rel in RULE_SOURCES:
         p = ROOT / rel
         src[rel] = sha(inside(p).read_bytes()) if p.is_file() else 'MISSING'
-    for rel in ('os/kernel/presentation.md', 'os/muse/presentation-standard.md', 'os/muse/errorbook.json', 'VERSION'):
+    for rel in ('os/kernel/presentation.md', 'os/muse/presentation-standard.md', 'os/muse/errorbook.json', 'trade/我的系统配置.md', 'trade/流程卡.md', 'VERSION'):
         p = ROOT / rel
         src[rel] = sha(inside(p).read_bytes()) if p.is_file() else 'MISSING'
     for rel in DESIGN_SYSTEM_FILES:
@@ -717,16 +718,17 @@ def render_boot_checklist(version, sample_proofs=None, sample_skill_sha12=None, 
     sk_quote = sample_skill_quote or '读者：AI。'
     return (
         '# 开工清单与开工帧唯一正本（读者：AI）\n\n'
-        f'版本：{version}｜包规格：11 件套（11 份知识库文件＋`manifest.json`；导出时附带一次性 `challenges.json`）\n\n'
+        f'版本：{version}｜包规格：12 件套（12 份知识库文件＋`manifest.json`；导出时附带一次性 `challenges.json`）\n\n'
         '> 核心原则：**开工不靠口头声称「已读」，必须按顺序核对包指纹、运行号或一次性抽查题、段落锚点读证明与技能正文 sha256，写出固定开工帧后再干活。**\n\n'
-        '## 一、七步开工硬顺序（不可跳过、不可颠倒）\n\n'
+        '## 一、八步开工硬顺序（不可跳过、不可颠倒）\n\n'
         '1. **读入口卡与镜像新鲜度**：先读 `MUSE.md`（或 `GROKBOT.md`）、`MUSE-CORE.md`、`os/state/SYNC-STATUS.json`、`os/kernel/frontdoor.md`、`os/memory/profile.md`、`trade/流程卡.md`。镜像 `SYNC-STATUS.json` 的 `marked_at` 缺失、不可解析或超过 26 小时均视为过期，商业事实锁待核，`customer` / `pi` / `report` 一律判 FAIL。\n'
-        '2. **核对知识库 11 件套包指纹（按内容漂移判断）**：核对置顶指纹与 `manifest.json`（含 11 份文件：`MUSE.md`、`MUSE-CORE.md`、`trade-rules.md`、`send-gate.md`、`compliance.md`、`self-improvement.md`、`anti-laziness.md`、`skills-index.md`、`errorbook.json`、`presentation-standard.md`、`boot-checklist.md`）。有脚本环境运行 `python3 os/bin/kbpack.py status`；知识库包只按内容漂移（`DRIFT`）判断，不按生成时间 26 小时过期；缺清单、状态为空或 `DRIFT` 时禁止产出 `customer` / `pi` / `report`。\n'
+        '2. **核对知识库 12 件套包指纹（按内容漂移判断）**：核对置顶指纹与 `manifest.json`（含 12 份文件：`MUSE.md`、`MUSE-CORE.md`、`trade-rules.md`、`send-gate.md`、`compliance.md`、`self-improvement.md`、`anti-laziness.md`、`skills-index.md`、`errorbook.json`、`presentation-standard.md`、`boot-checklist.md`、`我的系统配置.md`）。有脚本环境运行 `python3 os/bin/kbpack.py status`；知识库包只按内容漂移（`DRIFT`）判断，不按生成时间 26 小时过期；缺清单、状态为空或 `DRIFT` 时禁止产出 `customer` / `pi` / `report`。\n'
         '3. **运行开工门命令或领取一次性抽查题**：有脚本环境运行 `python3 os/bin/muse_gate.py start --type <类型>`（或 `engine_gate.py start --engine <引擎> --type <类型>`），获取唯一 `run_id`、一次性 `random_code`、3 个段落锚点读证目标（已跳过含 `|`/`｜`/`"`/`` ` ``、段首被 `；`/`;`/`，` 截断致不足 8 字的段、表格、代码块及少于 8 个字的段）及各技能抽查定位提示 `skill_challenges`（直接给出目标技能名与前 6 个字 `hint`，无需数「第几句」）。无脚本环境严禁伪造 `run_id` 或复用固定锚点/固定 `NO_CODE`/旧抽句：导出 `challenges.json` 内每道题均带连续题号 `seq`，开工前须先读工作副本固定台账 `outbox/used-challenges.md`（每行一个题号与日期，如 `1 | 2026-12-07`），**按题号从小到大顺序取最大已用题号之后的下一道未用题**，用后立即向 `outbox/used-challenges.md` 追加一行题号与日期；固定写 `NO_RUN` 与该题一次性 `code`（只禁止同一道题重复使用，同一技能句子可在不同题中重复出现）、按该题指定的 3 个锚点读证，态写 `态:降(无脚本)`，并在交付中标注「待本地复算」。本地 `cloud_bridge.py` / `muse_bridge.py pull` 会把 `outbox/used-challenges.md` 同步回本地已用状态；若本地 `muse_gate.py verify` 遇到已用题，将拒绝签发并给出明确重做路径（取台账中最大题号之后的下一题重新开工）；剩余可用题少于 5 道时，本地 `status` 与 `heartbeat` 会提示重新运行 `kbpack.py export` 导出新题包。任何降级对 `customer` 与 `pi` 在 `check` 阶段一律 FAIL 不出回执，只有纯无脚本降级经本地 `muse_gate.py verify --draft <草稿> --type <类型>` 复算通过才出回执。\n'
         '4. **按段落锚点精准读证**：打开包内目标文件定位到指定锚点（如 `〔K-MC-001〕`），原样摘录该段前 20 个字（若前 20 字含 `；` / `;` / `，`，只取首个分隔符之前的不含分隔符部分）填进 `读证:<锚点>="<引文>"`，禁止凭记忆默写或跨轮复用旧锚点。\n'
         '5. **加载命中技能正文并算 sha256**：先查 `skills-index.md`（仅目录）；技能正文不入知识库包，命中技能后必须读取镜像或本地 `os/skills/<技能名>/SKILL.md` 全文并计算原始字节 `sha256` 前 12 位，写入 `技能:<技能名>@<sha前12位>`。声称「按/用/调用/依据 <技能名>」却未加载 sha 判 FAIL；纯转交或建议用其他技能不触发拦截。无脚本平台已读取技能正文但无法运行脚本算 sha256 时，不要求数「第几句」：按 `gate start` 或 `challenges.json` 中 `skill_challenges` 给出的目标技能名与该句前 6 个字定位提示（`hint`），在对应 `SKILL.md` 中找到整句并摘录前 20 字填进 `技能:<技能名>@待算="<该句前20字>"`，配 `态:降(无脚本)` / `降（无脚本）`（正文可抽句少于 3 句时降级为引用该技能「什么时候用」节的首句；同一技能句子可在不同题中重复出现，不因句子少而耗尽题目，只禁止同一道题重复使用；引标题、引非指定句或不带引文一律判 FAIL），此时视为纯无脚本降级（不叠加技能降级锁），`check` 阶段仍不出回执、交付须标「待本地复算」，由本地 `muse_gate.py verify --draft <草稿> --type <类型>` 核对引文一致并复算 sha256 后才出回执，该题用后作废。无法读取技能正文时写 `技能:<技能名>@降(<原因>)` 与 `态:降(<原因>)`（全角括号 `降（…）` 同认），对 `customer` / `pi` 一律判 FAIL 不出回执，停在草稿并标「待本地复算」/「待核」。\n'
-        '6. **逐条对照错题本与呈现标准**：核对 `errorbook.json`（特别注意 `E01`、`E02`、`E06`、`E10`、`E11`、`E12`、`E20`、`E31`、`E32`；`E02` 跳过与字母相连的代号如 `B2B`/`L2`/`CD-20`/`ISO9001`/`40HQ`/SKU 编码及 `%` 以外单位符号内嵌情形，`[source:...]` 允许写在同一表格行最后一列或紧随段落末尾）与 `presentation-standard.md`（`mermaid` 流程图后接 `1. ` / `1、` / `1）` 编号步骤或带来源「结论：」；数据表不计表头分隔行 ≤3 列×8 数据行×12 字，算字前先剥 `[source:...]` 标记、链接语法去掉、英文单词计 1 字；`customer` 类型不做表格限制）。\n'
-        '7. **输出唯一格式开工帧后才干活**：开工帧只认内部说明**第一行**（第一行之后的任何行哪怕以 `读证:`/`技能:`/`错题:`/`降级:`/`态:` 开头均一律算正文，照常做 `E01`/`E02`/错题本/呈现检查；绝不放进客户正文 ` ```draft `），交付末尾附真实具象的「过程透明卡」（写明具体文件/锚点、动作、证据与未核实项；空洞卡如只写「读了什么：流程卡」不带锚点或有效信息比 < 0.5 判 WARN，连续 3 次 WARN 升 FAIL）。\n\n'
+        '6. **加载个人配置**：`trade/我的系统配置.md` 生效段（知识库对应 `我的系统配置.md`）；遵守停用与同义词确认，候选不生效。把实际读取路径记入 routing 开工记录的「加载」栏，不向下面严格格式的 BOOT 帧添加新字段。配置一变就重导出、重传，并把未完成同步写入 onboarding 断点。\n'
+        '7. **逐条对照错题本与呈现标准**：核对 `errorbook.json`（特别注意 `E01`、`E02`、`E06`、`E10`、`E11`、`E12`、`E20`、`E31`、`E32`；`E02` 跳过与字母相连的代号如 `B2B`/`L2`/`CD-20`/`ISO9001`/`40HQ`/SKU 编码及 `%` 以外单位符号内嵌情形，`[source:...]` 允许写在同一表格行最后一列或紧随段落末尾）与 `presentation-standard.md`（`mermaid` 流程图后接 `1. ` / `1、` / `1）` 编号步骤或带来源「结论：」；数据表不计表头分隔行 ≤3 列×8 数据行×12 字，算字前先剥 `[source:...]` 标记、链接语法去掉、英文单词计 1 字；`customer` 类型不做表格限制）。\n'
+        '8. **输出唯一格式开工帧后才干活**：开工帧只认内部说明**第一行**（第一行之后的任何行哪怕以 `读证:`/`技能:`/`错题:`/`降级:`/`态:` 开头均一律算正文，照常做 `E01`/`E02`/错题本/呈现检查；绝不放进客户正文 ` ```draft `），交付末尾附真实具象的「过程透明卡」（写明具体文件/锚点、动作、证据与未核实项；空洞卡如只写「读了什么：流程卡」不带锚点或有效信息比 < 0.5 判 WARN，连续 3 次 WARN 升 FAIL）。\n\n'
         '## 二、boot-template（开工帧唯一正本：只认交付第一行，字段仅以 ` ; ` 分隔，禁止换行、禁止未知/重复/多余段，禁止用 `|` 切分字段值）\n\n'
         '> 白名单字段仅限 `[BOOT|...]` 头、`读证:`、`技能:`、`错题:`、`态:`；除读证引文、已校验技能名/引文、已校验锚点编号与错题编号外，开工帧内其余自由文字（如 `错题` 等字段自由文字）与正文一样跑全部错题本规则（`E01`、`E02`、`E05`、`E11` 及其余正则规则）；`E02` 提取数字前会剔除已校验的技能名与锚点编号，并跳过代号与非百分号单位符号内嵌情形；无脚本判定只读取 `态` 字段的值，不在整行或其他字段搜索「降(无脚本)」。\n\n'
         '```text\n'
@@ -769,6 +771,8 @@ def build():
     raw_contents = {}
     for target_name, rel in RULE_SOURCES:
         raw_contents[target_name] = inside(ROOT / rel).read_text(encoding='utf-8')
+    from adapt_config import export_config
+    raw_contents['我的系统配置.md'] = export_config(ROOT)
     raw_contents['skills-index.md'] = render_skills_index()
     raw_contents['errorbook.json'] = inside(ROOT / 'os/muse/errorbook.json').read_text(encoding='utf-8')
     raw_contents['presentation-standard.md'] = render_presentation_standard()

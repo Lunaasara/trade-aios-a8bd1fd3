@@ -670,6 +670,9 @@ def main():
     import anti_laziness_suite
     with tempfile.TemporaryDirectory(dir=test_root, prefix='trade-anti-laziness-') as tmp:
         anti_laziness_suite.suite(sys.modules[__name__], Path(tmp))
+    import adapt_config_suite
+    with tempfile.TemporaryDirectory(dir=test_root,prefix='trade-personal-config-') as tmp:
+        adapt_config_suite.suite(sys.modules[__name__],Path(tmp))
     import build_architecture
     verify('架构与实算数字一致',not build_architecture.check(),'；'.join(build_architecture.check()))
     import build_zero_install

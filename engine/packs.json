@@ -75,7 +75,8 @@
     ],
     "maintenance": [
       "health.py",
-      "grow.py"
+      "grow.py",
+      "adapt_config.py"
     ],
     "presentation": [
       "dashboard.py",

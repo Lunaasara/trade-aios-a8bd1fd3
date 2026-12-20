@@ -64,6 +64,10 @@ def main():
         if a.cmd == 'accept':
             payload = inside(folder / d['payload'], folder)
             if digest(payload) != d['sha256']: raise ValueError('投递后内容改变，拒绝入库')
+            from adapt_config import scan_path, ensure_safe
+            ensure_safe(d.get('original_name', ''))
+            if scan_path(payload):
+                raise ValueError('收件扫描未通过；保留待处理，不写目标或回执')
             from adapt_handoff import required_return, validate_return
             if d.get('type')=='delegation':raise ValueError('委派单不能当成果收编，请交回到 return_to')
             if required_return(folder,d):receipt.update(validate_return(folder,d,payload))

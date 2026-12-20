@@ -44,6 +44,12 @@ def check(root=ROOT):
         errors.append('packs.json: 不存在的技能 ' + ref)
     for ref in sorted(skills - selected):
         errors.append('packs.json: 本版未登记实际技能 ' + ref)
+    for group, names in packs.get('runtime', {}).items():
+        for name in names:
+            if not (root / 'engine/bin' / name).is_file():
+                errors.append('packs.json: 不存在的工具 ' + group + '/' + name)
+    if 'adapt_config.py' not in packs.get('runtime', {}).get('maintenance', []):
+        errors.append('packs.json: 未登记个人配置工具')
     tools = len(list((root / 'engine/bin').glob('*.py')))
     expected = f'一共有 {len(selected)} 个技能和 {tools} 个后台小工具'
     if expected not in (root / 'docs/SKILLS.md').read_text(encoding='utf-8'):

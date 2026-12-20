@@ -30,16 +30,16 @@ def suite(t, instance):
             w=csv.DictWriter(f,fieldnames=fields);w.writeheader();w.writerows(rows)
     for row in rows: row['confirmed']='yes'
     write_rows(rows)
-    expect('organize 默认复制',run(instance,'organize','apply',str(csvfile)),includes=('复制 2 个文件',))
+    expect('organize 默认复制',run(instance,'organize','apply',str(csvfile),'--local-only'),includes=('复制 2 个文件',))
     log=sorted((instance/'trade/原始资料').glob('_归位日志-*.json'))[-1]
     entries=json.loads(log.read_text())['entries']
     verify('复制源不动且目标一致',all(Path(e['source']).read_bytes()==Path(e['destination']).read_bytes() for e in entries))
-    expect('重复复制同名不覆盖',run(instance,'organize','apply',str(csvfile)),includes=('复制 2 个文件',))
+    expect('重复复制同名不覆盖',run(instance,'organize','apply',str(csvfile),'--local-only'),includes=('复制 2 个文件',))
     log2=sorted((instance/'trade/原始资料').glob('_归位日志-*.json'))[-1]
     verify('同名加序号',all(e['destination']!=p['destination'] for e,p in zip(json.loads(log2.read_text())['entries'],entries)))
     expect('organize 复制撤销',run(instance,'organize','undo',str(log2)),includes=('已撤销',))
     verify('撤销保留源和第一份副本',all(Path(e['source']).is_file() and Path(e['destination']).is_file() for e in entries))
-    expect('organize 显式移动',run(instance,'organize','apply',str(csvfile),'--move'),includes=('移动 2 个文件',))
+    expect('organize 显式移动',run(instance,'organize','apply',str(csvfile),'--move','--local-only'),includes=('移动 2 个文件',))
     log3=sorted((instance/'trade/原始资料').glob('_归位日志-*.json'))[-1]
     verify('移动后原位置不存在',not list(old.iterdir()))
     expect('organize 移动撤销',run(instance,'organize','undo',str(log3)),includes=('已撤销',))

@@ -15,7 +15,7 @@ MUSE.md → os/muse/MUSE-CORE.md → os/state/SYNC-STATUS.json → os/kernel/fro
 镜像 `SYNC-STATUS.json` 缺 `marked_at` 或超过 26 小时视为过期，价格、交期、认证、起订量、球权一律待核并锁定客户稿、报价与汇报；知识库包按内容漂移（`DRIFT`）判断，不按时间过期。待审达到五件或超过一天只交心跳。
 
 ## 知识库配置
-1. 打包导出：在实例根目录运行 `python3 os/bin/kbpack.py build && python3 os/bin/kbpack.py export --to <目录>`，生成单包 11 件套（11 份知识库文件＋`manifest.json`）与段落锚点清单、总 sha256 指纹及带连续题号 `seq` 的一次性抽查题 `challenges.json`（每题用后作废），将导出文件上传至 Muse 知识库。剩余可用题少于 5 道时，本地 `status` 与 `heartbeat` 会提示重新运行 `kbpack.py export` 导出新题包。
+1. 打包导出：在实例根目录运行 `python3 os/bin/kbpack.py build && python3 os/bin/kbpack.py export --to <目录>`，生成单包 12 件套（12 份知识库文件＋`manifest.json`）与段落锚点清单、总 sha256 指纹及带连续题号 `seq` 的一次性抽查题 `challenges.json`（每题用后作废），将导出文件上传至 Muse 知识库。剩余可用题少于 5 道时，本地 `status` 与 `heartbeat` 会提示重新运行 `kbpack.py export` 导出新题包。
 2. 动态指令置顶指纹：在平台允许修改设置的条件下，把当前包版本与包指纹置顶写入平台动态指令，并在 Soul 顶部声明「当前知识库包指纹与本地正本永远压过平台旧记忆」；平台无法自动清理旧记忆时，由主人定期人工检查清理作废口径替代。
 3. 漂移检查：具备定时与脚本能力时每日运行 `python3 os/bin/kbpack.py status`（配合 `python3 os/bin/muse_setup.py status`）；否则由本地定时巡检、开工核对或人工确认替代。返回 `DRIFT` 或状态为空时立即重建并重传知识库包、更新置顶指纹并回显核对，未恢复 `READY` 前禁止产出客户稿、报价或汇报。
 

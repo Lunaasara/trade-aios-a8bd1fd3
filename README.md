@@ -85,16 +85,20 @@ python3 -B tests/verify_upgrade.py
 
 ## 在 Muse 上装
 
-本地为唯一正本，Muse 为工作副本；没有电脑可使用「试用模式：云端暂为正本」。复制下面这段给 Muse：
+先选有没有电脑。仓库只在约定窗口开放，克隆失败找邀请者重开；没有 GitHub 账号走 [零安装版](docs/ZERO-INSTALL.md)。
 
-> 用 GitHub 连接器克隆我提供的本仓到云电脑，按安装问答生成 answers.json，engines 含 muse；运行 `python3 install/setup.py --answers answers.json --target ~/trade-os`。已有电脑选 `muse_role: cloud-copy`（同步通道 `muse_channel` 必须选 `github` 或 `folder`），否则 `cloud-only`（试用模式可先选 `none`）；`muse_can_read_prices` 默认否。在实例运行 `python3 os/bin/muse_setup.py render`，把生成的 Soul、Memory、动态指令三段全文写进设置，再从设置回显到同名三文件，运行 `python3 os/bin/muse_setup.py status --echo-dir <回显目录>` 核对 hash。按 os/muse/cron.md 建我确认的建议任务并回读任务 ID；缺能力如实报告。完成后跟我说「开始上手」。
+**没有电脑**，复制给 Muse：
 
-给本地引擎（Claude Code / Codex / Gemini / Grok 命令行）：
+> 请按我给你的仓库 README 和 docs/MUSE-INSTALL.md 的无电脑路线安装。只先问我称呼、主营产品、主要市场；其他用安全默认。分别告诉我系统是否装好、三段设置是否已写入并核对一致，做不到就教我贴三段。然后收纳资料、讲真事、确认我的系统地图，第一次对话末尾试一条真询盘。每次产卡或改配置给我可下载资料包。
 
-> 在本仓运行 `python3 install/setup.py --answers answers.json --target ~/trade-os`，问答填写我的真实情况，engines 含本地引擎与 muse，muse_role 为 local。按 docs/MUSE-INSTALL.md 建私有镜像与收件通道，先验证再带我「开始上手」。
+**有电脑**，复制给 Muse 与本地 AI：
 
-完整步骤、三种桥通道、设备回滚、Muse-only 接管与离线模拟边界见 [Muse 安装指南](docs/MUSE-INSTALL.md)。
+> 请按 docs/MUSE-INSTALL.md 的有电脑路线安装，本地为正本，Muse 只交件。帮我配对自己的私有仓或网盘文件夹，先验证一次交件、拉回、确认，再带我开始上手。分别报告系统安装与三段设置核对结果。
+
+无电脑默认：只用 Muse、云端暂为正本、不开回传、不给 Muse 读价目、不开定时、L0＋L2；角色为「外贸业务」，行业从主营产品概括。装好只报「系统装好」，真实设置回读通过才报「三段设置已写入并核对一致」；做不到明确「还差你手动贴 3 段」。[给 Muse 执行的详细版](docs/MUSE-INSTALL.md) 包含全部配置键、手动粘贴步骤与以后收回本地的方法。
+
+个人五段对应、停用技能与叫法写在 `trade/我的系统配置.md`，升级不碰；配置变更须重导出、重传。命令和来源格式见 [个人配置](docs/ADAPT.md)。
 
 自维护命令：`python3 os/bin/health.py`、`python3 os/bin/health.py --fix`、`python3 os/bin/grow.py weekly`、`python3 os/bin/grow.py monthly`。安全修复只改可再生派生物；成长建议仍待主人确认。可选 `schedule.py enable growth` 与 `schedule.py enable prune`，不会随旧三个任务默认启用。
 
-离线真实升级验收可运行 `python3 -B tests/verify_upgrade.py --baseline /path/to/offline-0.2-package`；不提供旧发布包时只执行新装与布局迁移检查，不冒充真实旧版升级。
+离线真实升级验收可运行 `python3 -B tests/verify_upgrade.py --baseline /path/to/offline-0.2-package`；不提供旧发布包时执行新装、布局迁移及个人文件升级保护检查，不冒充真实旧版升级。

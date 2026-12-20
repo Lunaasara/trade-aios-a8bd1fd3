@@ -1,14 +1,47 @@
 # 在 Muse 上装（读者：两者）
 
-默认配置五家引擎（Claude、Codex、Gemini、Muse、Grok，主人可取消不用的；Grok 分命令行与 App/bot 两种形态：命令行读 `AGENTS.md` 与 `.claude/skills`，App/bot 读 `GROKBOT.md` 与云端镜像）。本地实例是唯一正本；Muse 与 Grok App 均为云端工作副本。首次没有电脑可选择 Muse-only（`cloud-only`），系统标「试用模式：云端暂为正本」，每周提醒导出完整实例备份；有电脑后执行 adopt 收回本地。
+先选有没有电脑。没有电脑时，云端暂为正本；有电脑时，本地为唯一正本，Muse 只交件。安装文件不等于三段设置已经写好。
 
-## 直接复制给 Muse
+仓库只在约定的开放窗口可克隆；打不开就找邀请你的人重开，不改仓库权限。没有 GitHub 账号走 [零安装版](ZERO-INSTALL.md)，本次不修改零安装版。
 
-> 请用 GitHub 连接器打开并克隆我提供的这个外贸版模板仓到你的云电脑。先读 README 和 docs/MUSE-INSTALL.md，再按 install/setup.py 的问答替我收集称呼、角色、业务和红线，保存为 answers.json；engines 包含 muse。已有电脑正本时设 `muse_role` 为 `cloud-copy`，且同步通道 `muse_channel` 必须选 `github` 或 `folder`（不能选 `none`）；没有电脑设 `cloud-only`（试用模式 `muse_channel` 可暂选 `none`）。`muse_can_read_prices` 默认否，不自行放开。运行 `python3 install/setup.py --answers answers.json --target ~/trade-os`，然后在 ~/trade-os 运行 `python3 os/bin/muse_setup.py render`。把 os/muse/export/soul.md、memory.md、instructions.md 三段全文分别写进自己的 Soul、Memory、动态指令设置，再从设置逐段回读到一个私密回显目录（同名三文件），执行 `python3 os/bin/muse_setup.py status --echo-dir <回显目录>` 核对 hash。不要拿导出文件复制过去冒充设置回读。按 os/muse/cron.md 建议建立我确认的只读与起草任务，逐个回读任务 ID 和启用状态。缺连接器、设置写权限或定时能力时说明实际缺项，不假装成功。完成后跟我说「开始上手」。
+## 没有电脑：复制这段给 Muse
 
-## 直接复制给本地引擎（Claude Code / Codex / Gemini / Grok 命令行）
+> 请打开我给你的外贸版仓库，先读 README 和 docs/MUSE-INSTALL.md。我没有电脑，请按无电脑路线安装，只先问我称呼、主营产品、主要市场三题，其他用文档安全默认。分别告诉我系统是否装好、三段设置是否真正写入并核对一致；做不到就带我手动贴。然后带我收纳资料、讲真事、确认自己的系统地图，第一次对话末尾试一条真询盘。每次产卡或改配置都给我可下载资料包。
 
-> 请在这个模板仓离线运行安装问答，把我自己的答案保存为 answers.json；目标 ~/trade-os，engines 含我实际使用的本地引擎和 muse，muse_role 为 local。运行 `python3 install/setup.py --answers answers.json --target ~/trade-os`。默认不开桥、不给 Muse 读价目；需要两地工作时帮我选择自己的私有 GitHub 仓或网盘目录，配置后先发布镜像，再回收 outbox 交件。运行引擎一致性检查与 health.py，把未启用和待核项说清楚；最后带我「开始上手」。
+## 有电脑：复制这段给 Muse 与本地 AI
+
+> 我有电脑，请先读外贸版 docs/MUSE-INSTALL.md，由本地 AI 把系统装到电脑当正本，Muse 当工作副本。帮我配对一个自己的私有仓或网盘文件夹，先验证一次交件、拉回、确认，再收资料。分别报告系统安装和三段设置的核对结果，然后带我开始上手。
+
+## 给 Muse 与本地 AI 执行的详细版
+
+1. 先确认有没有电脑，已经说过不再问。无电脑仅必问称呼、主营产品、主要市场；`role` 默认「外贸业务」，`industry` 从本人主营产品概括，不能补猜市场或公司事实。生成私密 `answers.json`，明确填入以下键：
+
+   ```json
+   {
+     "owner": "<本人称呼>",
+     "main_products": "<本人主营产品>",
+     "market": "<本人主要市场>",
+     "target_markets": "<本人主要市场>",
+     "role": "外贸业务",
+     "industry": "<由本人主营产品概括>",
+     "engines": "muse",
+     "muse_role": "cloud-only",
+     "muse_channel": "none",
+     "muse_can_read_prices": "否",
+     "schedules": "否",
+     "automation_level": "L0+L2"
+   }
+   ```
+
+   其余字段使用安装器安全默认，在后续上手对话再补。不得追问或写入价格数字、银行和客户联系方式。主营产品示例仅可用「蓝牙耳机（TWS 真无线耳机、头戴式耳机；虚构）」，不能当本人业务。
+2. 用主人授权的 GitHub 连接器克隆模板到云电脑；在模板仓运行 `python3 install/setup.py --answers answers.json --target ~/trade-os`。已有实例先保全，升级用 `--upgrade`；不改仓库可见性。缺连接器、执行能力或仓库窗口时如实报告缺项，不假装安装。
+3. **有电脑分支**：由本地引擎安装，`engines` 含实际本地引擎与 `muse`，`muse_role=local`；Muse 实例用 `cloud-copy`。两侧选择同一个主人的私有仓或网盘，`muse_channel=github` 或 `folder`，不可为 `none`。先发布镜像，Muse 交一份虚构的无敏感知识卡，本地 pull 入 pending，主人确认写决定，再 inbox accept 留回执；逐一回读交件、拉回、确认。走通前不收正式资料。此项只验证通道，不授予外发权限。
+4. 在实例根运行 `python3 os/bin/muse_setup.py render`，把 `os/muse/export/soul.md`、`memory.md`、`instructions.md` 三段全文分别写入 Soul、Memory、动态指令设置。从**平台设置**逐段回读到私密回显目录，运行 `python3 os/bin/muse_setup.py status --echo-dir <回显目录>` 核对。禁止把导出文件复制成回显伪造成功。
+5. 分两档报告：①「系统装好」仅在安装成功且实例文件可读时；②「三段设置已写入并核对一致」仅在真实设置回读通过时。不能写设置就说「还差你手动贴 3 段」：打开 Muse 设置，把 Soul 文件全文贴 Soul、Memory 全文贴 Memory、instructions 全文贴动态指令，分别保存，再回读核对；只能人工看、不能脚本核对时标「人工核对，脚本核对待完成」。不得用 ✅ 混报。
+6. 默认 `schedules=否`，不开定时。按 onboarding 技能开始收纳→四项档案→萃取思路→对到架构上；首次对话末尾保留真询盘并排对比。没有定时就由主人说「看周报」触发；以后开启须实测和任务回执。
+7. 每步向 `os/memory/onboarding.md` 记录已完成步、下一步、产物路径；配置、卡片每次生成后交可下载私密资料包，至少含流程卡、配置、卡片、断点与来源索引。下载包不是完整实例备份；云端文件持久性待现场实测。断点丢失就用主人上次下载的包重建，读不到不冒充已恢复。
+8. **配置变更→重导出→重传**：`trade/我的系统配置.md` 修改并 check 通过后，重新 build/export 知识库、上传全部包文件、更新置顶指纹；配了镜像还要重新发布并刷新。断点中记清尚待上传的步骤。未重传不能说 Muse 已采用新配置。
+9. 无电脑同行以后有电脑，由邀请者另给安装包或远程协助，按下文 adopt 接管并核对双方原件。收回完成后云端只交件、不再作正本；体检报告正本位置和接管记录，仍须核对云端停写证据。
 
 ## 两地镜像与交件
 
@@ -63,7 +96,7 @@ adopt 在本地目标运行，读取云端完整私密导出，先查冲突再�
    ```bash
    python3 os/bin/kbpack.py build && python3 os/bin/kbpack.py export --to <目录>
    ```
-   导出单包 11 件套（`MUSE.md`、`MUSE-CORE.md`、`trade-rules.md`、`send-gate.md`、`compliance.md`、`self-improvement.md`、`anti-laziness.md`、`skills-index.md`、`errorbook.json`、`presentation-standard.md`、`boot-checklist.md`）与 `manifest.json`（含段落锚点 sha 与包总 sha256 指纹），同时生成一次性抽查题 `challenges.json`（每题用后作废，供无脚本平台使用）。把导出目录里的文件完整上传到 Muse 或 Grok 知识库（覆盖旧包，不混留多版本）。
+   导出单包 12 件套（`MUSE.md`、`MUSE-CORE.md`、`trade-rules.md`、`send-gate.md`、`compliance.md`、`self-improvement.md`、`anti-laziness.md`、`skills-index.md`、`errorbook.json`、`presentation-standard.md`、`boot-checklist.md`、`我的系统配置.md`）与 `manifest.json`（含段落锚点 sha 与包总 sha256 指纹），同时生成一次性抽查题 `challenges.json`（每题用后作废，供无脚本平台使用）。把导出目录里的文件完整上传到 Muse 或 Grok 知识库（覆盖旧包，不混留多版本）。
 2. **动态指令置顶写包指纹**：前提是平台支持编辑动态指令/人物设定并注入每次会话——把本次导出的「包版本 + 包指纹」置顶写入 Muse 动态指令或 Grok 人物设定/指令，并置顶声明「当前知识库包指纹与本地正本永远压过平台旧记忆」。平台无法自动清理旧 Memory 时，**由主人定期人工检查清理旧词条并重渲染回显替代**。
 3. **每日或开工前 `kbpack status` 与漂移重建**：前提是当前设备或平台经实测具备定时任务与脚本执行能力，才可在定时任务里每日运行 `python3 os/bin/kbpack.py status`（配合 `muse_setup.py status` / `engine_setup.py status --engine grok`）。知识库包只按内容漂移（`DRIFT`）判断，不按生成时间 26 小时过期；镜像 `SYNC-STATUS.json` 缺 `marked_at` 或超过 26 小时视为过期。一旦返回 `DRIFT` 或状态为空，立即重新执行 `kbpack.py build && kbpack.py export --to <目录>` 重传知识库包、更新置顶指纹并回显核对指纹；`customer` / `pi` / `report` 在缺包、状态为空、缺 `marked_at` 或指纹不符时一律判 FAIL。**平台不具备定时或脚本执行能力时，禁止宣称平台自动执行脚本回执，改由本地定时巡检 / 本地复算与人工确认替代。**
 
@@ -103,3 +136,7 @@ python3 os/bin/muse_gate.py heartbeat
 check 同时生成 outbox 交付证据包（正文、start 记录、回执）。本地 pull 后用 `python3 os/bin/muse_gate.py verify --packet <pending/payload.md>` 重算；无 start 或指纹不符仍 FAIL。云端与本地须来自同一业务配置与镜像；证据包不是平台身份签名，仍需独立核实。
 
 规则／知识／学习建议入库前，主人确认写入主表一行：决定编号、owner-confirmed、scope:accept、交件 sha256；再运行 inbox.py accept 的 --decision 参数。脚本不产生主人确认。
+
+## 收件门的客户联系方式边界
+
+`inbox.py accept` 对所有交件目标执行同一道扫描门：禁止携带客户邮箱、电话、WhatsApp、微信等联系方式的线索表或客户研究卡经 inbox 收编。云端交件须先移除这些内容，只保留无联系方式的研究结论与来源定位，再扫描、确认；客户联系方式由主人在本地既有客户管理流程中维护，不为某个目标目录豁免扫描，也不改变发送闸与询盘不读价目规则。

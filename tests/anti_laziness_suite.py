@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""读者：两者。云端防偷懒闸口（kbpack 11件套/challenges.json/段落锚点/降级锁稿/重锚作废旧码/呈现机检/套话密度/空状态判漂移）离线回归。"""
+"""读者：两者。云端防偷懒闸口（kbpack 12件套/challenges.json/段落锚点/降级锁稿/重锚作废旧码/呈现机检/套话密度/空状态判漂移）离线回归。"""
 import sys
 import datetime as dt
 import hashlib
@@ -198,7 +198,7 @@ def suite(t, work):
         mstart = json.loads(run('muse_gate', 'start', '--type', mkind).stdout)
         expect_fail_no_receipt(f'缺包被拒({mkind})', mkind, cust_head + concrete_card, mstart['run_id'], ('KBPACK_MANIFEST_MISSING',))
 
-    # 2. kbpack build / status / export：11 件套（含 anti-laziness.md）、challenges.json、段落锚点、改源 DRIFT、超 26h 不过期
+    # 2. kbpack build / status / export：12 件套（含 anti-laziness.md）、challenges.json、段落锚点、改源 DRIFT、超 26h 不过期
     t.expect('kbpack build 构建成功', run('kbpack', 'build'), includes=('BUILT', 'os/muse/kbpack'))
     pack_dir = inst / 'os/muse/kbpack'
     manifest_path = pack_dir / 'manifest.json'
@@ -207,9 +207,9 @@ def suite(t, work):
     expected_pack_files = {
         'MUSE.md', 'MUSE-CORE.md', 'trade-rules.md', 'send-gate.md', 'compliance.md',
         'self-improvement.md', 'anti-laziness.md', 'skills-index.md', 'errorbook.json',
-        'presentation-standard.md', 'boot-checklist.md',
+        'presentation-standard.md', 'boot-checklist.md', '我的系统配置.md',
     }
-    t.verify('kbpack 11 件套及段落锚点齐全', expected_pack_files <= set(kb_manifest.get('files', {})) and all((pack_dir / f).is_file() for f in expected_pack_files) and bool(kb_manifest.get('anchors')))
+    t.verify('kbpack 12 件套及段落锚点齐全', expected_pack_files <= set(kb_manifest.get('files', {})) and all((pack_dir / f).is_file() for f in expected_pack_files) and bool(kb_manifest.get('anchors')))
     skills_idx = (pack_dir / 'skills-index.md').read_text(encoding='utf-8')
     t.verify('kbpack 技能索引只列目录不夹带正文', 'ft-chat-reply' in skills_idx and '第四反射' not in skills_idx and '## 输出格式' not in skills_idx)
     t.expect('kbpack status 就绪', run('kbpack', 'status'), includes=('"status": "READY"',))
@@ -1406,25 +1406,23 @@ def suite(t, work):
     short_challenges = _read_json(export_dir3 / 'challenges.json')['challenges']
 
     def _locate_quote_by_hint(skill_path, hint, mode=None):
-        raw = skill_path.read_text(encoding='utf-8').replace('\r\n', '\n')
-        prose = raw.split('\n---\n', 1)[1] if raw.startswith('---\n') and '\n---\n' in raw else raw
-        body_lines = []
-        for line in prose.splitlines():
-            st = line.strip()
-            if not st or re.match(r'^#{1,6}(?:\s|$)', st) or st.startswith(('>', '|', '```', '~~~')):
-                continue
-            s = re.sub(r'^(?:[-*+]\s+|\d{1,3}(?:\.\s+|[)）]\s*|、\s*))', '', st)
-            if mode == 'when_to_use':
-                s = re.sub(r'^\*{0,2}(?:什么时候用|用)\*{0,2}(?:[（(][^）)]*[）)])?\s*[:：]\s*', '', s).strip()
-            body_lines.append(s)
-            pos = s.find(hint)
-            if pos != -1:
-                return re.sub(r'\s+', ' ', s[pos:]).strip()[:20].strip()
-        norm_all = re.sub(r'\s+', ' ', ' '.join(body_lines))
-        pos = norm_all.find(hint)
-        if pos != -1:
-            return norm_all[pos:].strip()[:20].strip()
+        raw = skill_path.read_text(encoding='utf-8')
+        # 按独立解析出的句子边界匹配，不从整行中间截断；随机抽到任何一句均可复现。
+        matches = [sentence for sentence in _extract_skill_sentences(raw) if sentence.startswith(hint)]
+        quotes = {re.sub(r'\s+', ' ', sentence).strip()[:20].strip() for sentence in matches}
+        if len(quotes) == 1:
+            return quotes.pop()
         raise AssertionError(f'未按前6字提示 {hint!r} 定位到 {skill_path}')
+
+    # 仅测试抽句使用固定种子；不改生产运行号、验证码或随机源。
+    seeded = subprocess.run([sys.executable, '-B', '-c',
+        "import json,random,sys;sys.path.insert(0,'os/bin');import kbpack;"
+        "raw=open('os/skills/ft-chat-reply/SKILL.md').read();rng=random.Random(20261219);"
+        "print(json.dumps([kbpack._build_skill_challenge_entry('ft-chat-reply',raw,rng=rng) for _ in range(100)]))"],
+        cwd=inst,capture_output=True,text=True,timeout=60)
+    seeded_rows = json.loads(seeded.stdout) if seeded.returncode == 0 else []
+    seeded_quotes = [_locate_quote_by_hint(inst/'os/skills/ft-chat-reply/SKILL.md', row['hint'], row.get('mode')) for row in seeded_rows]
+    t.verify('固定种子百次抽句均唯一定位且句界稳定',len(seeded_quotes)==100 and all(seeded_quotes),seeded.stderr)
 
     t.verify(
         '短技能与普通技能抽查题均直接含目标技能名与唯一定位提示（6–20 字）',

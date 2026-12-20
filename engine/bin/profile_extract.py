@@ -16,11 +16,12 @@ PATTERNS = {
 
 
 def extract():
-    folders = ['trade/原始资料', 'trade/company-profile/产品资料', 'trade/outputs/quotes']
+    folders = ['trade/原始资料', 'trade/company-profile/产品资料']
+    from adapt_config import scan_path, scan_text
     rows, seen, skipped = [], set(), []
     def emit(label, value, path, number):
         value = str(value).strip().replace('|', '\\|').replace('\n', ' ')
-        if value:
+        if value and not scan_text(value) and not scan_text(str(path.relative_to(ROOT))):
             rows.append(f'| {label} | {value} | {path.relative_to(ROOT)}:{number} | 待确认 |')
     aliases = {'model':'型号', '型号':'型号', '型号/配置':'型号', '品名':'品名', '产品名称':'品名', 'product name':'品名',
                'moq':'起订量', '起订量':'起订量', '交期':'交期', 'lead time':'交期'}
@@ -42,6 +43,14 @@ def extract():
             if not p.is_file() or p.is_symlink() or any(q.is_symlink() for q in p.parents): continue
             if p in seen or any(x.startswith('_') for x in p.relative_to(ROOT / folder).parts): continue
             seen.add(p)
+            if scan_path(p):
+                label = str(p.relative_to(ROOT))
+                if scan_text(label):
+                    label = '一份资料（文件名含敏感写法）'
+                notice = label + '：扫描未通过或未读取，未提炼；请遮挡并转文字后重交'
+                skipped.append(notice)
+                print(notice)
+                continue
             text, tables, warning = read_document(p)
             if warning:
                 skipped.append(str(p.relative_to(ROOT)) + '：' + warning)

@@ -1,6 +1,6 @@
 # 技能与工具总览
 
-**结论：这套系统一共有 47 个技能和 40 个后台小工具，覆盖外贸从找客户到复购的全流程。**
+**结论：这套系统一共有 47 个技能和 41 个后台小工具，覆盖外贸从找客户到复购的全流程。**
 
 你不需要背技能名字。平时在对话里用大白话吩咐，系统总入口会自动派最合适的技能干活。
 
@@ -123,7 +123,7 @@
 | `morning_brief.py` | 每日早报与超时扫描：每天跑 `python3 os/bin/morning_brief.py`，列出今天该跟谁、到期跟进提醒的询盘和即将到期的承诺 |
 | `drive_guard.py` | 按已配置登记表辅助保护资料母版；未配置或未验证权限时不保证云端保护效果 |
 | `correction.py` | 纠正卡检索：写客户消息或改稿前先跑 `python3 os/bin/kb_lookup.py "<场景词>" --layer feedback --evidence -n 3`，找出你以前定下的同类型规矩并照着做 |
-| `kbpack.py` | 云端知识库打包与漂移校验：运行 `python3 os/bin/kbpack.py build`、`status`、`export --to <目录>` 生成 10 件套单包（含段落锚点与 `manifest.json`）及整包指纹 |
+| `kbpack.py` | 云端知识库打包与漂移校验：运行 `python3 os/bin/kbpack.py build`、`status`、`export --to <目录>` 生成 12 件套单包（含个人配置与段落锚点，另附 `manifest.json`）及整包指纹 |
 
 ---
 
@@ -177,3 +177,5 @@ PI JSON 示例（纯虚构，必须另有对应已批价目行；配置须与价
 
 ## 本轮补强工具
 客户总表：customer export/import/sync；SDR：registry list/add/update/gate/queue/stats；节奏：cadence_check；监控：watch plan/record；落地适配：crm_adapter；工作簿：workbook_qa；五引擎：engine_setup/engine_gate/cloud_bridge/engine_status；跨引擎契约：adapt plan/verify/record/score。
+
+`trade/我的系统配置.md`：你的阶段对应、停用技能和叫法；由 `adapt_config.py` 校验、生成文字地图、追加候选及扫描敏感资料。升级不碰个人配置。

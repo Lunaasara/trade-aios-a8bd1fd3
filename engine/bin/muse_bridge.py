@@ -17,7 +17,7 @@ from trade_common import main_guard, digest
 
 ALLOWED = ('os/kernel/', 'os/skills/', 'os/profile/', 'os/bin/', 'os/muse/', 'os/grok/', 'os/adapt/', 'os/memory/feedback/',
            'trade/knowledge/', 'trade/company-profile/')
-EXACT = ('os/memory/profile.md', 'trade/流程卡.md', 'os/state/主表.md', 'VERSION', 'MUSE.md', 'GROKBOT.md', 'AGENTS.md', 'CLAUDE.md', 'GEMINI.md', 'os/memory/engine-capabilities.md')
+EXACT = ('os/memory/profile.md', 'trade/流程卡.md', 'trade/我的系统配置.md', 'os/state/主表.md', 'VERSION', 'MUSE.md', 'GROKBOT.md', 'AGENTS.md', 'CLAUDE.md', 'GEMINI.md', 'os/memory/engine-capabilities.md')
 SENSITIVE = re.compile(r'(?i)(secret|credential|password|token|\.env|\.pem|\.key|id_rsa|price|pricing|成本|底价|价目)')
 SECRET = re.compile(
     r'-----BEGIN (?:[A-Z0-9 -]+ )?PRIVATE KEY-----'
@@ -109,6 +109,8 @@ def publish(remote):
     state=sync_status()
     if state.get('authority')=='cloud-copy': raise ValueError('工作副本不能发布正本')
     prices=str(answers().get('muse_can_read_prices','否')).lower() in ('是','yes','true')
+    from adapt_config import CONFIG, export_config
+    config_body = export_config(ROOT).encode('utf-8')
     files={}
     for p in sorted(ROOT.rglob('*')):
         rel=p.relative_to(ROOT).as_posix()
@@ -116,6 +118,8 @@ def publish(remote):
             p=inside(p); data=p.read_bytes()
             # 代码和错题本包含检测样例；仅对资料正文扫描凭证，文件名在所有层都过滤。
             if not rel.startswith(('os/bin/','os/muse/errorbook')) and SECRET.search(data.decode('utf-8',errors='replace')): raise ValueError('疑似凭证，拒绝导出：'+rel)
+            if rel == 'trade/我的系统配置.md':
+                data = config_body  # 敏感仍阻断；只有结构失效时使用安全占位。
             files[rel]=base64.b64encode(data).decode()
     moment=now()
     manifest={'schema':1,'marked_at':moment,'files':files,'hashes':{k:sha(base64.b64decode(v)) for k,v in files.items()},'prices':prices}
@@ -173,6 +177,11 @@ def refresh(remote):
         if not permitted(rel,own_prices): raise ValueError('镜像越界：'+rel)
         data=base64.b64decode(value,validate=True)
         if sha(data)!=mirror['hashes'].get(rel): raise ValueError('镜像 hash 不符')
+        if rel == 'trade/我的系统配置.md':
+            from adapt_config import parse_config, INVALID_CONFIG
+            body = data.decode('utf-8')
+            if body != INVALID_CONFIG:
+                parse_config(body)  # 入站敏感/恶意 JSON 硬拦；仅接收固定失效占位。
         values[inside(rel)]=data
     old=read_json(STATE/'muse-mirror-files.json').get('files',{})
     retired=[]

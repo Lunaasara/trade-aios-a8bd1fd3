@@ -31,6 +31,9 @@ def main():
             print('全新安装知识检索：' + query)
             print(result.stdout, end='')
             t.expect('真实知识命中 ' + query, result, includes=('路径：trade/knowledge/',))
+        import adapt_config_suite
+        personal=work/'personal';personal.mkdir()
+        adapt_config_suite.upgrade_suite(t,personal)
         v02_suite.migration_suite(t,work)
         import v03_suite
         v3work=work/"v03";v3work.mkdir()

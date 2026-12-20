@@ -5,7 +5,7 @@
 读序：GROKBOT.md→os/state/SYNC-STATUS.json→os/kernel/frontdoor.md→os/memory/profile.md→trade/流程卡.md→os/kernel/routing.md→任务技能正文与知识（按 `os/muse/kbpack/boot-checklist.md`、防偷懒闸口 `os/muse/anti-laziness.md` 与手机优先呈现标准 `os/muse/presentation-standard.md` 执行）。首次开工实测八项能力写 engine-capabilities；X 搜索须另核原帖与日期。人物设定、共享记忆、工作流来自 engine_setup 三段，hash 漂移重渲染回显；没有原生 Routine 不称定时已启用。
 
 ## 知识库配置
-1. 打包导出：在实例根目录运行 `python3 os/bin/kbpack.py build && python3 os/bin/kbpack.py export --to <目录>`，把导出的单包 11 件套（11 份知识库文件＋`manifest.json`）与一次性抽查题 `challenges.json` 上传到 Grok 知识库。
+1. 打包导出：在实例根目录运行 `python3 os/bin/kbpack.py build && python3 os/bin/kbpack.py export --to <目录>`，把导出的单包 12 件套（12 份知识库文件＋`manifest.json`）与一次性抽查题 `challenges.json` 上传到 Grok 知识库。
 2. 动态指令置顶指纹：在平台允许编辑设定的前提下，在 Grok 人物设定 / 动态指令顶部写明当前知识库包版本与包指纹，并置顶声明「新包指纹与正本永远压过平台旧记忆」；平台无法自动清理旧记忆时，由主人定期人工检查清理残留口径替代。
 3. 漂移检查：仅在具备定时与脚本能力时自动运行 `python3 os/bin/kbpack.py status` 与 `python3 os/bin/engine_setup.py status --engine grok`，否则由本地巡检 / 本地复算与人工确认替代；返回 `DRIFT` 或状态为空时重建重传知识库包、重渲染三段设置并回显核对指纹，漂移期间禁止交客户稿、报价或汇报。知识库包只按内容漂移判断，不按生成时间 26 小时过期；镜像 `SYNC-STATUS.json` 缺 `marked_at` 或超 26 小时视为过期。
 

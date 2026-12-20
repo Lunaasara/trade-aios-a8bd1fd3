@@ -77,7 +77,7 @@ def suite(t, instance):
     has_xlsx = importlib.util.find_spec('openpyxl') is not None
     has_pypdf = importlib.util.find_spec('pypdf') is not None
     has_poppler = shutil.which('pdftotext') is not None
-    t.verify('PDF 实际读取或准确提示依赖', 'PDF-42' in draft if has_poppler or has_pypdf else 'pip install pypdf' in result.stdout)
+    t.verify('PDF 未过完整扫描不进入档案且明示', 'PDF-42' not in draft and 'b.pdf' in result.stdout and '未读取' in result.stdout)
     t.verify('XLSX 实际读取或准确提示依赖', 'XLSX-43' in draft if has_xlsx else 'pip install openpyxl' in result.stdout)
     if has_xlsx:
         t.verify('XLSX 竖式键值表可抽取', '| 型号 | VXLSX-46 |' in draft)

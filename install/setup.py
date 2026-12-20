@@ -138,11 +138,15 @@ def _onboarding_seed(data: dict) -> str:
         lines += ["## 外贸版第一天与第七天", "",
                   "- 先说「开始上手」，用 intake 整理旧文件夹，保留原件。",
                   "- 补公司档案最低四项：产品、型号、起订量、交期区间；来源和确认状态逐项记录。",
+                  "- 四项档案后萃取思路（10 份遮价往来只取口吻节奏；真事必答两件、选答三件），再对到架构上。",
+                  "- 配置候选与生效分开；每步记录已完成步、下一步、产物路径；配置变更后重导出、重传。",
                   "- 用一条真实询盘试 ft-inquiry-conversion，把原回复与 AI 草稿并排比较；本人发送后才记真实触点。",
                   "- 每天早报只列待回询盘、到期承诺、下一步；没有定时能力就开工时生成。",
                   "- 第 7 天看首响时间与纠正卡；没有发送时间或样本时标未验证，不编成效。",
                   "- 业务事实以自己的 trade/company-profile/ 与原件为准，不继承任何示例数字。", ""]
     lines += ["## 个人区变更记录", "",
+              "已完成步：安装播种，尚未完成上手。下一步：首次或换引擎能力实测。产物路径：trade/我的系统配置.md。",
+              "断点文件丢失时用上次下载的资料包重建，不凭记忆声称已完成。",
               "（主人改个人区时，AI 在这里留一行：改了什么、何时。冲突核对结果也记这里。）", ""]
     return "\n".join(lines)
 
@@ -620,6 +624,7 @@ flowchart TD
 | `trade/outputs/` | 报价、PI、合同草稿及看板 |
 | `trade/原始资料/` | 原件、归位建议和操作日志 |
 | `trade/流程卡.md` | 产品、市场、渠道、付款、样品、团队与阶段 |
+| `trade/我的系统配置.md` | 你的五段对应、停用技能、叫法与确认来源；升级不碰 |
 
 全部业务资料、状态和本地设置做私密备份。模板 engine/ 只在安装包，实例由 os/ 与 trade/ 承接；不设个人舱、不再生成多部门。
 """
@@ -765,6 +770,27 @@ class Writer:
         """待合并清单：把全目录现存的 .new 登记成账本，别让它们躺在角落里无人知道。
         安全类＝os/kernel/ 下的规则文件：这类不合并，官方安全修复就永远不会生效。"""
         jpath = self.target / self.PENDING_JSON
+        mpath = self.target / self.PENDING_MD
+        previous_md = mpath.read_text(encoding='utf-8') if mpath.exists() else ''
+        flow_conflict = getattr(self, 'flow_reconfigure_conflict', False) or '- [ ] 【重配核对】' in previous_md
+        if flow_conflict:
+            try:
+                answers = json.loads((self.target / 'os/answers.json').read_text(encoding='utf-8'))
+                current = (self.target / 'trade/流程卡.md').read_text(encoding='utf-8')
+                # 只核对安装问答对应的行；主人另加的备注不构成配置分叉。
+                def flow_fields(text):
+                    fields = []
+                    for line in text.splitlines():
+                        match = re.match(r'^\s*-\s*([^:：]+?)\s*[:：]\s*(.*?)\s*$', line)
+                        if match:
+                            fields.append((match[1].strip(), match[2].strip()))
+                    return fields
+                expected_fields = flow_fields(flow_text(answers))
+                current_fields = flow_fields(current)
+                flow_conflict = any([v for k, v in current_fields if k == key] != [value]
+                                    for key, value in expected_fields)
+            except (OSError, ValueError, KeyError, TypeError):
+                flow_conflict = True
         prev = {}
         previous_files = set()
         if jpath.exists():
@@ -822,8 +848,10 @@ class Writer:
             lines.append("")
             for e in entries:
                 lines.append(f"- {'【安全类】' if e['security'] else '【普通】'}{e['file']} → 新版在 {e['new_file']}（自 {e['first_seen']} 起待合并）")
-        else:
+        elif not flow_conflict:
             lines.append("现在没有待合并的更新，全部文件都是最新版。")
+        if flow_conflict:
+            lines.extend(['', '- [ ] 【重配核对】trade/流程卡.md 已保留；os/answers.json 已按本次回答更新，两者尚未核对一致。请主人确认后手工对齐，再重跑升级刷新清单；不生成个人文件 .new。'])
         (self.target / self.PENDING_MD).write_text("\n".join(lines) + "\n", encoding="utf-8")
         if entries:
             print(f"  待合并更新 {len(entries)} 份（其中安全类 {nsec} 份），已登记在 {self.PENDING_MD}——安全类不合并，修复不会生效，请尽快说一句「合并更新」逐份处理。")
@@ -918,7 +946,7 @@ def migrate_02(target, data):
     print('已迁移旧目录（复制、不删除）：os/state/migration-0.2.md')
 
 
-def install(data: dict, target: Path):
+def install(data: dict, target: Path, reconfigure=False, original=None):
     target.mkdir(parents=True, exist_ok=True)
     for base in (target / "os", target / "trade"):
         if base.is_symlink():
@@ -929,13 +957,13 @@ def install(data: dict, target: Path):
     migrate_02(target, data)
     w = Writer(target)
     try:
-        _install(data, target, w)
+        _install(data, target, w, reconfigure, original)
     finally:
         # 即使中途出错，也记下已经写出的文件，之后加 --upgrade 重跑即可接着装
         w.close()
 
 
-def _install(data: dict, target: Path, w: "Writer"):
+def _install(data: dict, target: Path, w: "Writer", reconfigure=False, original=None):
     osdir = target / "os"
     ctx_base = build_ctx(data, "")
 
@@ -1167,26 +1195,30 @@ def _install(data: dict, target: Path, w: "Writer"):
     if not (target/'trade/clients/客户总表.xlsx').exists():
         subprocess.run([sys.executable,'-B',str(osdir/'bin/customer.py'),'export'],check=True)
     w.tree(TEMPLATE_ROOT/'docs', target/'docs')
-    flow = target / "trade/流程卡.md"
-    rel = str(flow.relative_to(target))
-    # 旧版没有登记流程卡哈希，仅逐字匹配旧回答生成物才承认为未修改。
-    previous = target / "os/answers.json"
-    if flow.exists() and rel not in w.old and previous.exists():
-        old_data = json.loads(previous.read_text(encoding="utf-8"))
-        try:
-            baseline = flow_text(old_data).encode("utf-8")
-        except KeyError:
-            baseline = None
-        if baseline is not None and flow.read_bytes() == baseline:
-            w.old[rel] = _sha(baseline)
-    desired = flow_text(data)
-    w.text(flow, desired)
-    if any(name == rel for name, _ in w.kept):
-        import difflib
-        print("  流程卡配置差异（正文保留，请合并待合并稿）：")
-        print("".join(difflib.unified_diff(
-            flow.read_text(encoding="utf-8").splitlines(keepends=True),
-            desired.splitlines(keepends=True), fromfile=rel, tofile=rel + ".new")), end="")
+    # 外贸舱的两份个人文件只补缺，不登记受管哈希，不生成 .new。
+    # 旧版本曾登记流程卡：迁出账本，但已有正文和历史待合并稿都保留。
+    for rel, content in (
+        ("trade/流程卡.md", flow_text(data)),
+        ("trade/我的系统配置.md", (ENGINE / "templates/adapt-config.md.tmpl").read_text(encoding="utf-8")),
+    ):
+        owned = target / rel
+        if not owned.exists() and not owned.is_symlink():
+            owned.parent.mkdir(parents=True, exist_ok=True)
+            with owned.open("x", encoding="utf-8") as stream:
+                stream.write(content)
+        elif rel == "trade/流程卡.md" and reconfigure:
+            try:
+                old_content = flow_text(original).encode('utf-8') if original is not None else None
+            except KeyError:
+                old_content = None
+            if not owned.is_symlink() and old_content is not None and owned.read_bytes() == old_content:
+                if owned.read_bytes() != content.encode('utf-8'):
+                    owned.write_text(content, encoding='utf-8')
+                    print('  流程卡未手改，已按本次回答刷新')
+            else:
+                w.flow_reconfigure_conflict = True
+                print('  流程卡已手改或缺旧回答，保留原样；请核对新回答与流程，不生成 .new')
+        w.new.pop(rel, None)
     # 5b. 按常做的工作生成技能草稿（名字用 task-1… 以符合开放标准的命名规则）
     skel = (ENGINE / "skills" / "_skeleton" / "SKILL.md").read_text(encoding="utf-8")
     for i, task in enumerate(_tasks(data), 1):
@@ -1430,7 +1462,7 @@ def main(argv=None) -> int:
         sys.exit(f"{target} 里已经装过；要重跑或升级请加 --upgrade（只更新你没改过的文件）")
     print(f"== 安装到 {target}（模板 {VERSION}）==")
     try:
-        install(data, target)
+        install(data, target, reconfigure=a.reconfigure, original=original)
     except Exception as e:  # 已写出的文件已记下，修正后加 --upgrade 重跑即可接着装
         sys.exit(f"安装中途出错：{e}\n修正问题后，加 --upgrade 重跑同一条命令即可接着装。")
     for d, s in _renamed_depts(data):

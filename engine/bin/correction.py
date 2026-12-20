@@ -88,6 +88,11 @@ def cmd_add(a: argparse.Namespace) -> int:
     if not (a.tag or "").strip() or len((a.tag or "").strip()) < 2:
         print("拒绝：--tag 任务类型标签必填且至少 2 个字（取回靠它，空标签等于没记）。", file=sys.stderr)
         return 2
+    from adapt_config import scan_text
+    for key, label in FIELDS:
+        if scan_text(getattr(a, key) or ''):
+            print('拒绝写入：' + label + '含敏感写法，请遮挡后重交。', file=sys.stderr)
+            return 3
     if a.confirmed:
         # confirmed 只能在交互终端里由人打出确认语：非交互（管道/脚本）调用自带此旗
         # 一律拒绝；交互时须打出「主人确认」四字，顺手一个 y 不算。这道门防的是顺手

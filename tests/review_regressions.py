@@ -23,29 +23,22 @@ def flow_suite(t, work):
     t.expect('流程卡回归安装', install())
     flow = instance / 'trade/流程卡.md'
     ledger = instance / 'os/.installed-hashes.json'
-    t.verify('新装流程卡登记升级哈希', 'trade/流程卡.md' in json.loads(ledger.read_text()))
-    # 复现旧发布版：流程卡存在但不在升级账本中。
-    hashes = json.loads(ledger.read_text()); hashes.pop('trade/流程卡.md')
-    ledger.write_text(json.dumps(hashes))
-    answers.update(main_products='虚构纺织品', channels='展会', deal_stages='询盘→打样→大货')
-    t.expect('旧版未改流程卡重配', install('--upgrade', '--reconfigure'))
-    t.verify('旧版流程卡同步产品渠道阶段', all(x in flow.read_text() for x in ('虚构纺织品', '展会', '询盘→打样→大货')))
-    t.verify('未改卡不生成待合并稿', not flow.with_suffix('.md.new').exists())
-    answers.update(main_products='虚构面料', channels='独立站')
-    t.expect('受管未改流程卡再次重配', install('--upgrade', '--reconfigure'))
-    t.verify('受管卡随配置刷新', '虚构面料' in flow.read_text() and '独立站' in flow.read_text())
-    original = flow.read_text() + '\n主人补充：样品须单独确认。\n'
+    t.verify('新装流程卡不登记升级哈希', 'trade/流程卡.md' not in json.loads(ledger.read_text()))
+    before_plain = flow.read_text()
+    answers.update(deal_stages='找线索→接需求→核方案→执行→老客')
+    t.expect('未手改流程卡显式重配刷新', install('--upgrade', '--reconfigure'))
+    t.verify('未手改流程卡含新阶段且无 new', '找线索→接需求→核方案→执行→老客' in flow.read_text() and not list(flow.parent.glob('流程卡.md*.new')))
+    original = flow.read_text() + '\n主人补充：蓝牙耳机样品须单独确认（虚构）。\n'
     flow.write_text(original)
-    # 同时覆盖旧版人工改稿无哈希的保守分支。
-    hashes = json.loads(ledger.read_text()); hashes.pop('trade/流程卡.md')
+    hashes = json.loads(ledger.read_text()); hashes['trade/流程卡.md'] = 'legacy'
     ledger.write_text(json.dumps(hashes))
-    answers.update(main_products='虚构服装', channels='展会复访', deal_stages='筛选→确认→成交')
-    result = install('--upgrade', '--reconfigure')
-    t.expect('人工改卡重配报告真实差异', result, includes=('流程卡配置差异', '-- 主营产品：虚构面料', '+- 主营产品：虚构服装', '流程卡.md.new'))
-    side = flow.with_suffix('.md.new')
-    t.verify('人工正文保留且新版完整', flow.read_text() == original and all(x in side.read_text() for x in ('虚构服装', '展会复访', '筛选→确认→成交')))
-    t.expect('未合并重跑仍保留人工卡', install('--upgrade'))
-    t.verify('重跑不重复生成相同待合并稿', flow.read_text() == original and len(list(flow.parent.glob('流程卡.md*.new'))) == 1)
+    answers.update(main_products='蓝牙耳机（虚构）', channels='展会', deal_stages='找线索→接需求→核方案→执行→老客')
+    t.expect('旧受管流程卡重配保留', install('--upgrade', '--reconfigure'))
+    t.verify('流程卡正文不随重新问答改动', flow.read_text() == original)
+    t.verify('流程卡不生成待合并稿', not list(flow.parent.glob('流程卡.md*.new')))
+    t.verify('旧流程卡迁出受管账本', 'trade/流程卡.md' not in json.loads(ledger.read_text()))
+    t.expect('重跑继续保留人工卡', install('--upgrade'))
+    t.verify('重跑不生成待合并稿', flow.read_text() == original and not list(flow.parent.glob('流程卡.md*.new')))
 
 
 def inbox_suite(t, instance):

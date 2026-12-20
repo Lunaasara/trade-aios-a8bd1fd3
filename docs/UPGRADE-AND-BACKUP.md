@@ -15,3 +15,8 @@ python3 install/setup.py --target ~/my-trade-os --upgrade
 前门根文件是衍生入口，重新生成前将旧内容保全到 os/state/engine-backups/。若需长期改规则，改 os/kernel/frontdoor.md 或覆盖层；运行 sync_engines generate 后再 check。技能复制/链接模式沿用指纹清单，遇到未归并的副本改动会停手。
 
 升级后运行 `python3 os/bin/sync_engines.py check` 与 `python3 os/tests/selfcheck.py`；检查迁移清单和 .new，实际打开业务原件再确认。回退可使用升级前完整备份；不要把旧路径与新路径同时当活跃主表。
+
+
+`trade/流程卡.md` 与 `trade/我的系统配置.md` 归主人所有；普通升级只补缺，不覆盖、不新增 `.new`；显式重新问答仅刷新与旧回答生成正文逐字节相同的流程卡，手改过的保留并提示，配置永不覆盖。请随外贸舱一起私密备份；已存在的旧待合并稿不自动删除。
+
+每次修改 `trade/流程卡.md` 或 `trade/我的系统配置.md` 后，请将这两份文件一起放入私密备份；升级前再次核对备份可读。
