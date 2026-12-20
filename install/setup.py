@@ -1108,6 +1108,8 @@ def _install(data: dict, target: Path, w: "Writer", reconfigure=False, original=
     # 实例根落一份 VERSION（红队 P3-1）：内核索引说「版本以仓根 VERSION 文件为准」，
     # 实例里就得真有这份文件，不许让 AI 在实例里找版本扑空。
     w.text(target / "VERSION", VERSION + "\n")
+    # 作者署名与使用许可随实例分发，升级时同步官方版本。
+    w.text(target / "LICENSE", (TEMPLATE_ROOT / "LICENSE").read_text(encoding="utf-8"))
     caps = ["| 引擎 | 生图 | 视频 | 浏览器 | 定时任务 | 子代理 | 本机文件 | 连接器 | 本地脚本 | 状态 |", "|---|---|---|---|---|---|---|---|---|---|"]
     caps += [f"| {e} | 未实测 | 未实测 | 未实测 | 未实测 | 未实测 | 未实测 | 未实测 | 未实测 | 未实测 |" for e in data["engines_list"]]
     capf = osdir / "memory" / "engine-capabilities.md"
@@ -1492,6 +1494,7 @@ def main(argv=None) -> int:
         print("外贸版第一天：①说「开始上手」；②用 intake 整理旧文件夹；③补公司档案最低四项：产品、型号、起订量、交期区间；④拿一条真询盘试 ft-inquiry-conversion。")
         print("预置纠正种子已安装；主人的新纠正另记卡，不把种子冒充个人历史。")
         print("一周复盘的日期不按装机日算：上手第 6 步会把「一周复盘日期」写进 os/memory/onboarding.md；没有定时能力时，可按该日期设置本人日历提醒。没有定时任务的 AI 不会主动提醒你，复盘靠开工播报带出，或你想起来时说一句「上手复盘」。")
+    print("本系统作者 Sharon，版权所有；仅限获得作者分享的本人自用，禁止转售、用于售卖课程或二次分发（详见 LICENSE）。")
     print("系统自检放在 os/tests/：升级后或改完规矩，跟 AI 说一句「跑一次健康自检」就行（它会跑 os/tests/selfcheck.py 把结果念给你听）；里面还有 5 个注入自测场景，每月挑一个发给它，验它会不会被外面的话带偏。")
     print("备份提醒：请将整个实例目录私密备份到加密盘或私有网盘，包含 trade/company-profile/、trade/clients/、os/memory/、os/local/、os/answers.json、两份隐藏账本、os/state/主表.md、trade/campaigns/、trade/原始资料/ 及 trade/outputs/。Git 默认忽略核心私密目录，不是完整备份；外部 price_file 价目另备份；恢复按安装包中的 docs/UPGRADE-AND-BACKUP.md 逐项核对。")
     print("还有一本账也要一起备份：os/.installed-hashes.json（升级账本）和 os/pending-merges.json/.md（待合并清单）。账本在，升级才分得清哪些文件是你改过的、最省事；万一丢了也不怕，重跑安装会走账本重建（现有文件全按你的版本保留、官方新版另存 .new，缺的照常补），只是每份都要逐份对比合并，多花功夫。")
