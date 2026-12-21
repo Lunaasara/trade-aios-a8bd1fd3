@@ -7,6 +7,7 @@ import hashlib
 import io
 import json
 import re
+import sys
 from pathlib import Path
 from urllib.parse import urlsplit
 import customer as c
@@ -43,14 +44,30 @@ def key(row):
     domain = urlsplit(site if '://' in site else '//'+site).hostname or site
     return row.get('account_name','').strip().casefold()+'|'+domain.removeprefix('www.')
 
-def headers(fields): return [label+' '+name for label,name in fields]
+def headers(fields): return [label+' '+name if label != name else name for label,name in fields]
 
-def mapping(fields=FIELDS):
+def export_fields(rows, fields):
+    """未映射列保持原表头和顺序；标准字段仍用既有双语表头。"""
+    result = list(fields); known = {name for _, name in result}
+    for row in rows:
+        for name in row:
+            if name not in known:
+                result.append((name, name)); known.add(name)
+    return result
+
+def mapping(fields=FIELDS, include_adapt=True):
     result = {alias:key for label,key in fields for alias in (label,key,label+' '+key)}
     p = ROOT / 'trade/clients/字段映射.csv'
     if p.exists():
-        for r in csv.DictReader(p.open(encoding='utf-8-sig')):
-            if r.get('表头') and r.get('英文键'): result[r['表头']] = r['英文键']
+        with p.open(encoding='utf-8-sig') as stream:
+            for r in csv.DictReader(stream):
+                if r.get('表头') and r.get('英文键'): result[r['表头']] = r['英文键']
+    if include_adapt:
+        from adapt_config import data_mappings
+        try:
+            result.update(data_mappings(ROOT)['fields'])
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            print('黄色提示：自适配映射配置损坏，回退已有基础字段映射；请核对配置：' + str(exc), file=sys.stderr)
     return result
 
 def read_rows(path, fields=FIELDS, aliases=None, sheet=None):
@@ -65,32 +82,69 @@ def read_rows(path, fields=FIELDS, aliases=None, sheet=None):
             values = list(ws.values)
         finally: wb.close()
         if not values: return []
-        raw = [dict(zip(values[0],r)) for r in values[1:]]
+        columns = [str(k) if k is not None else None for k in values[0]]
+        raw = [dict(zip(columns,r)) for r in values[1:]]
     else:
-        with path.open(encoding='utf-8-sig',newline='') as f: raw = list(csv.DictReader(f))
+        with path.open(encoding='utf-8-sig',newline='') as f:
+            reader = csv.DictReader(f); columns = reader.fieldnames or []; raw = list(reader)
+        # Export escapes spreadsheet formulas; a hash-bound sidecar restores exact values.
+        metadata = path.with_suffix(path.suffix + '.roundtrip.json')
+        if metadata.exists():
+            saved = json.loads(metadata.read_text(encoding='utf-8'))
+            if saved.get('sha256') == hashlib.sha256(path.read_bytes()).hexdigest():
+                for item in saved.get('escaped', []):
+                    raw[item['row']][item['column']] = item['value']
     maps = mapping(fields); maps.update(aliases or {})
-    return [{maps.get(str(k),str(k)): (v.isoformat()[:10] if isinstance(v,(dt.datetime,dt.date)) else str(v) if v is not None else '')
+    canonical = [maps.get(k, k) for k in columns if k is not None]
+    if len(canonical) != len(set(canonical)):
+        raise ValueError('多个表头指向同一字段，停止导入防止丢列；请主人确认对应关系')
+    return [{maps.get(str(k),str(k)): (v.isoformat()[:10] if isinstance(v,(dt.datetime,dt.date)) and maps.get(str(k),str(k)) in {name for _, name in FIELDS + REGISTRY} | set(ALIASES.values())
+              else v.isoformat() if isinstance(v,(dt.datetime,dt.date)) else str(v) if v is not None else '')
              for k,v in r.items() if k is not None} for r in raw if any(v not in ('',None) for v in r.values())]
 
 def write_csv(path, rows, fields=FIELDS):
+    rows = list(rows); fields = export_fields(rows, fields)
     path = Path(path); path.parent.mkdir(parents=True,exist_ok=True)
     out = io.StringIO(newline=''); writer = csv.writer(out)
     writer.writerow(headers(fields))
-    for r in rows:
-        writer.writerow([("'"+str(r.get(k,''))) if str(r.get(k,'')).startswith(('=','+','-','@')) else r.get(k,'') for _,k in fields])
+    escaped = []
+    for index, r in enumerate(rows):
+        values = []
+        for column, (_, k) in zip(headers(fields), fields):
+            value = r.get(k, '')
+            if str(value).startswith(('=', '+', '-', '@', '\t', '\r')):
+                escaped.append({'row': index, 'column': column, 'value': value})
+                value = "'" + str(value)
+            values.append(value)
+        writer.writerow(values)
     c.atomic_write(path,'\ufeff'+out.getvalue())
+    metadata = path.with_suffix(path.suffix + '.roundtrip.json')
+    if escaped or metadata.exists():
+        c.atomic_write(metadata, json.dumps({'sha256': hashlib.sha256(path.read_bytes()).hexdigest(),
+                                            'escaped': escaped}, ensure_ascii=False))
 
-def card_rows():
+def card_rows(skipped=None):
+    """坏卡身份单独返回，调用方不得把跳过误当作卡已删除。"""
     rows=[]
     for path,data,body in c.cards():
         row={key:data.get(ALIASES.get(key,key),'') for _,key in FIELDS}
+        try:
+            extra = json.loads(data.get('crm_extra_fields_json', '{}'))
+            if not isinstance(extra, dict) or any(k in row for k in extra):
+                raise ValueError('附加字段格式有误或与标准字段冲突')
+        except (ValueError, TypeError) as exc:
+            if skipped is not None:
+                skipped[key(row)] = {'account': row.get('account_name', ''), 'path': str(path), 'reason': str(exc)}
+            print('黄色提示：跳过客户卡 ' + str(path) + '：' + str(exc), file=sys.stderr)
+            continue
+        row.update(extra)
         row['id']=row['id'] or hashlib.sha256(key(row).encode()).hexdigest()[:12]
         rows.append(row)
     return rows
 
 def validate(row, previous=None):
     previous=previous or {}
-    if any('\n' in str(v) or '\r' in str(v) for v in row.values()):raise ValueError('客户字段不允许换行；长内容请放卡正文')
+    if any('\n' in str(row.get(k, '')) or '\r' in str(row.get(k, '')) for _, k in FIELDS):raise ValueError('客户字段不允许换行；长内容请放卡正文')
     if not row.get('account_name','').strip(): raise ValueError('缺 account_name，不建在跟商机')
     if row.get('stage_exit_evidence','').strip().lower() in ('待核','待补','未知','todo','tbd','none','无'):raise ValueError('阶段证据不能是待核或占位内容')
     if row.get('next_action','').strip() in ('继续跟进','跟进','follow up'): raise ValueError('next_action 必须是具体动作，不能写继续跟进')
@@ -117,7 +171,10 @@ def apply_row(row, previous=None):
         if k in row: data[ALIASES.get(k,k)]=row[k]
     extra={k:v for k,v in row.items() if k not in dict(FIELDS).values()}
     if extra:
-        body += '\n## 其他字段\n'+''.join('- '+k+'：'+str(v)+'\n' for k,v in extra.items())
+        existing = json.loads(data.get('crm_extra_fields_json', '{}'))
+        existing.update(extra)
+        # ASCII escaping also keeps Unicode line separators inside the one-line card header.
+        data['crm_extra_fields_json'] = json.dumps(existing, ensure_ascii=True)
     c.save_card(path,data,body)
 
 def merge(base, local, remote):
@@ -136,13 +193,18 @@ def save_state(state):
     save_json(STATE,state)
 
 def import_rows(rows, baseline=None):
-    local={key(r):r for r in card_rows()}; baseline=load_state().get('baseline',{}) if baseline is None else baseline
+    skipped={}
+    local={key(r):r for r in card_rows(skipped)}; baseline=load_state().get('baseline',{}) if baseline is None else baseline
     seen=set();duplicates=[];conflicts=[];pending=[]
     for row in rows:
         if '示例' in row.get('account_name',''): continue
         identity=key(row)
         if identity in seen: duplicates.append(row.get('account_name'));continue
         seen.add(identity)
+        if identity in skipped:
+            reason = '客户卡未通过读取校验，保留卡片原文，不覆盖' if identity in baseline else '无可用基线且客户卡未通过读取校验，跳过导入，不覆盖'
+            print('黄色提示：' + skipped[identity]['path'] + '：' + reason, file=sys.stderr)
+            continue
         old=local.get(identity,{})
         if old:
             proposed=dict(old);proposed.update(row)
@@ -155,7 +217,7 @@ def import_rows(rows, baseline=None):
         validate(row,old);pending.append((row,old))
     for row,old in pending: apply_row(row,old)
     state=load_state();state['last_import']=dt.datetime.now(dt.timezone.utc).isoformat();state['conflicts']=conflicts;save_state(state)
-    return {'imported':len(pending),'duplicates':duplicates,'conflicts':conflicts}
+    return {'imported':len(pending),'duplicates':duplicates,'conflicts':conflicts,'skipped':list(skipped.values())}
 
 def write_workbook(path, rows, registry=None):
     try: import openpyxl
@@ -165,6 +227,7 @@ def write_workbook(path, rows, registry=None):
     wb=openpyxl.Workbook();wb.remove(wb.active)
     notes=[{'field':label+' '+k,'meaning':label,'missing':('缺失不建在跟商机' if k=='account_name' else '无证据不得上移阶段' if k in ('current_stage','stage_exit_evidence') else '必须写具体动作；不能写继续跟进' if k=='next_action' else '标待核，不编造；补原始证据后录入')} for label,k in FIELDS+REGISTRY]
     for title,records,fields in [('客户总表',rows,FIELDS),('客户登记台',registry or [],REGISTRY),('字段说明',notes,[('字段','field'),('含义','meaning'),('缺失处理','missing')])]:
+        fields = export_fields(records, fields)
         ws=wb.create_sheet(title);ws.append(headers(fields));ws.freeze_panes='C2'
         for record in records: ws.append([record.get(k,'') for _,k in fields])
         ws.auto_filter.ref=ws.dimensions
@@ -206,15 +269,30 @@ def protect_export(path):
         raise ValueError('总表有未同步编辑，请先 sync；未覆盖')
 
 def export(path=None, force=False):
-    path=Path(path or TABLE);rows=card_rows();registry=read_rows(REGFILE,REGISTRY)
+    skipped={}
+    path=Path(path or TABLE);rows=card_rows(skipped);registry=read_rows(REGFILE,REGISTRY)
     if not force:protect_export(path)
+    if skipped:
+        # 坏卡保持总表当前行（含未映射列）；无现行表时退回共同基线。
+        preserved, issues = combined_tables()
+        if any(issue['identity'] in skipped for issue in issues):
+            raise ValueError('被跳过客户卡的总表行存在冲突；保留所有原表，请先核对冲突')
+        rows = [r for r in rows if key(r) not in skipped]
+        rows.extend(r for r in preserved if key(r) in skipped)
+        retained = {key(r) for r in rows}
+        for identity, info in skipped.items():
+            print('黄色提示：' + info['path'] + ('：已保留总表原行' if identity in retained else '：无总表原行或基线可保留，未编造记录'), file=sys.stderr)
     if path.suffix=='.xlsx':
         if not write_workbook(path,rows,registry): raise ValueError('缺少 openpyxl，请导出 CSV')
     else: write_csv(path,rows)
     if path.resolve()==TABLE.resolve():
         write_workbook(TABLE.with_suffix('.xlsx'),rows,registry)
-        state=load_state();state.update(last_export=dt.datetime.now(dt.timezone.utc).isoformat(),baseline={key(r):r for r in rows},registry_baseline={key(r):r for r in registry});save_state(state)
-    return {'exported':len(rows),'file':str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else path.name}
+        state=load_state()
+        baseline={key(r):r for r in rows if key(r) not in skipped}
+        baseline.update({k:v for k,v in state.get('baseline',{}).items() if k in skipped})
+        state.update(last_export=dt.datetime.now(dt.timezone.utc).isoformat(),baseline=baseline,registry_baseline={key(r):r for r in registry});save_state(state)
+    return {'exported':len(rows),'file':str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else path.name,
+            'skipped':list(skipped.values())}
 
 def sync(path=None):
     if path:
@@ -254,7 +332,7 @@ def combined_tables():
             identity=key(row)
             if identity not in merged:merged[identity]=row;continue
             value,issues=merge(base.get(identity,{}),merged[identity],row)
-            if issues:conflicts.append({'account':row.get('account_name'),'conflicts':issues,'source':p.name})
+            if issues:conflicts.append({'identity':identity,'account':row.get('account_name'),'conflicts':issues,'source':p.name})
             else:merged[identity]=value
     return list(merged.values()),conflicts
 

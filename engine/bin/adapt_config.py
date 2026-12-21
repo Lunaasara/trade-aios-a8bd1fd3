@@ -19,6 +19,11 @@ ROOT = Path(__file__).resolve().parents[2]
 CONFIG = 'trade/我的系统配置.md'
 PHASES = ('获客', '询盘接待', '转化', '落地交付', '复购与管理')
 KINDS = ('阶段映射', '停用技能', '同义词')
+DATA_KINDS = ('文件别名', '表格字段对应', '筛选条件')
+STANDARD_FILES = {'客户总表': 'trade/clients/客户总表.csv', '客户登记台': 'trade/clients/客户登记台.csv',
+                  '公司档案': 'trade/company-profile/company-basics.md', '产品档案': 'trade/company-profile/product-master.md',
+                  '流程卡': 'trade/流程卡.md'}
+ENTRY_KEYS = {'阶段映射': '五段', '停用技能': '技能', '同义词': '叫法', **{k: '叫法' for k in DATA_KINDS}}
 # 先识别安全的局部形态，再按金额、联系渠道和号码结构判断；不能整行豁免。
 NUMBER = r'(?:\d+(?:[.,，]\d+)*(?:[kKwWmM]|万|千|亿)?|[零〇一二两三四五六七八九十百千万亿]+(?:点[零〇一二两三四五六七八九]+)?)'
 CURRENCY = r'(?:USD|EUR|GBP|RMB|CNY|HKD|JPY|AUD|CAD|SGD|NZD|CHF|TWD|US\$|HK\$|A\$|C\$|S\$|NT\$|U\$|dollars?|euros?|bucks?|澳币|新币|加币|美元|欧元|人民币|美金|港元|港币|日元|澳元|加元|英镑|台币|元|块|刀|毛|镑|[$€£¥￥])'
@@ -461,7 +466,9 @@ def required_text(row, key):
 
 
 def validate_entry(row, kind, root, candidate=False):
-    specific = {'阶段映射': {'阶段', '五段'}, '停用技能': {'技能'}, '同义词': {'叫法', '技能'}}[kind]
+    specific = {'阶段映射': {'阶段', '五段'}, '停用技能': {'技能'}, '同义词': {'叫法', '技能'},
+                '文件别名': {'叫法', '目标'}, '表格字段对应': {'叫法', '字段'},
+                '筛选条件': {'叫法', '字段', '等于'}}[kind]
     keys = specific | {'原话', '确认时间', '来源'}
     if candidate:
         keys |= {'类型', '提出时间'}
@@ -478,6 +485,22 @@ def validate_entry(row, kind, root, candidate=False):
         timestamp(row['提出时间'])
     else:
         timestamp(row['确认时间'])
+    if kind in DATA_KINDS:
+        required_text(row, '叫法')
+        if kind == '文件别名':
+            if row['目标'] not in STANDARD_FILES:
+                raise ValueError('文件别名只能指向已有标准文件，不改变文件路径')
+        else:
+            from crm_store import FIELDS, REGISTRY
+            if row['字段'] not in {name for _, name in FIELDS + REGISTRY}:
+                raise ValueError('字段对应须使用 CRM 既有英文键')
+            if kind == '筛选条件': required_text(row, '等于')
+            if kind == '表格字段对应':
+                from crm_store import mapping
+                builtin = mapping(FIELDS + REGISTRY, include_adapt=False)
+                if row['叫法'] in builtin and builtin[row['叫法']] != row['字段']:
+                    raise ValueError('字段对应与现有映射冲突；保留原有，请主人先核对')
+        return
     if kind == '阶段映射':
         if row['五段'] not in PHASES:
             raise ValueError('五段名不在架构中')
@@ -500,19 +523,24 @@ def validate(data, root):
     if not isinstance(data, dict) or set(data) != {'版本', '生效', '候选'} or type(data['版本']) is not int or data['版本'] != 1:
         raise ValueError('配置结构或版本不支持')
     active = data['生效']
-    if not isinstance(active, dict) or set(active) != set(KINDS) or any(not isinstance(active[k], list) for k in KINDS):
+    if not isinstance(active, dict) or not set(KINDS) <= set(active) or set(active) - set(KINDS + DATA_KINDS) or any(not isinstance(v, list) for v in active.values()):
         raise ValueError('生效段须包含阶段映射、停用技能、同义词列表')
-    for kind in KINDS:
+    for kind in active:
         for row in active[kind]:
             validate_entry(row, kind, root)
     if not isinstance(data['候选'], list):
         raise ValueError('候选段须为列表')
     for row in data['候选']:
-        if not isinstance(row, dict) or row.get('类型') not in KINDS:
+        if not isinstance(row, dict) or row.get('类型') not in KINDS + DATA_KINDS:
             raise ValueError('候选类型不支持')
         validate_entry(row, row['类型'], root, candidate=True)
     # 空模板不假造原话；只有完全没有生效项才能标未配置。
-    if not any(active.values()):
+    for kind in DATA_KINDS:
+        names = [r['叫法'].strip() for r in active.get(kind, [])]
+        if len(names) != len(set(names)): raise ValueError(kind + '有重复条目')
+    if not any(active.get(k) for k in KINDS):
+        if any(active.get(k) for k in DATA_KINDS):
+            return '资料对照已确认；五段尚未配置，候选仍不生效'
         return '未配置：请在上手对话确认五段对应；候选不会生效'
     mapping = active['阶段映射']
     if len(mapping) != 5 or {r['五段'] for r in mapping} != set(PHASES):
@@ -551,6 +579,11 @@ def show(root=ROOT):
             lines.append('- %s；来源：%s；原话：%s；确认时间：%s' % (label, row['来源'], row['原话'], row['确认时间']))
         if not data['生效'][kind]:
             lines.append('- 无已确认条目')
+    for kind in DATA_KINDS:
+        lines.append(kind + '：')
+        for row in data['生效'].get(kind, []):
+            lines.append('- ' + row['叫法'] + ' → ' + str(resolve_data(kind, row['叫法'], root)['resolved']))
+        if not data['生效'].get(kind): lines.append('- 无已确认条目；含义不明先问主人')
     lines.append('候选：%d 条，未进入生效段' % len(data['候选']))
     result = '\n'.join(lines)
     ensure_safe(result)
@@ -561,7 +594,13 @@ def propose(args, root=ROOT):
     path, body, data, match, _ = load(root)
     row = {'类型': args.kind, '原话': args.quote, '来源': args.source,
            '确认时间': None, '提出时间': args.time or dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')}
-    if args.kind == '阶段映射':
+    if args.kind in DATA_KINDS:
+        row['叫法'] = args.alias
+        if args.kind == '文件别名': row['目标'] = args.target
+        else:
+            row['字段'] = args.field
+            if args.kind == '筛选条件': row['等于'] = args.equals
+    elif args.kind == '阶段映射':
         row.update(阶段=args.stages, 五段=args.phase)
     else:
         row['技能'] = args.skill
@@ -603,15 +642,15 @@ def confirm(args, root=ROOT):
     if len(indices) != len(set(indices)) or any(i < 1 or i > len(data['候选']) for i in indices):
         raise ValueError('候选编号超出范围或重复（从 1 开始）')
     selected = [data['候选'][i - 1] for i in indices]
-    selected_keys = [(row['类型'], row[{'阶段映射': '五段', '停用技能': '技能', '同义词': '叫法'}[row['类型']]].strip()) for row in selected]
+    selected_keys = [(row['类型'], row[ENTRY_KEYS[row['类型']]].strip()) for row in selected]
     if len(selected_keys) != len(set(selected_keys)):
         raise ValueError('同批候选同键冲突，请只选其中一条确认')
     data['候选'] = [row for i, row in enumerate(data['候选'], 1) if i not in indices]
     for row in selected:
         kind = row.pop('类型'); row.pop('提出时间')
         row.update(确认原话=args.quote, 确认时间=args.time)
-        key = {'阶段映射': '五段', '停用技能': '技能', '同义词': '叫法'}[kind]
-        rows = data['生效'][kind]
+        key = ENTRY_KEYS[kind]
+        rows = data['生效'].setdefault(kind, [])
         rows[:] = [r for r in rows if r[key].strip() != row[key].strip()]
         rows.append(row)
     # 首次五段可一次确认五个候选；少一段则整批不写，候选也不丢失。
@@ -643,6 +682,32 @@ def export_config(root=ROOT):
         return INVALID_CONFIG
 
 
+
+def data_mappings(root=ROOT):
+    """统一解释入口：只有经主人确认的资料条目生效；旧配置无此项时为空。"""
+    root = Path(root)
+    result = {'files': {}, 'fields': {}, 'filters': {}}
+    if not (root / CONFIG).exists(): return result
+    active = load(root)[2]['生效']
+    for row in active.get('文件别名', []):
+        result['files'][row['叫法']] = STANDARD_FILES[row['目标']]
+    for row in active.get('表格字段对应', []):
+        result['fields'][row['叫法']] = row['字段']
+    for row in active.get('筛选条件', []):
+        result['filters'][row['叫法']] = {'field': row['字段'], 'operator': 'equals', 'value': row['等于']}
+    return result
+
+
+def resolve_data(kind, alias, root=ROOT):
+    if kind not in DATA_KINDS: raise ValueError('未知资料对照类型')
+    bucket = dict(zip(DATA_KINDS, ('files', 'fields', 'filters')))[kind]
+    value = data_mappings(root)[bucket].get(alias)
+    if value is None:
+        return {'status': '待主人确认', 'kind': kind, 'alias': alias,
+                'question': '请确认这个叫法的含义及对应目标；不能自动把意向等级认作温度，也不能把老客户认作已成交。'}
+    return {'status': '已确认', 'kind': kind, 'alias': alias, 'resolved': value}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='command', required=True)
@@ -650,7 +715,7 @@ def main():
     sub.add_parser('check')
     p = sub.add_parser('scan'); p.add_argument('path')
     p = sub.add_parser('propose')
-    p.add_argument('--kind', choices=KINDS, required=True)
+    p.add_argument('--kind', choices=KINDS + DATA_KINDS, required=True)
     p.add_argument('--quote', required=True)
     p.add_argument('--source', default='你原话')
     p.add_argument('--time')
@@ -658,6 +723,12 @@ def main():
     p.add_argument('--stages', nargs='+')
     p.add_argument('--skill')
     p.add_argument('--alias')
+    p.add_argument('--target', choices=STANDARD_FILES)
+    p.add_argument('--field')
+    p.add_argument('--equals')
+    p = sub.add_parser('resolve', help='统一解释已确认叫法；技能不直接读对照表')
+    p.add_argument('--kind', choices=DATA_KINDS, required=True)
+    p.add_argument('--alias', required=True)
     p = sub.add_parser('confirm', help='仅在主人明确确认本条后执行；编号从 1 开始')
     p.add_argument('--index', type=int, nargs='+', required=True)
     p.add_argument('--quote', required=True)
@@ -674,6 +745,8 @@ def main():
             print(load()[4])
         elif args.command == 'show':
             print(show())
+        elif args.command == 'resolve':
+            print(json.dumps(resolve_data(args.kind, args.alias), ensure_ascii=False, indent=2))
         elif args.command == 'confirm':
             print(confirm(args))
         else:

@@ -34,7 +34,7 @@ def _kbpack_meta():
     fp = data.get('fingerprint')
     return (fp if isinstance(fp, str) and fp else None), data.get('version')
 
-def status(echo_dir=None):
+def status(echo_dir=None, draft=None):
     manifest = read_json(EXPORT / 'manifest.json')
     current = sources()
     cur_kb_fp, _ = _kbpack_meta()
@@ -53,12 +53,59 @@ def status(echo_dir=None):
         if not drift and echoes == manifest.get('files'):
             echoed = {'files': echoes, 'time': now(), 'manifest': sha(json.dumps(manifest, sort_keys=True))}
             write_json(STATE / (ENGINE+'-settings-echo.json'), echoed)
-        else: raise ValueError('设置回显 hash 不符；重渲染后逐段重写并重新回显')
+        else: raise ValueError('设置回显 hash 不符；保留现有设置，重渲染候选交主人决定，获准贴后重新回显，勿为匹配而覆盖旧内容')
+    import managed_settings
+    managed = managed_settings.status(ENGINE)
     confirmed = bool(manifest) and echoed.get('files') == manifest.get('files')
-    return {'status': 'DRIFT' if drift else ('READY' if confirmed else 'AWAITING_SETTINGS_ECHO'),
+    echo_invalidated_at = max(filter(None, (managed.get('abandoned_at'), managed.get('echo_invalidated_at'))), default=None)
+    if echo_invalidated_at:
+        try:
+            confirmed = confirmed and dt.datetime.fromisoformat(echoed['time']) > dt.datetime.fromisoformat(echo_invalidated_at)
+        except (KeyError, TypeError, ValueError):
+            confirmed = False
+    result = {'status': 'DRIFT' if drift else ('READY' if confirmed else 'AWAITING_SETTINGS_ECHO'),
             'sources_match': not drift, 'echo_verified': confirmed, 'fingerprint': fingerprint(),
             'kbpack_fingerprint': cur_kb_fp,
-            'hint': 'DRIFT 时重渲染、重写 '+('Grok' if ENGINE=='grok' else 'Muse')+' 设置并回显；回显核对不能证明平台执行能力'}
+            'setup_path': 'settings-echo' if confirmed and not drift else None,
+            'hint': 'DRIFT 时只重渲染候选，交主人决定是否贴；不修改现有设置。只有主人明说帮我贴，才先全文回读备份到私密目录并展示，再按授权操作；贴后真实回显核对。回显核对不能证明平台执行能力'}
+
+    if managed.get('status') != 'NOT_CONFIGURED':
+        expected_body = EXPORT / 'instructions.md'
+        expected_redlines = ROOT / 'os/muse/MUSE-CORE.md'
+        required_content = (ENGINE == 'muse' and not drift and expected_body.is_file()
+                            and expected_redlines.is_file()
+                            and managed.get('body_sha256') == sha(expected_body.read_bytes())
+                            and managed.get('redlines_sha256') == sha(expected_redlines.read_bytes()))
+        managed['required_content_match'] = required_content
+        managed['local_readiness'] = 'READY' if managed.get('status') == 'VERIFIED' and required_content else 'FALLBACK'
+        result['managed_settings'] = managed
+        if managed.get('status') == managed_settings.OUTSIDE_CHANGED and required_content:
+            managed['local_readiness'] = managed_settings.OUTSIDE_CHANGED
+            result.update(status=managed_settings.OUTSIDE_CHANGED, color='yellow', setup_path=None,
+                          hint=managed_settings.OUTSIDE_HINT)
+        elif managed['local_readiness'] != 'READY':
+            result.update(status='MANAGED_SETTINGS_FALLBACK', setup_path=None, hint='托管块双核验未通过，停止设置更新；退回独立知识文件＋显式加载；主人先授权剥离或恢复托管块，并核对语义、写清处理结果，再重新读证。')
+
+    if draft is not None and ENGINE == 'muse':
+        import muse_gate
+        muse_gate.ENGINE = ENGINE
+        body = Path(draft).read_text(encoding='utf-8')
+        line, _ = muse_gate._split_boot_and_body(muse_gate._strip_frontmatter(body))
+        parsed, _ = muse_gate._parse_boot_line(line)
+        if result['status'] == 'AWAITING_SETTINGS_ECHO':
+            meta = frontmatter(body)
+            kind = meta.get('type') or meta.get('delivery_type') or 'customer'
+            run = muse_gate.valid_run(parsed['run_id'], kind) if parsed and parsed['run_id'] != 'NO_RUN' else None
+            run_state = muse_gate._load_run_state(parsed['run_id'], run) if run else None
+            proof = muse_gate.rules_readiness(body, kind, run, run_state, allow_noscript=True)
+            result['session_rules_check'] = proof
+            if proof['verified']:
+                result.update(status='READY', readiness_path='session-rules-check', setup_path='session-rules-check', scope='current-draft-only')
+        if parsed and parsed['run_id'] == 'NO_RUN':
+            result.update(local_verification='待本地复算',
+                          hint=result['hint'] + ' 无脚本草稿待本地复算；status 不签发交付回执。须运行 muse_gate.py verify --draft 本次草稿 --type 对应类型。')
+    return result
+
 
 def render(limit=MAX_CHARS):
     if not 1000 <= limit <= MAX_CHARS: raise ValueError('动态指令预算须为 1000–4000 字符')
@@ -121,13 +168,14 @@ def render(limit=MAX_CHARS):
         payload = meta + body
         if name == 'instructions.md' and len(payload) > limit: raise ValueError('动态指令超长')
         p = inside(EXPORT/name); p.write_text(payload,encoding='utf-8'); files[name] = sha(payload)
+    (EXPORT/'additions-conflicts.md').write_text('读者：两者。\n\n# 新增项／与原有冲突项\n\n- 新增项：外贸规矩、开工读证、出门检查与技能索引，均为补充候选。\n- 与原有冲突项：尚未分析你的原设置语义，不能声称无冲突；建议保留原有。\n- 表达习惯按原有；业务规则列出让主人选；安全限制不改设置，只停相关动作并说明。\n- 每次最多列5条；其余默认按原有。只有明说帮我贴才先全文备份，以托管块追加；装不下就不装。\n', encoding='utf-8')
     write_json(EXPORT/'manifest.json', {'generated_at': generated, 'sources': src, 'files': files, 'instructions_limit': limit, 'kbpack_fingerprint': kb_fp})
-    return {'status': 'RENDERED', 'files': files, 'kbpack_fingerprint': kb_fp, 'next': '把三段写进设置；从设置回读为同名文件，再 status --echo-dir 回显目录'}
+    return {'status': 'RENDERED', 'files': files, 'kbpack_fingerprint': kb_fp, 'next': '三段设置已生成、待你决定是否贴；不贴也能用知识库，但 Muse 不会因此长期记住你的习惯。AI 不自动写平台设置，只有主人明说帮我贴，才先全文回读备份到私密目录并展示，再按授权操作；贴后从真实设置回读，再 status --echo-dir 核对'}
 
 def train():
     prev = read_json(STATE/(ENGINE+'-training.json')); book = read_json(ROOT/'os/muse/errorbook.json')['entries']
     cards = {p.name: sha(p.read_bytes()) for p in (ROOT/'os/memory/feedback').glob('*.md')}
-    lines = ['# 本周训练包（读者：AI）', '', '状态：待自测；自测结果作为心跳回交，独立复核后才计通过率。']
+    lines = ['# 本周训练包（读者：AI）', '', '状态：待自测；自测结果作为心跳回交，独立复核后才计通过率。', 'Memory 更新仅为候选，交主人决定；不自动写设置或清理旧记忆。']
     for e in book:
         if prev.get('errors',{}).get(e['id']) != sha(json.dumps(e,sort_keys=True)):
             lines += ['', '## '+e['id'], '考题：'+e['question'], '标准答案要点：'+e['answer'], 'Memory 更新候选：'+e['description']]
@@ -141,12 +189,12 @@ def train():
 def main():
     p=argparse.ArgumentParser(description=__doc__); sub=p.add_subparsers(dest='cmd',required=True)
     a=sub.add_parser('render'); a.add_argument('--limit',type=int,default=MAX_CHARS)
-    a=sub.add_parser('status'); a.add_argument('--echo-dir')
+    a=sub.add_parser('status'); a.add_argument('--echo-dir'); a.add_argument('--draft', help='本次含开工帧的草稿；只核对当前会话读证，不代表出门检查通过')
     sub.add_parser('train')
     for parser in sub.choices.values(): parser.add_argument('--engine',choices=['muse','grok'],default='muse')
     a=p.parse_args();configure(a.engine)
-    result=render(a.limit) if a.cmd=='render' else train() if a.cmd=='train' else status(a.echo_dir)
+    result=render(a.limit) if a.cmd=='render' else train() if a.cmd=='train' else status(a.echo_dir, a.draft)
     print(json.dumps(result,ensure_ascii=False,indent=2))
-    return 1 if result.get('status') in ('DRIFT','AWAITING_SETTINGS_ECHO') else 0
+    return 1 if result.get('status') in ('DRIFT','AWAITING_SETTINGS_ECHO','MANAGED_SETTINGS_FALLBACK','MANAGED_SETTINGS_OUTSIDE_CHANGED') else 0
 
 if __name__=='__main__': sys.exit(main_guard(main))

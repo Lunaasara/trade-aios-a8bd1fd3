@@ -31,7 +31,10 @@ def measure():
     from muse_setup import status
     rows=[]
     def item(name,points,detail):rows.append({'name':name,'score':points,'max':10,'color':'green' if points==10 else 'yellow' if points>=5 else 'red','detail':detail})
-    ok,detail=probe('sync_engines.py','check'); item('规则一致',10 if ok else 0,detail)
+    ok,detail=probe('sync_engines.py','check')
+    from sync_engines import entry_warnings
+    warnings = entry_warnings()
+    item('规则一致',5 if warnings else 10 if ok else 0, '；'.join(warnings) if warnings else detail)
     actual=skill_fingerprint(ROOT/'os/skills'); manifest=read_json(STATE/'skills-manifest.json')
     item('技能指纹',10 if actual and manifest.get('files')==actual else 0,'按安装登记表核对技能源文件')
     active=enabled(); muse=status() if active else {'status':'DISABLED'}; sync=sync_status()
@@ -45,7 +48,7 @@ def measure():
     rate=sum(r['result']=='pass' for r in exams)/len(exams) if exams else None
     item('考题通过率',round(rate*10) if rate is not None else 5,format(rate,'.0%') if rate is not None else '无独立复核样本')
     from morning_brief import pending_updates
-    updates=pending_updates(); item('待合并更新',10 if updates==0 else 5,'待合并 '+str(updates)+' 项')
+    updates=pending_updates(); item('待合并更新',10 if updates==0 else 5,'待合并／待采纳 '+str(updates)+' 项')
     ok,detail=probe('kb_check.py'); item('知识库断链',10 if ok else 0,detail)
     jobs=read_json(STATE/'schedules.json').get('jobs',{})
     if jobs:

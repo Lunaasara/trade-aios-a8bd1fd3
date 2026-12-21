@@ -65,7 +65,7 @@
     ]
   },
   "说明": "Sharon AIOS · 外贸通用版。本仓为家族中 team-partner 登记位的实现，内容为外贸通用打法，不含任何真实公司数据。core 为安装与维护底盘，methods 为通用方法，trade 为外贸销售技能。",
-  "version": "0.3.0-trade",
+  "version": "0.3.2-trade",
   "runtime": {
     "muse": [
       "muse_setup.py",
@@ -76,7 +76,8 @@
     "maintenance": [
       "health.py",
       "grow.py",
-      "adapt_config.py"
+      "adapt_config.py",
+      "managed_settings.py"
     ],
     "presentation": [
       "dashboard.py",

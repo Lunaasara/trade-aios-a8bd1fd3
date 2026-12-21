@@ -105,15 +105,29 @@ class Remote:
             raise
         return [r['path'] for r in rows if r['type']=='file']
 
-def publish(remote):
+def export_scope(purpose='inquiry', include_prices=False):
+    if purpose not in ('inquiry', 'quote'): raise ValueError('必须区分询盘 inquiry 与报价 quote 用途')
+    if include_prices and purpose != 'quote': raise ValueError('询盘资料范围永不放价目；请另开限定报价范围')
+    legacy = str(answers().get('muse_can_read_prices', '否')).lower() in ('是', 'yes', 'true')
+    notice = ('旧价目开关未沿用，也未修改配置；价目默认留在本地。'
+              '如需单独报价包，请主人确认用途后显式使用 --purpose quote --include-prices。') if legacy and not include_prices else ''
+    return {'purpose': purpose, 'prices': bool(include_prices), 'notice': notice,
+            'manifest': 'quote-mirror.json' if purpose == 'quote' else 'mirror.json'}
+
+
+def publish(remote, purpose='inquiry', include_prices=False):
     state=sync_status()
     if state.get('authority')=='cloud-copy': raise ValueError('工作副本不能发布正本')
-    prices=str(answers().get('muse_can_read_prices','否')).lower() in ('是','yes','true')
+    scope = export_scope(purpose, include_prices)
+    prices = scope['prices']
     from adapt_config import CONFIG, export_config
     config_body = export_config(ROOT).encode('utf-8')
     files={}
+    quote_files = {'trade/company-profile/' + name for name in (
+        'company-basics.md', 'product-master.md', 'caliber-table.md', 'cert-master-table.md', 'price-tiers.md')}
     for p in sorted(ROOT.rglob('*')):
         rel=p.relative_to(ROOT).as_posix()
+        if purpose == 'quote' and rel not in quote_files: continue
         if p.is_file() and permitted(rel,prices):
             p=inside(p); data=p.read_bytes()
             # 代码和错题本包含检测样例；仅对资料正文扫描凭证，文件名在所有层都过滤。
@@ -122,13 +136,16 @@ def publish(remote):
                 data = config_body  # 敏感仍阻断；只有结构失效时使用安全占位。
             files[rel]=base64.b64encode(data).decode()
     moment=now()
-    manifest={'schema':1,'marked_at':moment,'files':files,'hashes':{k:sha(base64.b64decode(v)) for k,v in files.items()},'prices':prices}
+    manifest={'schema':2,'purpose':purpose,'marked_at':moment,'files':files,'hashes':{k:sha(base64.b64decode(v)) for k,v in files.items()},'prices':prices}
     encoded=json.dumps(manifest,ensure_ascii=False).encode()
-    remote.write('mirror.json',encoded)
-    state.update(marked_at=moment,channel=remote.channel,remote=remote.location,mirror_sha256=sha(encoded),exported=len(files))
-    if state.get('trial'): state['backup_exported_at']=moment
+    remote.write(scope['manifest'],encoded)
+    if purpose == 'inquiry':
+        state.update(marked_at=moment,channel=remote.channel,remote=remote.location,mirror_sha256=sha(encoded),exported=len(files))
+        if state.get('trial'): state['backup_exported_at']=moment
+    else:
+        state['quote_export'] = {'marked_at': moment, 'sha256': sha(encoded), 'files': len(files)}
     write_json(STATE/'SYNC-STATUS.json',state)
-    return {'published':len(files),'marked_at':moment,'transport':'local-simulation' if remote.local and remote.channel=='github' else remote.channel,'sha256':sha(encoded)}
+    return {'published':len(files),'purpose':purpose,'prices':prices,'notice':scope['notice'],'manifest':scope['manifest'],'marked_at':moment,'transport':'local-simulation' if remote.local and remote.channel=='github' else remote.channel,'sha256':sha(encoded)}
 
 def pull(remote):
     ledger=read_json(STATE/'muse-pull.json'); results=[]; reexport_hint=None
@@ -165,13 +182,18 @@ def pull(remote):
     if reexport_hint: out['reexport_hint']=reexport_hint
     return out
 
-def refresh(remote):
+def refresh(remote, purpose='inquiry', include_prices=False, confirm_overwrite=False):
     if sync_status().get('authority')!='cloud-copy': raise ValueError('refresh 仅允许 Muse 工作副本；本地正本不接收镜像覆盖')
-    raw=remote.read('mirror.json'); mirror=json.loads(raw)
+    scope = export_scope(purpose, include_prices)
+    raw=remote.read(scope['manifest']); mirror=json.loads(raw)
+    if mirror.get('purpose', 'inquiry') != purpose:
+        raise ValueError('镜像用途不一致；不把报价资料混入询盘范围')
     if not isinstance(mirror.get('files'),dict) or not isinstance(mirror.get('hashes'),dict) or set(mirror['files'])!=set(mirror['hashes']): raise ValueError('镜像文件与 hash 清单不一致')
     if age(mirror.get('marked_at'))>26: raise ValueError('镜像已过期，拒绝刷新')
     # 验证全部文件后才写，源镜像不能放开本工作副本的价格许可。
-    own_prices=str(answers().get('muse_can_read_prices','否')).lower() in ('是','yes','true')
+    own_prices = scope['prices']
+    if mirror.get('prices') and not own_prices:
+        raise ValueError('镜像含价目；须主人明确选择独立报价用途和价目范围，旧开关不沿用')
     values={}
     for rel,value in mirror['files'].items():
         if not permitted(rel,own_prices): raise ValueError('镜像越界：'+rel)
@@ -183,6 +205,8 @@ def refresh(remote):
             if body != INVALID_CONFIG:
                 parse_config(body)  # 入站敏感/恶意 JSON 硬拦；仅接收固定失效占位。
         values[inside(rel)]=data
+    if purpose == 'quote':
+        raise ValueError('报价包只供单独限定资料范围读取；禁止 refresh 到询盘工作副本，请另行使用 quote-mirror.json')
     old=read_json(STATE/'muse-mirror-files.json').get('files',{})
     retired=[]
     for rel,h in old.items():
@@ -191,17 +215,34 @@ def refresh(remote):
             target=inside(rel)
             if target.is_file() and sha(target.read_bytes())!=h: raise ValueError('撤回项已被工作副本修改，请先处理冲突：'+rel)
             if target.is_file(): retired.append(target)
-    backup=STATE/'backup'/('refresh-'+stamp())
-    for p in retired:
-        b=inside(backup/'retired'/p.relative_to(ROOT)); b.parent.mkdir(parents=True,exist_ok=True); shutil.move(p,b)
-    for p,data in values.items():
+    changed = {p: data for p, data in values.items() if not p.is_file() or p.read_bytes() != data}
+    plan = {'status': 'DRY_RUN', 'overwrite': [p.relative_to(ROOT).as_posix() for p in changed if p.exists()],
+            'create': [p.relative_to(ROOT).as_posix() for p in changed if not p.exists()],
+            'retire': [p.relative_to(ROOT).as_posix() for p in retired],
+            'next': '先核对清单；主人明确同意后加 --confirm-overwrite 执行，执行前备份到 os/state/backup/。'}
+    if not confirm_overwrite:
+        return plan
+    backup=inside(STATE/'backup'/('refresh-'+stamp()))
+    # 全部旧文件先备份并回读，再修改任何入口或流程文件。
+    for p in list(changed) + retired:
         if p.exists():
             b=inside(backup/p.relative_to(ROOT)); b.parent.mkdir(parents=True,exist_ok=True); shutil.copy2(p,b)
+            if b.read_bytes() != p.read_bytes():
+                raise ValueError('刷新备份回读失败：' + str(p.relative_to(ROOT)))
+    for rel in ('muse-mirror-files.json', 'SYNC-STATUS.json'):
+        p = inside(STATE / rel)
+        if p.exists():
+            b = inside(backup / 'os/state' / rel); b.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(p, b)
+    for p in retired:
+        p.unlink()
+    for p,data in changed.items():
         p.parent.mkdir(parents=True,exist_ok=True); p.write_bytes(data)
+        if p.read_bytes() != data:
+            raise ValueError('刷新写后回读失败；原文件备份在 ' + str(backup.relative_to(ROOT)))
     write_json(STATE/'muse-mirror-files.json',{'files':mirror['hashes'],'time':now()})
     state=sync_status(); state.update(marked_at=mirror['marked_at'],mirror_sha256=sha(raw),channel=remote.channel,remote=remote.location)
     write_json(STATE/'SYNC-STATUS.json',state)
-    return {'refreshed':len(values),'next':'render，重写三段设置并回显核对'}
+    return {'refreshed':len(changed),'backup':backup.relative_to(ROOT).as_posix(),'next':'render 只生成三段候选，交主人决定是否贴；不改已有设置，主人明说帮我贴才先全文回读备份到私密目录并展示，贴后真实回显核对'}
 
 def policy_allows(rel):
     safe_rel(rel)
@@ -303,6 +344,11 @@ def main():
     p=argparse.ArgumentParser(description=__doc__); sub=p.add_subparsers(dest='cmd',required=True)
     for cmd in ('publish','pull','refresh'):
         a=sub.add_parser(cmd); a.add_argument('--channel',choices=['github','folder','device']); a.add_argument('--remote')
+        if cmd in ('publish', 'refresh'):
+            a.add_argument('--purpose', choices=['inquiry', 'quote'], default='inquiry')
+            a.add_argument('--include-prices', action='store_true', help='主人明确同意仅报价包包含价目；不修改旧配置')
+        if cmd == 'refresh':
+            a.add_argument('--confirm-overwrite', action='store_true', help='主人核对干跑清单并同意后才覆盖')
     sub.add_parser('status'); sub.add_parser('checkpoint')
     a=sub.add_parser('write'); a.add_argument('--target',required=True); a.add_argument('--file',required=True)
     a=sub.add_parser('adopt'); a.add_argument('--source',required=True)
@@ -323,7 +369,7 @@ def main():
         location=a.remote or state.get('remote')
         if not location: raise ValueError('首次运行须 --remote 主人私有仓或网盘目录')
         remote=Remote('folder' if channel=='device' else channel,location)
-        result={'publish':publish,'pull':pull,'refresh':refresh}[a.cmd](remote)
+        result = pull(remote) if a.cmd == 'pull' else refresh(remote, a.purpose, a.include_prices, a.confirm_overwrite) if a.cmd == 'refresh' else publish(remote, a.purpose, a.include_prices)
     print(json.dumps(result,ensure_ascii=False,indent=2))
     return 1 if any(x.get('status')=='rejected' for x in result.get('results',[])) else 0
 

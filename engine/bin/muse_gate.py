@@ -193,7 +193,8 @@ def _installed_skills():
 
 
 def _sample_read_proofs(manifest, count=3, exclude=()):
-    return kbpack.sample_read_proofs(manifest, pack_dir=kbpack.KBPACK_DIR, count=count, exclude=exclude)
+    return kbpack.sample_read_proofs(manifest, pack_dir=kbpack.KBPACK_DIR, count=count, exclude=exclude,
+                                     require_rules=setup_status()["status"] != "READY")
 
 
 def _is_expired(sync=None, kb_st=None):
@@ -1640,12 +1641,49 @@ def _update_cliche_streak(ratio, hollow_reasons, run_state=None, rid=None):
     return warnings, failed
 
 
+def rules_readiness(body, kind, run=None, run_state=None, allow_noscript=False):
+    """当前交付的开工规矩读证，复用现有帧、抽查、来源与轮次校验；不持久化就绪。"""
+    if kind not in TYPES or kind == 'heartbeat':
+        return {'verified': False, 'reason': '心跳与未知类型不能作为开工规矩证明'}
+    if ENGINE != 'muse':
+        return {'verified': False, 'reason': '本路径只验证 Muse；其他引擎保持原判定'}
+    manifest, state = _kbpack_state()
+    line, _ = _split_boot_and_body(_strip_frontmatter(body))
+    parsed, errors = _parse_boot_line(line)
+    if not parsed or errors or not manifest or not isinstance(state, dict) or state.get('status') != 'READY':
+        return {'verified': False, 'reason': '缺少有效当前包和开工帧'}
+    if run is None and not (allow_noscript and parsed['run_id'] == 'NO_RUN'):
+        return {'verified': False, 'reason': '缺少当前运行记录'}
+    failures = _check_runtime_guards(kind, body, parsed['run_id'], run,
+        mutate_run=False, allow_noscript=allow_noscript, run_state=run_state)
+    proofs = _parse_read_proofs(parsed['fields'].get('读证', ''))
+    core_read = any(manifest.get('anchors', {}).get(anchor, {}).get('file') == 'MUSE-CORE.md'
+                    and manifest['anchors'][anchor].get('len', 0) >= 30
+                    for anchor, quote in proofs)
+    return {'verified': not failures and core_read,
+            'reason': '当前规矩读证已核对' if not failures and core_read else '规矩读证未通过',
+            'fails': failures, 'run_id': parsed['run_id'], 'draft_sha256': sha(body),
+            'kbpack_fingerprint': manifest.get('fingerprint')}
+
+
+def delivery_context(body, kind, run=None, run_state=None, allow_noscript=False):
+    ctx = context()
+    ctx['setup_path'] = 'settings-echo' if ctx['setup'] == 'READY' else None
+    if ctx['setup'] == 'AWAITING_SETTINGS_ECHO':
+        proof = rules_readiness(body, kind, run, run_state, allow_noscript)
+        if proof['verified']:
+            ctx['setup'] = 'READY'
+            ctx['setup_path'] = 'session-rules-check'
+    return ctx
+
+
 def check(kind, draft, rid, turn=None, large_file=False):
     body = Path(draft).read_text(encoding='utf-8')
-    failures = evaluate(kind, body, draft_path=draft)
     warnings = []
     run = valid_run(rid, kind)
     run_state = _load_run_state(rid, run) if run else None
+    ctx = delivery_context(body, kind, run, run_state)
+    failures = evaluate(kind, body, ctx=ctx, draft_path=draft)
     if not run:
         failures.append('RUN_UNKNOWN_OR_CHANGED')
     else:
@@ -1681,6 +1719,7 @@ def check(kind, draft, rid, turn=None, large_file=False):
         'run_sha256': sha(json.dumps(run_snapshot, sort_keys=True)),
         'base_run_sha256': sha(json.dumps(run, sort_keys=True)),
         'boot_code': issued_code,
+        'setup_path': ctx.get('setup_path'),
         'run_snapshot': run_snapshot,
         'time': now(), 'fails': failures,
         'warnings': warnings, 'verdict': 'PASS',
@@ -1691,7 +1730,7 @@ def check(kind, draft, rid, turn=None, large_file=False):
     result['receipt_id'] = sha(json.dumps(result, sort_keys=True))
     p = BASE / 'receipts' / (result['receipt_id'] + '.json')
     write_json(p, result)
-    bundle = {'run': run_snapshot, 'receipt': result, 'draft': body}
+    bundle = {'run': run_snapshot, 'receipt': result, 'draft': body, 'setup_path': result['setup_path']}
     out = inside('outbox/delivery-' + result['receipt_id'] + '.md')
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text('---\ncategory: 交付物\nsource: ' + ENGINE + '\ncreated_at: ' + now() + '\n---\n```json\n' + json.dumps(bundle, ensure_ascii=False, indent=2) + '\n```\n', encoding='utf-8')
@@ -1732,7 +1771,8 @@ def verify_noscript_draft(draft, kind=None):
 
     recomputed_skills = {}
     used_skill_sentences = {}
-    failures = evaluate(kind, body, draft_path=draft)
+    ctx = delivery_context(body, kind, run_obj, run_state, allow_noscript=True)
+    failures = evaluate(kind, body, ctx=ctx, draft_path=draft)
     if b_rid != 'NO_RUN' and not run_obj:
         failures.append('RUN_UNKNOWN_OR_CHANGED')
         for f in _check_runtime_guards(kind, body, rid_for_check, None, mutate_run=False, allow_noscript=False, recomputed_skills=recomputed_skills, used_skill_sentences=used_skill_sentences):
@@ -1775,6 +1815,7 @@ def verify_noscript_draft(draft, kind=None):
     result = {
         'source': ENGINE, 'type': kind, 'run_id': rid_for_check, 'draft_sha256': sha(body),
         'fingerprint': fingerprint(), 'noscript_recomputed': True, 'time': now(),
+        'setup_path': ctx.get('setup_path'),
         'fails': [], 'warnings': warnings, 'verdict': 'PASS',
         'meaning': '本地机器复算通过并签发回执；仍需人工独立审查',
     }
@@ -1856,7 +1897,7 @@ def verify(receipt, draft):
     if r.get('type') not in TYPES or r.get('verdict') != 'PASS':
         failures.append('INVALID_RECEIPT')
     else:
-        failures += evaluate(r['type'], body, draft_path=draft)
+        failures += evaluate(r['type'], body, ctx=delivery_context(body, r['type'], run_for_check), draft_path=draft)
         if run_for_check:
             for f in _check_runtime_guards(r['type'], body, r.get('run_id'), run_for_check, mutate_run=False):
                 if f not in failures:
@@ -1893,7 +1934,7 @@ def verify_packet(packet):
     if r.get('verdict') != 'PASS' or r.get('type') not in TYPES:
         failures.append('INVALID_RECEIPT')
     else:
-        failures += evaluate(r['type'], draft, draft_path=packet)
+        failures += evaluate(r['type'], draft, ctx=delivery_context(draft, r['type'], run), draft_path=packet)
         if run or r.get('type') in STRICT_KBPACK_TYPES:
             for f in _check_runtime_guards(r['type'], draft, r.get('run_id'), run, mutate_run=False):
                 if f not in failures:
@@ -2010,7 +2051,7 @@ def main():
     else:
         result = heartbeat()
     print(json.dumps(result, ensure_ascii=False, indent=2))
-    return int(result.get('verdict') == 'FAIL' or result.get('status') in ('DRIFT', 'AWAITING_SETTINGS_ECHO') or ('total' in result and result['passed'] != result['total']))
+    return int(result.get('verdict') == 'FAIL' or result.get('status') in ('DRIFT', 'AWAITING_SETTINGS_ECHO', 'MANAGED_SETTINGS_FALLBACK', 'MANAGED_SETTINGS_OUTSIDE_CHANGED') or ('total' in result and result['passed'] != result['total']))
 
 
 if __name__ == '__main__':

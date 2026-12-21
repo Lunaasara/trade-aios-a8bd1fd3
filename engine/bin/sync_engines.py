@@ -27,16 +27,96 @@ def rendered():
     return out
 
 
-def generate():
+def _load_state(name):
+    path = inside(ROOT / 'os/state' / name)
+    return json.loads(path.read_text(encoding='utf-8')) if path.is_file() else {}
+
+
+def register_candidates():
+    """与安装器共用待合并账；正文一致才算已采纳，不能因候选存在报完成。"""
+    import datetime
+    start, end = '<!-- settings-candidates:start -->', '<!-- settings-candidates:end -->'
+    jp = inside(ROOT / 'os/pending-merges.json')
+    mp = inside(ROOT / 'os/pending-merges.md')
+    entries = json.loads(jp.read_text()) if jp.exists() else []
+    prior = {r['new_file']: r for r in entries}
+    entries = [r for r in entries if r.get('kind') != 'settings-candidate'
+               and not r.get('new_file', '').startswith('os/local/settings-candidates/')]
+    additions = []
+    for rel in list(rendered()) + ['SOUL.md', '.gemini/settings.json']:
+        candidate = inside(ROOT / 'os/local/settings-candidates' / rel)
+        target = ROOT / rel
+        if not candidate.is_file():
+            continue
+        try:
+            adopted = inside(target).is_file() and target.read_bytes() == candidate.read_bytes()
+        except ValueError:
+            adopted = False
+        if adopted:
+            continue
+        cr = candidate.relative_to(ROOT).as_posix()
+        additions.append(dict(file=rel, new_file=cr, kind='settings-candidate', security=True,
+                              first_seen=prior.get(cr, {}).get('first_seen') or datetime.date.today().isoformat()))
+    save_json(jp, entries + additions)
+    body = mp.read_text(encoding='utf-8') if mp.exists() else '读者：两者。\n\n# 待合并更新清单\n'
+    import re
+    body = re.sub(re.escape(start) + r'.*?' + re.escape(end), '', body, flags=re.S).rstrip()
+    # 安装器可能已登记同一候选，统一用本节展示，避免重复计数。
+    body = '\n'.join(line for line in body.splitlines() if '→ 新版在 os/local/settings-candidates/' not in line)
+    # 汇总句也从同一账本重算，避免采纳后仍显示旧数量。
+    body = '\n'.join(line for line in body.splitlines() if not line.startswith((
+        '现在共有 ', '现在没有待合并的更新', '常规文件无待合并；设置候选见下方')))
+    total = entries + additions
+    summary = ('现在共有 ' + str(len(total)) + ' 份待合并／待采纳，其中安全类 '
+               + str(sum(bool(r.get('security')) for r in total)) + ' 份。') if total else '现在没有待合并或待采纳的更新。'
+    lines = [start, '## 设置候选' + ('（黄色：待采纳）' if additions else ''), summary]
+    lines += ['- [ ] 【待采纳】' + r['file'] + ' → ' + r['new_file'] + '；请主人核对语义后决定' for r in additions]
+    if not additions:
+        lines.append('当前无待采纳设置候选。')
+    lines.append(end)
+    mp.write_text(body + '\n\n' + '\n'.join(lines) + '\n', encoding='utf-8')
+
+
+def generate(preserve_existing=True):
+    """首次生成前已有才登记 preexisting；之后生成的入口永不重新认领。"""
+    origins = _load_state('entry-origins.json')
+    preserved = _load_state('preserved-settings.json')
+    known_generation = bool(origins) or (ROOT / 'os/state/preserved-settings.json').exists() or (ROOT / 'os/state/skills-manifest.json').exists()
     for rel, body in rendered().items():
         p = ROOT / rel
-        if p.is_symlink(): raise ValueError('入口不允许符号链接：' + rel)
-        if p.exists() and p.read_text(encoding='utf-8') != body:
-            backup = ROOT / 'os/state/engine-backups' / stamp() / rel
-            backup.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(p, backup)
-            print('旧入口已保全：' + str(backup.relative_to(ROOT)))
-        p.write_text(body, encoding='utf-8')
-    print('五家入口已从 os/kernel/frontdoor.md 生成；Claude 经 @AGENTS.md 共享同一块，Grok 命令行共用 AGENTS.md')
+        exists = p.exists() or p.is_symlink()
+        if rel not in origins:
+            origins[rel] = {'origin': 'unknown' if known_generation else 'preexisting' if exists else 'generated'}
+            if exists and not known_generation:
+                preserved[rel] = {'symlink': str(p.readlink())} if p.is_symlink() else {'original': digest(p)}
+        # 迁移老登记时不能证明创建前已存在，不继承成原有设置。
+        if origins[rel]['origin'] != 'preexisting':
+            preserved.pop(rel, None)
+        if exists:
+            if p.is_file() and not p.is_symlink() and p.read_bytes() != body.encode('utf-8'):
+                backup = inside(ROOT / 'os/state/engine-backups' / digest(p) / rel)
+                if not backup.exists():
+                    backup.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(p, backup)
+                if backup.read_bytes() != p.read_bytes():
+                    raise ValueError('入口备份回读失败：' + rel)
+            candidate = inside(ROOT / 'os/local/settings-candidates' / rel)
+            candidate.parent.mkdir(parents=True, exist_ok=True)
+            candidate.write_text(body, encoding='utf-8')
+            print('保留现有入口，补充候选另存：' + rel)
+        else:
+            inside(p).write_text(body, encoding='utf-8')
+            origins[rel] = {'origin': 'generated'}
+            preserved.pop(rel, None)
+    save_json(ROOT / 'os/state/entry-origins.json', origins)
+    save_json(ROOT / 'os/state/preserved-settings.json', preserved)
+    note = inside(ROOT / 'os/local/settings-candidates/additions-conflicts.md')
+    note.parent.mkdir(parents=True, exist_ok=True)
+    note.write_text('读者：两者。\n\n# 新增项／与原有冲突项\n\n- 新增项：外贸规矩、出门检查与技能入口，均为补充候选。\n- 与原有冲突项：尚未分析原设置的语义冲突，建议保留原有；不能把内容差异当成主人同意。\n- 表达习惯按原有；业务规则列出让主人选；安全限制不改设置，只停相关动作。\n- 冲突一次最多5条，其余默认按原有；主人点头才加建议。\n- 候选一致不代表已加载，未采纳项登记 os/pending-merges.md 并显示黄色。\n', encoding='utf-8')
+    register_candidates()
+    for warning in entry_warnings():
+        print('黄色告警：' + warning)
+    print('入口候选已从 os/kernel/frontdoor.md 生成；已有入口原样保留')
 
 
 def fingerprint(folder):
@@ -83,12 +163,44 @@ def skills(mode='symlink'):
     print(f'技能已同步：{len(hashes)} 个文件，模式 {mode}')
 
 
+def shared_matches(rel, body):
+    p = ROOT / rel
+    if p.is_symlink() or not p.is_file():
+        return False
+    current = p.read_text(encoding='utf-8')
+    if rel == 'CLAUDE.md':
+        return '@AGENTS.md' in current.splitlines() and shared_matches('AGENTS.md', rendered()['AGENTS.md'])
+    shared = body.split(END, 1)[0] + END
+    return current.count(START) == 1 and current.count(END) == 1 and shared in current
+
+
+def entry_warnings():
+    warnings = []
+    for rel, body in rendered().items():
+        if not shared_matches(rel, body):
+            warnings.append(rel + ' 共享红线块缺失或已变化；只报不改，候选待主人核对采纳')
+        elif not entry_matches(rel, body):
+            warnings.append(rel + ' 入口与当前候选不同；待采纳，不代表新规则生效')
+    return warnings
+
+
+def entry_matches(rel, body):
+    p = ROOT / rel
+    return not p.is_symlink() and p.is_file() and p.read_text(encoding='utf-8') == body
+
+
 def check():
     errors = []
     for rel, body in rendered().items():
-        p = ROOT / rel
-        if not p.is_file() or p.read_text(encoding='utf-8') != body:
-            errors.append(rel + ' 共享块或已登记专属块不一致')
+        if entry_matches(rel, body):
+            continue
+        candidate = ROOT / 'os/local/settings-candidates' / rel
+        if not candidate.is_file() or candidate.is_symlink() or candidate.read_text(encoding='utf-8') != body:
+            errors.append(rel + ' 补充候选缺失或与当前规则不一致（已过期），须重新生成并核对')
+        else:
+            print('现有设置保留，候选未自动生效：' + rel)
+    for warning in entry_warnings():
+        print('黄色告警：' + warning)
     manifest = ROOT / 'os/state/skills-manifest.json'
     if not manifest.exists(): errors.append('缺少技能指纹清单')
     else:
@@ -100,16 +212,16 @@ def check():
             dst = ROOT / rel
             if not dst.exists() or fingerprint(dst) != expected: errors.append(rel + ' 技能指纹不符')
     for e in errors: print('报警：' + e)
-    if not errors: print('前门共享块、专属块登记、三引擎技能指纹校验通过')
+    if not errors: print('候选及技能指纹校验通过；入口状态以黄色告警及待采纳清单为准' if entry_warnings() else '前门共享块、专属块登记、三引擎技能指纹校验通过')
     return bool(errors)
 
 
 def main():
     p = ChineseParser(description=__doc__); sub = p.add_subparsers(dest='cmd', required=True)
-    sub.add_parser('generate'); sub.add_parser('check')
+    sub.add_parser('generate').add_argument('--preserve-existing', action='store_true', default=True); sub.add_parser('check')
     a = sub.add_parser('skills'); a.add_argument('--mode', choices=['symlink', 'copy'], default='symlink')
     a = p.parse_args()
-    if a.cmd == 'generate': generate()
+    if a.cmd == 'generate': generate(a.preserve_existing)
     elif a.cmd == 'skills': skills(a.mode)
     else: return check()
 

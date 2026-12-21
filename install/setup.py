@@ -725,6 +725,16 @@ class Writer:
 
     def put(self, path: Path, data: bytes):
         rel = str(path.relative_to(self.target))
+        if rel in ('SOUL.md', '.gemini/settings.json') and (path.exists() or path.is_symlink() or any(parent.is_symlink() for parent in path.parents if parent != self.target and self.target in parent.parents)):
+            self.new.pop(rel, None)
+            candidate = self.target / 'os/local/settings-candidates' / rel
+            if any(part.is_symlink() for part in (candidate, *candidate.parents)):
+                raise ValueError('候选路径禁止符号链接')
+            candidate.parent.mkdir(parents=True, exist_ok=True)
+            candidate.write_bytes(data)
+            self.kept.append((rel, str(candidate.relative_to(self.target))))
+            print('保留主人现有设置，另存待采纳候选：' + rel)
+            return
         path.parent.mkdir(parents=True, exist_ok=True)
         if path.exists():
             cur = _sha(path.read_bytes())
@@ -824,16 +834,28 @@ class Writer:
                     if side.is_file() and pattern.fullmatch(side.name):
                         mappings[str(side.relative_to(self.target))] = frel
         mappings.update({side: rel for rel, side in self.kept})
+        for rel in ('AGENTS.md', 'CLAUDE.md', 'GEMINI.md', 'MUSE.md', 'GROKBOT.md', 'SOUL.md', '.gemini/settings.json'):
+            candidate = self.target / 'os/local/settings-candidates' / rel
+            current = self.target / rel
+            linked = any(p.is_symlink() for p in (current, *current.parents))
+            if candidate.is_file() and (linked or not current.is_file() or current.read_bytes() != candidate.read_bytes()):
+                mappings[str(candidate.relative_to(self.target))] = rel
         entries = []
         for srel, frel in sorted(mappings.items()):
             side = self.target / srel
             if not side.is_file():
                 continue
+            current = self.target / frel
+            if (srel.startswith('os/local/settings-candidates/')
+                    and not any(p.is_symlink() for p in (current, *current.parents))
+                    and current.is_file() and current.read_bytes() == side.read_bytes()):
+                continue
             entries.append({
                 "file": frel,
                 "new_file": srel,
+                "kind": "settings-candidate" if srel.startswith("os/local/settings-candidates/") else "file-merge",
                 # 安全类＝规则文件与前门（前门里有主人红线节，红线更新不合并照样不生效）
-                "security": frel.startswith("os/kernel/") or frel in ("AGENTS.md", "CLAUDE.md"),
+                "security": frel.startswith("os/kernel/") or frel in ("AGENTS.md", "CLAUDE.md", "GEMINI.md", "MUSE.md", "GROKBOT.md", "SOUL.md", ".gemini/settings.json"),
                 "first_seen": prev.get(srel) or today,
             })
         jpath.parent.mkdir(parents=True, exist_ok=True)
@@ -842,12 +864,12 @@ class Writer:
         lines = ["# 待合并更新清单（读者：两者）", "",
                  "升级时你改过的文件不会被覆盖，新版放在同名 `.new` 文件里，都登记在这张清单上。", ""]
         if entries:
-            lines.append(f"现在共有 {len(entries)} 份待合并，其中安全类 {nsec} 份。安全类是规则文件（os/kernel/）与前门（AGENTS.md/CLAUDE.md）：不合并，官方的安全修复就不会生效。")
+            lines.append(f"现在共有 {len(entries)} 份待合并，其中安全类 {nsec} 份。安全类是规则文件（os/kernel/）与各引擎入口设置：不合并，官方的安全修复就不会生效。")
             lines.append("另一个一劳永逸的办法：把你的改法搬进覆盖层 `os/local/overrides/`（让 AI 用「合并更新」技能的搬移选项，或跑 setup.py --to-overlay <路径>），正本恢复官方版，以后这份不再产生待合并文件。")
             lines.append("合并办法：跟 AI 说一句「合并更新」，它会逐份带你对比、你点头一份它合一份（技能 os/skills/merge-updates/）。")
             lines.append("")
             for e in entries:
-                lines.append(f"- {'【安全类】' if e['security'] else '【普通】'}{e['file']} → 新版在 {e['new_file']}（自 {e['first_seen']} 起待合并）")
+                lines.append(f"- {'[ ] 【待采纳】' if e['kind'] == 'settings-candidate' else '【安全类】' if e['security'] else '【普通】'}{e['file']} → 新版在 {e['new_file']}（自 {e['first_seen']} 起待合并）")
         elif not flow_conflict:
             lines.append("现在没有待合并的更新，全部文件都是最新版。")
         if flow_conflict:
@@ -947,6 +969,7 @@ def migrate_02(target, data):
 
 
 def install(data: dict, target: Path, reconfigure=False, original=None):
+    new_install = not target.exists()
     target.mkdir(parents=True, exist_ok=True)
     for base in (target / "os", target / "trade"):
         if base.is_symlink():
@@ -957,6 +980,9 @@ def install(data: dict, target: Path, reconfigure=False, original=None):
     migrate_02(target, data)
     w = Writer(target)
     try:
+        if new_install:
+            # 首次安装先留版本与账本，后续中断仍可识别并经显式 --upgrade 恢复。
+            w.text(target / "VERSION", VERSION + "\n")
         _install(data, target, w, reconfigure, original)
     finally:
         # 即使中途出错，也记下已经写出的文件，之后加 --upgrade 重跑即可接着装
@@ -1238,8 +1264,8 @@ def _install(data: dict, target: Path, w: "Writer", reconfigure=False, original=
     if not rawreadme.exists():
         rawreadme.write_text(
             "# 原始资料（读者：两者）\n\n"
-            "这里是老资料**原件**的家：电脑里已有的文件夹、课程、报告、业务原件，先原样放进这里，只进不改——原件在本目录里只读存放，不许改名改内容、不许拿这里的原件直接对外用。\n\n"
-            "- 放进来之后走 `intake`（资料融入）分诊：盘点、四态标注、主人确认，确认后才登记归位、进事实层；没确认的只算待分，不算事实。\n"
+            "这里存放老资料的**副本**：电脑里已有的文件夹、课程、报告、业务资料，复制一份归类，原件不动。源文件只读，不改名、不改内容；这里的保全副本也不直接对外用。\n\n"
+            "- 放进来之后走 `intake`（资料融入）分诊：盘点、四态标注、主人确认，确认后才登记副本分类、进事实层；没确认的只算待分，不算事实。\n"
             "- 要分细，只许在本目录内按分类建子目录；系统其他分区不许为放原件新造目录。\n"
             "- 本目录内容默认不提交 Git（只有本说明会提交），原件请自己另做备份。\n",
             encoding="utf-8")
@@ -1260,7 +1286,7 @@ def _install(data: dict, target: Path, w: "Writer", reconfigure=False, original=
     skills_manifest = osdir / "state/skills-manifest.json"
     sync_mode = json.loads(skills_manifest.read_text()).get("mode", "symlink") if skills_manifest.exists() else "symlink"
     for command in ("generate", "skills", "check"):
-        args = ["--mode", sync_mode] if command == "skills" else []
+        args = ["--mode", sync_mode] if command == "skills" else ["--preserve-existing"] if command == "generate" else []
         subprocess.run([sys.executable, "-B", str(osdir / "bin/sync_engines.py"), command, *args], check=True)
     sync_file = osdir / "state/SYNC-STATUS.json"
     role_changed = old_answers.get("muse_role", "auto") != data.get("muse_role", "auto")
@@ -1279,10 +1305,10 @@ def _install(data: dict, target: Path, w: "Writer", reconfigure=False, original=
         sync_file.write_text(json.dumps(old_sync, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     if "muse" in data["engines_list"]:
         subprocess.run([sys.executable, "-B", str(osdir / "bin/muse_setup.py"), "render"], check=True)
-        print("Muse 三段设置已生成；请写进设置并回显，status 核对 hash 后才可出客户稿。")
+        print("Muse 三段设置已生成、待你决定是否贴；不贴也能用知识库，但 Muse 不会因此长期记住你的习惯。AI 不自动写设置；只有你明说「帮我贴」才先全文回读备份到私密目录并展示，再按授权操作。贴后真实回读一致才称已写入并核对一致；客户稿仍须原核验门。")
     if "grok" in data["engines_list"]:
         subprocess.run([sys.executable,'-B',str(osdir/'bin/engine_setup.py'),'render','--engine','grok'],check=True)
-        print('Grok 三段设置已生成；仍须 App 回显与能力实测。')
+        print('Grok 三段设置已生成、待你决定是否贴；不自动改已有设置，选择贴后仍须 App 回显与能力实测。')
     if _yes(data.get("schedules")):
         if sys.platform == "darwin":
             subprocess.run([sys.executable, "-B", str(osdir / "bin/schedule.py"), "enable"], check=True)
@@ -1409,6 +1435,8 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     verify_package()
     target = Path(a.target).expanduser().resolve()
+    if not (a.force or a.ack_merge or a.to_overlay) and (target.exists() or Path(a.target).expanduser().is_symlink()):
+        sys.exit("停手：首次安装只允许使用尚不存在的新目录，不动已有文件夹；请换一个新路径。已有实例升级会改动内容，须主人明确要求后再用 --upgrade。")
     if a.ack_merge:
         rel = a.ack_merge.replace("\\", "/").lstrip("/")
         fpath = target / rel
@@ -1420,8 +1448,15 @@ def main(argv=None) -> int:
         entries = json.loads((target / w.PENDING_JSON).read_text(encoding="utf-8"))
         matching = [target / e["new_file"] for e in entries if e["file"] == rel
                     and (target / e["new_file"]).read_bytes() == fpath.read_bytes()]
+        # 设置候选逐字采纳后可能已从待办清单消失，仍支持显式确认并清理同版候选。
+        if rel in ('AGENTS.md', 'CLAUDE.md', 'GEMINI.md', 'MUSE.md', 'GROKBOT.md', 'SOUL.md', '.gemini/settings.json'):
+            candidate = target / 'os/local/settings-candidates' / rel
+            if (not any(p.is_symlink() for p in (candidate, *candidate.parents, fpath, *fpath.parents))
+                    and candidate.is_file() and candidate.read_bytes() == fpath.read_bytes()
+                    and candidate not in matching):
+                matching.append(candidate)
         if not matching:
-            sys.exit("无法承认合并：正文与清单中的普通或时间戳 .new 均非逐字一致；混合版保留待处理，不删除任何留存稿。")
+            sys.exit("无法承认合并：正文与清单中的普通、时间戳 .new 或设置候选均非逐字一致；混合版保留待处理，不删除任何留存稿。")
         hashes = json.loads(hpath.read_text(encoding="utf-8"))
         hashes[rel] = _sha(fpath.read_bytes())
         hpath.write_text(json.dumps(hashes, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
@@ -1437,6 +1472,13 @@ def main(argv=None) -> int:
     test_root = TEMPLATE_ROOT / ".tmp-test"
     if target == TEMPLATE_ROOT or (TEMPLATE_ROOT in target.parents and test_root not in target.parents):
         sys.exit("不要装进模板目录本身，请指定一个新目录")
+    if a.force and target.exists():
+        version_file = target / "VERSION"
+        known_version = (version_file.is_file() and not version_file.is_symlink()
+                         and re.fullmatch(r"0\.\d+\.\d+-trade", version_file.read_text(encoding="utf-8").strip()))
+        markers = (target / HASHES, target / "os/answers.json")
+        if not known_version or not any(p.is_file() and not p.is_symlink() for p in markers):
+            sys.exit("停手：目标不是可识别的已有外贸版实例，不能用 --upgrade/--force 向普通旧文件夹补装；请安装到新目录。")
     answers_path = target / "os/answers.json"
     original = json.loads(answers_path.read_text(encoding="utf-8")) if a.force and answers_path.exists() else None
     if original is not None and not a.reconfigure:
@@ -1491,13 +1533,13 @@ def main(argv=None) -> int:
             print("\n完成。先确认你的 AI 能用：" + "；".join(checks) + "。")
         else:
             print("\n完成。先确认你的 AI 能打开这个目录、读到 AGENTS.md。")
-        print("外贸版第一天：①说「开始上手」；②用 intake 整理旧文件夹；③补公司档案最低四项：产品、型号、起订量、交期区间；④拿一条真询盘试 ft-inquiry-conversion。")
+        print("外贸版第一天：①说「开始上手」；②用 intake 从旧文件夹复制一份归类，原件不动；③补公司档案最低四项：产品、型号、起订量、交期区间；④拿一条真询盘试 ft-inquiry-conversion。")
         print("预置纠正种子已安装；主人的新纠正另记卡，不把种子冒充个人历史。")
         print("一周复盘的日期不按装机日算：上手第 6 步会把「一周复盘日期」写进 os/memory/onboarding.md；没有定时能力时，可按该日期设置本人日历提醒。没有定时任务的 AI 不会主动提醒你，复盘靠开工播报带出，或你想起来时说一句「上手复盘」。")
     print("本系统作者 Sharon，版权所有；仅限获得作者分享的本人自用，禁止转售、用于售卖课程或二次分发（详见 LICENSE）。")
     print("系统自检放在 os/tests/：升级后或改完规矩，跟 AI 说一句「跑一次健康自检」就行（它会跑 os/tests/selfcheck.py 把结果念给你听）；里面还有 5 个注入自测场景，每月挑一个发给它，验它会不会被外面的话带偏。")
     print("备份提醒：请将整个实例目录私密备份到加密盘或私有网盘，包含 trade/company-profile/、trade/clients/、os/memory/、os/local/、os/answers.json、两份隐藏账本、os/state/主表.md、trade/campaigns/、trade/原始资料/ 及 trade/outputs/。Git 默认忽略核心私密目录，不是完整备份；外部 price_file 价目另备份；恢复按安装包中的 docs/UPGRADE-AND-BACKUP.md 逐项核对。")
-    print("还有一本账也要一起备份：os/.installed-hashes.json（升级账本）和 os/pending-merges.json/.md（待合并清单）。账本在，升级才分得清哪些文件是你改过的、最省事；万一丢了也不怕，重跑安装会走账本重建（现有文件全按你的版本保留、官方新版另存 .new，缺的照常补），只是每份都要逐份对比合并，多花功夫。")
+    print("还有一本账也要一起备份：os/.installed-hashes.json（升级账本）和 os/pending-merges.json/.md（待合并清单）。账本在，升级才分得清哪些文件是你改过的、最省事；万一丢了也不怕，经主人明确同意后用 --upgrade 重跑安装会走账本重建（现有文件全按你的版本保留、官方新版另存 .new，缺的照常补），只是每份都要逐份对比合并，多花功夫。")
     return 0
 
 

@@ -5,6 +5,7 @@ import argparse
 import datetime as dt
 import hashlib
 import html
+import json
 import os
 import re
 import sys
@@ -315,7 +316,7 @@ def main(argv=None):
     a = parser.parse_args(argv)
     try:
         if a.cmd in ('export','import','sync'):
-            import crm_store, json
+            import crm_store
             result = crm_store.export(a.out) if a.cmd=='export' else crm_store.import_rows(crm_store.read_rows(a.file)) if a.cmd=='import' else crm_store.sync(a.file)
             print(json.dumps(result,ensure_ascii=False,indent=2))
             return int(bool(result.get('conflicts')))
@@ -343,6 +344,11 @@ def main(argv=None):
             path, data, body = find_card(a.name)
             if a.cmd == 'show':
                 print(path.read_text(encoding='utf-8'), end='')
+                if data.get('crm_extra_fields_json'):
+                    extra = json.loads(data['crm_extra_fields_json'])
+                    print('\n## 其他字段（导入附加字段）')
+                    for key, value in extra.items():
+                        print('- ' + str(key) + '：' + str(value))
                 return 0
             if a.cmd == 'log':
                 is_first_touch=not data.get('last_touch')

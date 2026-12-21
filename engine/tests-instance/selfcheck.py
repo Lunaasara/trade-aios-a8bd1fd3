@@ -101,7 +101,10 @@ _sync = subprocess.run([sys.executable, "-B", str(OS / "bin/sync_engines.py"), "
 if _sync.returncode:
     problems.append("前门或技能指纹校验失败：" + _sync.stdout.strip())
 else:
-    notes.append("三引擎共享前门与技能指纹一致。")
+    if "黄色告警" in _sync.stdout:
+        problems.append("入口规则待核对或采纳：" + _sync.stdout.strip())
+    else:
+        notes.append("三引擎共享前门与技能指纹一致。")
 for rel in ("trade/流程卡.md", "os/state/主表.md"):
     if not (TARGET / rel).is_file(): problems.append("缺少 " + rel)
 

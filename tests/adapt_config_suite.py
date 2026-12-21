@@ -59,6 +59,7 @@ def upgrade_suite(t, work):
     return instance
 
 def suite(t, work):
+    no_touch_suite(t, work)
     instance = upgrade_suite(t, work)
     config = instance / 'trade/我的系统配置.md'
     good = configuration()
@@ -689,3 +690,64 @@ def fix4_suite(t, work, instance):
     result = subprocess.run(cmd+['--upgrade'], capture_output=True, text=True, timeout=180)
     t.expect('fix4 对齐后刷新清单', result)
     t.verify('fix4 对齐后解除重配提醒', '- [ ] 【重配核对】' not in pending.read_text())
+
+
+def no_touch_suite(t, work):
+    """真实 CLI 拒绝旧目录，逐文件核对内容和时间，拒绝时不新增文件。"""
+    old = work / 'existing-owner-folder'
+    old.mkdir()
+    (old / 'AGENTS.md').write_text('主人既有规则（虚构）\n')
+    (old / '.gitignore').write_text('owner-only\n')
+    (old / '蓝牙耳机资料.txt').write_text('蓝牙耳机（虚构），原件不动。\n')
+    before = t.snapshot(old)
+    command = [sys.executable, '-B', str(ROOT / 'install/setup.py'),
+               '--answers', str(ROOT / 'examples/trade-answers.example.json'), '--target', str(old)]
+    for flags in ([], ['--reconfigure'], ['--upgrade'], ['--force']):
+        result = subprocess.run(command + flags, capture_output=True, text=True, timeout=60)
+        t.expect('已有普通文件夹拒绝安装 ' + str(flags), result, 1, includes=('停手',))
+        t.verify('拒绝后原文件及修改时间不变 ' + str(flags), t.snapshot(old) == before)
+        t.verify('拒绝后没有补建子目录 ' + str(flags), not any(p.is_dir() for p in old.iterdir()))
+    empty = work / 'existing-empty-folder'; empty.mkdir()
+    result = subprocess.run(command[:-1] + [str(empty)], capture_output=True, text=True, timeout=60)
+    t.expect('已存在空目录也不得安装', result, 1, includes=('新目录',))
+    t.verify('拒绝后空目录仍为空', not list(empty.iterdir()))
+    link = work / 'old-folder-link'; link.symlink_to(old, target_is_directory=True)
+    result = subprocess.run(command[:-1] + [str(link)], capture_output=True, text=True, timeout=60)
+    t.expect('指向旧目录的符号链接拒绝首次安装', result, 1)
+    t.verify('链接目标原件不动', link.is_symlink() and t.snapshot(old) == before)
+    dangling = work / 'dangling-link'; destination = work / 'not-created'
+    dangling.symlink_to(destination, target_is_directory=True)
+    result = subprocess.run(command[:-1] + [str(dangling)], capture_output=True, text=True, timeout=60)
+    t.expect('悬空链接不当作新目录', result, 1)
+    t.verify('悬空链接目标未创建', not destination.exists())
+
+
+    # 模拟真正开始写入后的中断：可识别半安装，但普通旧目录仍不得借升级补装。
+    import importlib.util
+    from unittest import mock
+    spec = importlib.util.spec_from_file_location('task16_installer', ROOT / 'install/setup.py')
+    installer = importlib.util.module_from_spec(spec); spec.loader.exec_module(installer)
+    partial = work / 'interrupted-install'
+    with mock.patch.object(installer, '_install', side_effect=RuntimeError('模拟中断')):
+        try:
+            installer.install({}, partial)
+        except RuntimeError:
+            pass
+    t.verify('中断实例留下版本和账本', (partial/'VERSION').is_file() and (partial/installer.HASHES).is_file())
+    result = subprocess.run(command[:-1] + [str(partial), '--upgrade'], capture_output=True, text=True, timeout=180)
+    t.expect('显式升级可恢复中断的首次安装', result)
+    t.verify('恢复后核心文件齐全', all((partial/rel).is_file() for rel in ('AGENTS.md', 'os/answers.json', 'trade/流程卡.md')))
+
+
+def main():
+    import tempfile
+    import selftest as t
+    root = ROOT / '.tmp-test'; root.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=root, prefix='adapt-config-standalone-') as tmp:
+        suite(t, Path(tmp))
+    print('通过 {} / 失败 {}'.format(t.PASSED, t.FAILED))
+    return bool(t.FAILED)
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

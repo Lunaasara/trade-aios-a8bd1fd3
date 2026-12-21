@@ -638,13 +638,13 @@ def main():
             make_instance(instance)
             suite(instance)
         with tempfile.TemporaryDirectory(dir=test_root, prefix='trade-install-selftest-') as tmp:
-            installed_suite(Path(tmp))
+            installed_suite(Path(tmp) / "instance")
         import v03_suite
         with tempfile.TemporaryDirectory(dir=test_root, prefix='trade-v03-') as tmp:
             v03_suite.suite(sys.modules[__name__], Path(tmp))
         import v02_suite
         with tempfile.TemporaryDirectory(dir=test_root, prefix='trade-v02-') as tmp:
-            inst = Path(tmp)
+            inst = Path(tmp) / 'instance'
             expect('v0.2 工具测试真实安装', subprocess.run([sys.executable, '-B', str(ROOT / 'install/setup.py'), '--answers', str(ROOT / 'examples/trade-answers.example.json'), '--target', str(inst)], capture_output=True, text=True, timeout=120))
             v02_suite.suite(sys.modules[__name__], inst)
             import review_regressions

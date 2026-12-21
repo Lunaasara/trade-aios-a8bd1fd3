@@ -42,12 +42,12 @@ CONTENT='''# 外贸 AI 系统全景
 | Claude Code | 主会话结论、核验、客户面落笔 | CLAUDE.md→AGENTS.md、.claude/skills | 原生钩子可用时注入；否则显式 plan | Codex 独立施工或核验，声明顶替 |
 | Codex | 施工、表格与脚本、审查稿件 | AGENTS.md、.agents/skills | AGENTS 开工读序、沙箱与审批 | Gemini 批量或 Claude 接手，声明限制 |
 | Gemini | 批量生成与改写、补充审查 | GEMINI.md、.gemini/skills | 原生权限白名单与显式 plan | Codex 或 Claude 接手 |
-| Muse | 云端定时早报、每日 SDR、心跳、连接器 | MUSE.md、Soul/Memory/动态指令、镜像 | engine_setup render 后回显；首次实测 | 本地 schedule；无定时则开工播报＋日历提醒 |
+| Muse | 云端定时早报、每日 SDR、心跳、连接器 | MUSE.md、Soul/Memory/动态指令、镜像 | engine_setup render 只生成；主人选择贴后回显；首次实测 | 本地 schedule；无定时则开工播报＋日历提醒 |
 | Grok | X 与社媒检索、客户动态、竞品舆情 | 命令行 AGENTS.md/.claude/skills；App GROKBOT.md | 人物设定、共享记忆、工作流/Routine | 另一有浏览器引擎检索原文；没有则待核 |
 
 默认配置五家，主人可勾掉不用的；可用必须实测，安装文件不代表登录或平台配置成功。第一次开工按 engine-probes 实测八项，写 engine-capabilities；未测按缺能力处理。adapt plan 选择做法；交付统一 gate 和 verify。能力差异不得取消发送闸、证据或独立审查。任何顶替在第一行说明并留日志。
 
-Muse 防偷懒闸口（Grok App 同理）：防偷懒不靠自觉，靠「知识库单包指纹＋段落锚点读证＋机检门＋外签复算＋洗记忆」闭环。本地由 `os/bin/kbpack.py` 打包 12 件套（7 份规则与入口、技能索引、错题本、呈现标准、开工清单、我的系统配置），另附 `manifest.json` 导出上传，动态指令置顶写包指纹并每日定时 `kbpack.py status` 按内容漂移检不一致，DRIFT 时重建重传并回显指纹。每次开工及长对话每满 8 轮重锚（重锚后旧码与旧锚点作废），须按 `os/muse/kbpack/boot-checklist.md` 跑 `gate start` 抽 3 个段落锚点引用原文、加载命中技能正文并记 sha256、输出 `[BOOT|...]` 开工帧（无脚本平台标 `态:降(无脚本)` 且交付标「待本地复算」，由 `muse_gate verify` 复算出回执）；交付由六道闸（不读开工、不加载、懒省步、靠自觉、自评冒充、缺包与同步过期）硬拦截，叠加五类补盲（Soul 置顶与日扫防记忆压新、定时嵌校验且连 3 次无异抽原样防空转、有效信息比入检与连续套话升 FAIL、每 8 轮重锚防长文失忆、连接器完整性标志锁截断结论，详见 `os/muse/anti-laziness.md`），手机端输出按 `os/muse/presentation-standard.md` 机检，云端技能经母本优先的指纹接线层映射为连接器/草稿并显名降级。
+Muse 防偷懒闸口（Grok App 同理）：防偷懒不靠自觉，靠「知识库单包指纹＋段落锚点读证＋机检门＋外签复算＋记忆冲突提示」闭环。本地由 `os/bin/kbpack.py` 打包 12 件套（7 份规则与入口、技能索引、错题本、呈现标准、开工清单、我的系统配置），另附 `manifest.json` 导出上传，包指纹只作为候选交主人决定是否贴（不修改已有设置）并每日定时 `kbpack.py status` 按内容漂移检不一致，DRIFT 时重建后新增到独立版本位置，主人选择贴后才回显指纹。每次开工及长对话每满 8 轮重锚（重锚后旧码与旧锚点作废），须按 `os/muse/kbpack/boot-checklist.md` 跑 `gate start` 抽 3 个段落锚点引用原文、加载命中技能正文并记 sha256、输出 `[BOOT|...]` 开工帧（无脚本平台标 `态:降(无脚本)` 且交付标「待本地复算」，由 `muse_gate verify` 复算出回执）；交付由六道闸（不读开工、不加载、懒省步、靠自觉、自评冒充、缺包与同步过期）硬拦截，叠加五类补盲（会话显式读源与冲突提示防记忆压新、定时嵌校验且连 3 次无异抽原样防空转、有效信息比入检与连续套话升 FAIL、每 8 轮重锚防长文失忆、连接器完整性标志锁截断结论，详见 `os/muse/anti-laziness.md`），手机端输出按 `os/muse/presentation-standard.md` 机检，云端技能经母本优先的指纹接线层映射为连接器/草稿并显名降级。
 
 ## 唯一正本怎么做到
 frontdoor → sync_engines generate → 各 AI 入口；共享块一致性用 check 核对。技能源 os/skills → 各目录链接/副本 → 指纹校验。记忆与知识 → kb_lookup 输出来源位置。Muse/Grok → render 三段与 hash → bridge 工作副本 → 本地收件门 → 主人确认收编。投递、收编、触发、验收分别留证。

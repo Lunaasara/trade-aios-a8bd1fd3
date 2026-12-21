@@ -261,7 +261,8 @@ def suite(t,work):
     (inst/'AGENTS.md').write_text('broken derived')
     t.expect('安全修复派生入口',run('health','--fix'));t.verify('安全修复不动正本',all(p.read_bytes()==v for p,v in owned.items()))
     t.verify('安全修复逐项日志',len((inst/'os/state/health-fix.jsonl').read_text().splitlines())==4)
-    t.expect('修复后同步检查',run('sync_engines','check'))
+    t.expect('修复后仍提醒缺失红线',run('sync_engines','check'),includes=('黄色告警','共享红线块缺失'))
+    t.verify('修复没有改写入口或认领损坏入口',(inst/'AGENTS.md').read_text()=='broken derived' and 'AGENTS.md' not in read(inst/'os/state/preserved-settings.json'))
     # 制造多项实质故障，健康分必须失败。
     agents=(inst/'AGENTS.md').read_bytes();(inst/'AGENTS.md').write_text('broken');skills=inst/'os/state/skills-manifest.json';oldskills=skills.read_bytes();skills.write_text('{}')
     kb=inst/'trade/knowledge/broken.md';kb.write_text('[缺项](missing.md)')
@@ -284,7 +285,8 @@ def suite(t,work):
     t.expect('桥默认 none 不启用',t.run(cloud,'muse_bridge','publish','--remote',remote),1) if read(cloud/'os/answers.json')['muse_channel']=='none' else None
     # 导出许可变更后只放开指定 price-tiers。
     a=read(inst/'os/answers.json');a['muse_can_read_prices']='是';write_json(inst/'os/answers.json',a)
-    t.expect('显式允许价目导出',run('muse_bridge','publish','--channel','folder','--remote',remote));t.verify('仅授权价目出现','trade/company-profile/price-tiers.md' in read(remote/'mirror.json')['files'])
+    t.expect('旧价目开关不沿用询盘包',run('muse_bridge','publish','--channel','folder','--remote',remote));t.verify('询盘包无价目','trade/company-profile/price-tiers.md' not in read(remote/'mirror.json')['files'])
+    t.expect('单独报价用途显式导出',run('muse_bridge','publish','--channel','folder','--remote',remote,'--purpose','quote','--include-prices'));t.verify('仅独立报价包出现价目','trade/company-profile/price-tiers.md' in read(remote/'quote-mirror.json')['files'])
     # 符号链接攻击不能损害外部文件。
     victim=work/'victim';victim.write_text('unchanged');(remote/'mirror.json.writing').symlink_to(victim)
     t.expect('固定临时名链接不被跟随',run('muse_bridge','publish','--channel','folder','--remote',remote));t.verify('远端临时链接未伤外部',victim.read_text()=='unchanged')
@@ -300,11 +302,11 @@ def suite(t,work):
     replica=install(t,work/'replica',work,muse_role='cloud-copy',muse_can_read_prices='是')
     retired=inst/'trade/knowledge/retired.md';retired.write_text('候选方法。')
     t.expect('发布待撤回知识',run('muse_bridge','publish','--channel','folder','--remote',remote))
-    t.expect('云端刷新镜像',t.run(replica,'muse_bridge','refresh','--channel','folder','--remote',remote))
+    t.expect('云端刷新镜像',t.run(replica,'muse_bridge','refresh','--channel','folder','--remote',remote,'--confirm-overwrite'))
     t.verify('工作副本收到知识',(replica/'trade/knowledge/retired.md').is_file())
     retired.unlink();personal=replica/'trade/outputs/own.md';personal.write_text('personal')
     t.expect('发布撤回后镜像',run('muse_bridge','publish','--channel','folder','--remote',remote))
-    t.expect('云端撤回过期镜像文件',t.run(replica,'muse_bridge','refresh','--channel','folder','--remote',remote))
+    t.expect('云端撤回过期镜像文件',t.run(replica,'muse_bridge','refresh','--channel','folder','--remote',remote,'--confirm-overwrite'))
     t.verify('撤回进入备份且个人文件保留',not (replica/'trade/knowledge/retired.md').exists() and personal.read_text()=='personal')
     # 带代码块的报告证据包跨实例复算；两边来源相同才通过。
     run('kbpack','build');t.run(replica,'kbpack','build')

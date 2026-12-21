@@ -4,6 +4,7 @@
 import sys
 sys.dont_write_bytecode = True
 import csv
+import datetime as dt
 import json
 import shutil
 from pathlib import Path
@@ -84,9 +85,12 @@ def apply(csvfile, move=False, local_only=False):
     for src, dest, sha, restricted in plans:
         # Journal intent before any mutation; recover a partial operation with undo.
         dst = unique(dest)
-        entry = {'source': str(src), 'destination': str(dst), 'sha256': sha, 'status': 'planned', 'scope': '本地专用、不进镜像/知识库/卡片' if restricted else '扫描已通过'}
+        entry = {'source': str(src), 'source_authority': '主人原件正本', 'read_at': dt.datetime.now(dt.timezone.utc).isoformat(), 'destination': str(dst), 'sha256': sha, 'status': 'planned', 'scope': '本地专用、不进镜像/知识库/卡片' if restricted else '扫描已通过'}
         record['entries'].append(entry); save_json(log, record)
         dst = copy_new(src, dst)
+        if digest(dst) != sha or digest(src) != sha:
+            entry['status'] = 'source_changed'; save_json(log, record)
+            raise ValueError('复制期间原件发生变化，停止归位；原件不覆盖，副本待核对')
         entry['destination'] = str(dst); entry['status'] = 'copied'; save_json(log, record)
         if move:
             # Only remove source via a move after verified copy; no user file is deleted.

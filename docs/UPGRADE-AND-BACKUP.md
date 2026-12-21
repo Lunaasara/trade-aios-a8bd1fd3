@@ -12,7 +12,7 @@ python3 install/setup.py --target ~/my-trade-os --upgrade
 
 普通规则、工具和技能：本地改过的保留正文，新版另存 .new 并登记待合并；自建技能、纠正卡与公司档案不覆盖。两个挂件目录的已有内容由主人维护，壳升级只补缺；挂件自动更新不得越出两个目录。第三方依赖与来源见 VENDOR.md。
 
-前门根文件是衍生入口，重新生成前将旧内容保全到 os/state/engine-backups/。若需长期改规则，改 os/kernel/frontdoor.md 或覆盖层；运行 sync_engines generate 后再 check。技能复制/链接模式沿用指纹清单，遇到未归并的副本改动会停手。
+已有前门根文件和 AI 设置默认一字不动；sync_engines generate 只在独立的 os/local/settings-candidates/ 生成补充候选，check 分别核对保留原文与候选，不能把检查通过说成候选已加载。只有主人明确要求帮我贴，才使用 managed_settings 托管块工具；更新失败退回独立知识文件并每次显式加载。技能复制/链接模式沿用指纹清单，遇到未归并的副本改动会停手。
 
 升级后运行 `python3 os/bin/sync_engines.py check` 与 `python3 os/tests/selfcheck.py`；检查迁移清单和 .new，实际打开业务原件再确认。回退可使用升级前完整备份；不要把旧路径与新路径同时当活跃主表。
 

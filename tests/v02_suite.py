@@ -143,7 +143,7 @@ def suite(t, instance):
     expect('sync_engines 生成',run(instance,'sync_engines','generate'))
     expect('sync_engines 生成后通过',run(instance,'sync_engines','check'))
     gemini=instance/'GEMINI.md';gemini.write_text(gemini.read_text()+'\n私加规则\n')
-    expect('sync_engines 专属块未登记失败',run(instance,'sync_engines','check'),1)
+    expect('sync_engines 未采纳差异持续黄色',run(instance,'sync_engines','check'),includes=('黄色告警','候选未自动生效'))
     expect('sync_engines 恢复生成',run(instance,'sync_engines','generate'))
     skill=instance/'os/skills/ft-sales-router/SKILL.md';skill.write_text(skill.read_text()+'\n测试变更\n')
     expect('sync_engines 指纹变更报警',run(instance,'sync_engines','check'),1,('指纹不符',))

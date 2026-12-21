@@ -6,8 +6,8 @@
 
 ## 知识库配置
 1. 打包导出：在实例根目录运行 `python3 os/bin/kbpack.py build && python3 os/bin/kbpack.py export --to <目录>`，把导出的单包 12 件套（12 份知识库文件＋`manifest.json`）与一次性抽查题 `challenges.json` 上传到 Grok 知识库。
-2. 动态指令置顶指纹：在平台允许编辑设定的前提下，在 Grok 人物设定 / 动态指令顶部写明当前知识库包版本与包指纹，并置顶声明「新包指纹与正本永远压过平台旧记忆」；平台无法自动清理旧记忆时，由主人定期人工检查清理残留口径替代。
-3. 漂移检查：仅在具备定时与脚本能力时自动运行 `python3 os/bin/kbpack.py status` 与 `python3 os/bin/engine_setup.py status --engine grok`，否则由本地巡检 / 本地复算与人工确认替代；返回 `DRIFT` 或状态为空时重建重传知识库包、重渲染三段设置并回显核对指纹，漂移期间禁止交客户稿、报价或汇报。知识库包只按内容漂移判断，不按生成时间 26 小时过期；镜像 `SYNC-STATUS.json` 缺 `marked_at` 或超 26 小时视为过期。
+2. 包版本与指纹只作为候选交给主人，是否贴入人物设定 / 动态指令由主人决定。默认显式读本次所选包，不改现有设置、不清理旧记忆。主人明说「帮我贴」才先全文回读备份原设置到私密目录并展示，再按授权操作；任何一步会改到现有内容先问。
+3. 漂移检查：仅在具备定时与脚本能力时自动运行 `python3 os/bin/kbpack.py status` 与 `python3 os/bin/engine_setup.py status --engine grok`，否则由本地巡检 / 本地复算与人工确认替代；返回 `DRIFT` 或状态为空时生成候选包，在独立新版本位置新增上传；三段设置只生成候选，主人选择贴后才回显核对指纹，涉及已有内容先问，漂移期间禁止交客户稿、报价或汇报。知识库包只按内容漂移判断，不按生成时间 26 小时过期；镜像 `SYNC-STATUS.json` 缺 `marked_at` 或超 26 小时视为过期。
 
 ## 开工帧与读证明
 开工帧唯一格式、段落锚点读证（以 `os/muse/kbpack/boot-checklist.md` 为唯一正本）、技能 sha 核对（以镜像或本地 `os/skills/<技能名>/SKILL.md` 为准）、降级标记（任何降级含 `态:降(无脚本)`、全角 `降（…）` 与技能降级对 `customer` / `pi` 在 `check` 一律 FAIL 不出回执，交付标「待本地复算」；无脚本环境从 `challenges.json` 取一次性抽查题，只有纯无脚本降级经本地 `muse_gate.py verify` 复算通过才出回执）以及 ≥ 8 轮重锚（有脚本环境生效，无脚本由本地复算或人工分拆新会话替代），均以 `os/muse/kbpack/boot-checklist.md` 为准，本文件不另写格式。

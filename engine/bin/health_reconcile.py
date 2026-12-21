@@ -56,7 +56,10 @@ def observe(name, specs):
     if name=='entries':
         if not (ROOT/'os/kernel/frontdoor.md').is_file() or not (ROOT/'os/kernel/engine-blocks.json').is_file():
             raise SkipCheck('缺前门正本或引擎块配置')
-        drift=[rel for rel,body in sync.rendered().items() if not inside(rel).is_file() or inside(rel).read_text()!=body]
+        warnings = sync.entry_warnings()
+        if warnings:
+            raise ValueError('黄色告警：' + '；'.join(warnings))
+        drift=[rel for rel,body in sync.rendered().items() if not sync.entry_matches(rel,body)]
         return not drift,drift
     if name=='skills':
         if not (ROOT/'os/skills').is_dir():raise SkipCheck('缺技能源目录 os/skills')
@@ -135,8 +138,7 @@ def repair(name, detail):
     import sync_engines as sync
     if name=='entries':
         saved=backup([ROOT/rel for rel in detail],name)
-        rendered=sync.rendered()
-        for rel in detail:inside(rel).write_text(rendered[rel],encoding='utf-8')
+        sync.generate(preserve_existing=True)  # 只修复补充候选，不重写主人已有入口
         return saved
     if name=='skills':
         hashes=read_json(STATE/'skills-manifest.json')['files'];files=[]

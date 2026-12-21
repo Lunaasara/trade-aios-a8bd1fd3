@@ -113,16 +113,19 @@ Path('handoff-folder.txt').write_text(str(folder))
     t.verify('回交成品精确入库',(inst/'trade/outputs/handoff.md').read_text()=='核对来源的交付')
     t.expect('accept 重试仍幂等',run('inbox','accept',folder.name,'--to','trade/outputs/handoff.md'))
     t.expect('收件门 list 兼容标准委派单',run('inbox','list'))
-    t.expect('调和入口可逆修复与二次无操作',code("""import health_reconcile as h,json,adapt
+    t.expect('调和入口损坏持续黄色且不认领',code("""import health_reconcile as h,json,adapt
 from pathlib import Path
 # 关闭云端席位，专项云端检查在下一项单测覆盖；恢复修改过的 eval 基线用于调和。
 a=Path('os/answers.json');data=json.loads(a.read_text());data['engines']='codex,gemini,claude';a.write_text(json.dumps(data))
 history=Path('os/state/eval-history.jsonl');history.write_text(''.join(x+'\\n' for x in history.read_text().splitlines() if not json.loads(x).get('suite_changed')))
 f=Path('AGENTS.md');f.write_text('损坏入口')
-r=h.reconcile();entry=next(x for x in r['checks'] if x['check']=='entries');assert entry['status']=='FIXED',r
-assert Path(entry['backup'],'AGENTS.md').read_text()=='损坏入口'
+r=h.reconcile();entry=next(x for x in r['checks'] if x['check']=='entries');assert entry['status']=='PENDING',r
+assert '共享红线块缺失' in entry['reason']
+assert f.read_text()=='损坏入口'
+assert 'AGENTS.md' not in json.loads(Path('os/state/preserved-settings.json').read_text())
 assert len(r['contracts'])==len(list(adapt.BASE.joinpath('contracts').glob('*.yaml')))
-r=h.reconcile();assert next(x for x in r['checks'] if x['check']=='entries')['status']=='OK'
+r=h.reconcile();assert next(x for x in r['checks'] if x['check']=='entries')['status']=='PENDING'
+f.write_text(__import__('sync_engines').rendered()['AGENTS.md'])
 assert not any(x['repaired'] for x in r['checks']),r
 """))
     t.expect('技能派生副本修复、源变化待处理且投件去重',code("""import health_reconcile as h,shutil,sync_engines as s
