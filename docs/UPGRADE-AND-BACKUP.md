@@ -1,6 +1,6 @@
 # 升级与备份（读者：两者）
 
-先私密备份整个实例，包括隐藏文件、`os/memory/`、`os/state/`、`os/inbox/`、`os/local/`、`os/answers.json`、升级与种子账本、所有 `trade/` 内容。外部 price_file 单独备份。不要把 Git 忽略规则当作完整备份机制。
+先私密备份整个实例，包括隐藏文件、`os/memory/`、`os/state/`、`os/inbox/`、`os/local/`、`os/answers.json`、升级与种子账本、所有 `trade/` 与 `units/` 内容、`os/config/units.json`。`unit_price_files` 各部外部价目（主部兼容 price_file）单独备份。不要把 Git 忽略规则当作完整备份机制。
 
 ```bash
 python3 install/setup.py --target ~/my-trade-os --upgrade
@@ -20,3 +20,9 @@ python3 install/setup.py --target ~/my-trade-os --upgrade
 `trade/流程卡.md` 与 `trade/我的系统配置.md` 归主人所有；普通升级只补缺，不覆盖、不新增 `.new`；显式重新问答仅刷新与旧回答生成正文逐字节相同的流程卡，手改过的保留并提示，配置永不覆盖。请随外贸舱一起私密备份；已存在的旧待合并稿不自动删除。
 
 每次修改 `trade/流程卡.md` 或 `trade/我的系统配置.md` 后，请将这两份文件一起放入私密备份；升级前再次核对备份可读。
+
+## 多业务部升级
+
+0.3.2 升级 0.4.0 不创建业务部登记表，主业务部仍为 trade；个人配置、手改流程、档案、自建技能及已有设置保留。已有多部时 units/ 与登记表也保留，系统模板只更新未手改部分。升级中断会保留 os/state/upgrade-in-progress.json；先备份后重跑 --upgrade 恢复，成功才解除标记，不手工删标记冒充完成。有未合并 .new 或自定义受管技能冲突不得新增部；默认零写入产生的 settings-candidate 是可选设置候选，本身不构成文件升级冲突。
+
+新增业务部途中失败时，让 AI 运行 `python3 os/bin/unit.py repair`；先核对本次目录和登记，只清本次新建的空目录或纯模板，用户资料保留。完整规则见[业务部恢复附录](UNITS.md#附录-b新增中断后的恢复)。

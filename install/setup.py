@@ -519,6 +519,22 @@ def ask(answers_file=None, raw_answers=None):
             errors.append("- price_file：须为非空单行文件路径")
         else:
             data["price_file"] = price_file.strip()
+        unit_prices = raw.get("unit_price_files", {"trade": data.get("price_file", "trade/company-profile/price-tiers.md")})
+        if not isinstance(unit_prices, dict) or any(
+                not isinstance(uid, str) or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", uid)
+                or not isinstance(path, str) or not path.strip()
+                or any(c in path for c in ('\n', '\r', '\0'))
+                for uid, path in unit_prices.items()):
+            errors.append("- unit_price_files：须为业务部代号到非空单行价目路径的映射，不填价格数字")
+        else:
+            data["unit_price_files"] = dict(unit_prices)
+            data["unit_price_files"].setdefault("trade", data.get("price_file", "trade/company-profile/price-tiers.md"))
+        if "default_unit_name" in raw:
+            unit_name = raw["default_unit_name"]
+            if not isinstance(unit_name, str) or not unit_name.strip() or any(c in unit_name for c in ('\n', '\r', '\0')):
+                errors.append("- default_unit_name：须为非空单行业务部名称")
+            else:
+                data["default_unit_name"] = unit_name
         if errors:
             sys.exit("回答文件有以下问题，请一次改完再装：\n" + "\n".join(errors))
     else:
@@ -585,6 +601,7 @@ def ask(answers_file=None, raw_answers=None):
                             data[key] = "否"
                             break
     data.setdefault("price_file", "trade/company-profile/price-tiers.md")
+    data.setdefault("unit_price_files", {"trade": data["price_file"]})
     data["engines_list"] = [e.strip().lower() for e in re.split(r"[,，、\s]+", data["engines"]) if e.strip()]
     tasks = []
     for x in _split(data.get("tasks", "")):
@@ -596,14 +613,24 @@ def ask(answers_file=None, raw_answers=None):
     return data
 
 
-def _system_map(data: dict) -> str:
+def _system_map(data: dict, target: Path = None) -> str:
+    units = [{"id": "trade", "name": data.get("default_unit_name", "主业务部"), "dir": "trade", "status": "active"}]
+    registry = target / "os/config/units.json" if target is not None else None
+    if registry is not None and registry.exists():
+        units = json.loads(registry.read_text(encoding="utf-8"))["units"]
+    unit_rows = "\n".join("| `{}` | {} | `{}` | {} |".format(
+        unit["id"], str(unit["name"]).replace("|", "／").replace("\n", " "), unit["dir"], unit.get("status", "active"))
+        for unit in units)
     return """# 系统地图（读者：两者）
 
 ```mermaid
 flowchart TD
   E[引擎：Claude / Codex / 可选 Gemini] --> F[AGENTS.md · CLAUDE.md · GEMINI.md]
-  F --> O[控制塔 os/]
-  O --> T[外贸舱 trade/]
+  F --> O[总经办 os/]
+  O --> T[主业务部 trade/]
+  O --> U[可选业务部 units/代号/]
+  T --> K2[公司知识库 trade/knowledge/]
+  U --> K2
   K[os/kernel/frontdoor.md 单一正本] --> F
 ```
 
@@ -626,8 +653,14 @@ flowchart TD
 | `trade/流程卡.md` | 产品、市场、渠道、付款、样品、团队与阶段 |
 | `trade/我的系统配置.md` | 你的五段对应、停用技能、叫法与确认来源；升级不碰 |
 
-全部业务资料、状态和本地设置做私密备份。模板 engine/ 只在安装包，实例由 os/ 与 trade/ 承接；不设个人舱、不再生成多部门。
-"""
+全部业务部资料、状态和本地设置做私密备份。模板 engine/ 只在安装包；总经办 os/ 共用，主业务部 trade/，可选新业务部 units/<代号>/。公司知识库 trade/knowledge/ 固定共享；新部 knowledge/ 只放本部专属卡。各部分类不是团队权限隔离；公司汇总看板、早报、周报下一版。
+
+<!-- UNIT-MAP:BEGIN -->
+## 业务部清单
+
+| 代号 | 名称 | 目录 | 状态 |
+|---|---|---|---|
+""" + unit_rows + "\n<!-- UNIT-MAP:END -->\n\n新增业务部仅有电脑和本地正本可用；单部不生成 os/config/units.json。开工先定部，工具显式 --unit。\n"
 
 
 def red_lines_md(text: str) -> str:
@@ -979,6 +1012,10 @@ def install(data: dict, target: Path, reconfigure=False, original=None):
                 raise ValueError("实例受管目录含符号链接，先核对后迁移：" + str(candidate))
     migrate_02(target, data)
     w = Writer(target)
+    # 异常中断保留标记；只有受管文件、账本与 pending-merges 均完成后解除。
+    install_marker = target / "os/state/upgrade-in-progress.json"
+    install_marker.parent.mkdir(parents=True, exist_ok=True)
+    install_marker.write_text(json.dumps({"version": VERSION, "started_at": _dt.datetime.now(_dt.timezone.utc).isoformat()}, ensure_ascii=False) + "\n", encoding="utf-8")
     try:
         if new_install:
             # 首次安装先留版本与账本，后续中断仍可识别并经显式 --upgrade 恢复。
@@ -987,6 +1024,7 @@ def install(data: dict, target: Path, reconfigure=False, original=None):
     finally:
         # 即使中途出错，也记下已经写出的文件，之后加 --upgrade 重跑即可接着装
         w.close()
+    install_marker.unlink()
 
 
 def _install(data: dict, target: Path, w: "Writer", reconfigure=False, original=None):
@@ -1035,6 +1073,17 @@ def _install(data: dict, target: Path, w: "Writer", reconfigure=False, original=
         legacy_boot.unlink()
         w.new.pop("os/muse/boot-checklist.md", None)
     w.tree(ENGINE / "config", osdir / "config")
+    # 新业务部只从发布包的空白模板取材，绝不复制主业务部事实与客户。
+    unit_template = osdir / "templates/unit"
+    w.tree(TEMPLATE_ROOT / "trade/company-profile", unit_template / "company-profile")
+    w.tree(ENGINE / "templates/crm", unit_template / "clients")
+    w.tree(ENGINE / "templates/campaign", unit_template / "campaigns/_template")
+    for name in ("outputs", "原始资料", "knowledge"):
+        w.text(unit_template / name / "README.md", "# " + name + "（读者：两者）\n\n仅存本业务部资料；公司共享知识库固定在 trade/knowledge/。原件只读，归类默认复制。\n")
+    w.text(unit_template / "我的系统配置.md", (ENGINE / "templates/adapt-config.md.tmpl").read_text(encoding="utf-8"))
+    blank_flow = {key: "待确认" for key in ("main_products", "target_markets", "channels", "trade_terms", "payment_terms", "sample_policy", "team_size")}
+    blank_flow["deal_stages"] = "lead→inquiry→quoted→sample→negotiation→won→repeat"
+    w.text(unit_template / "流程卡.md", flow_text(blank_flow))
     # 公司档案归安装者所有：只补缺文件，已有文件及符号链接永不覆盖、不生成 .new。
     _cp = TEMPLATE_ROOT / "trade" / "company-profile"
     if _cp.exists():
@@ -1271,7 +1320,7 @@ def _install(data: dict, target: Path, w: "Writer", reconfigure=False, original=
             encoding="utf-8")
 
     # 系统地图是生成索引；迁移时旧地图先保全。
-    w.text(target / "系统地图.md", _system_map(data))
+    w.text(target / "系统地图.md", _system_map(data, target))
 
     old_answers = json.loads((osdir / "answers.json").read_text(encoding="utf-8")) if (osdir / "answers.json").exists() else {}
     # 6. 保存回答，便于重跑；.gitignore 守住燃料
@@ -1279,7 +1328,7 @@ def _install(data: dict, target: Path, w: "Writer", reconfigure=False, original=
     save["edition"] = data.get("edition", "trade")  # 版本要存下来，升级重跑保持外贸版
     (osdir / "answers.json").write_text(json.dumps(save, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     gi = target / ".gitignore"
-    rules = ["trade/", "SOUL.md", "os/memory/", "os/state/", "os/inbox/", "os/local/",
+    rules = ["trade/", "units/", "os/config/units.json", "SOUL.md", "os/memory/", "os/state/", "os/inbox/", "os/local/",
              "os/answers.json", "os/.installed-hashes.json", "os/.seeds-installed.json", "*.env", "*.new", ".DS_Store"]
     existing = gi.read_text(encoding="utf-8").splitlines() if gi.exists() else []
     gi.write_text("\n".join(existing + [r for r in rules if r not in existing]) + "\n", encoding="utf-8")
@@ -1492,7 +1541,12 @@ def main(argv=None) -> int:
         data["engines_list"] = [e.strip().lower() for e in re.split(r"[,，、\s]+", data["engines"]) if e.strip()]
     elif original is not None and a.reconfigure and a.answers:
         supplied = json.loads(Path(a.answers).read_text(encoding="utf-8"))
-        data = ask(raw_answers={**original, **supplied})
+        reconfigured = {**original, **supplied}
+        # 兼容原来只改 price_file 的显式重配；不静默改普通升级的既有回答。
+        if "price_file" in supplied and "unit_price_files" not in supplied:
+            reconfigured["unit_price_files"] = dict(original.get("unit_price_files", {}))
+            reconfigured["unit_price_files"]["trade"] = supplied["price_file"]
+        data = ask(raw_answers=reconfigured)
     else:
         data = ask(a.answers)
     if not (target / HASHES).exists() and any((target / f).exists() for f in ("AGENTS.md", "CLAUDE.md")):
@@ -1538,7 +1592,7 @@ def main(argv=None) -> int:
         print("一周复盘的日期不按装机日算：上手第 6 步会把「一周复盘日期」写进 os/memory/onboarding.md；没有定时能力时，可按该日期设置本人日历提醒。没有定时任务的 AI 不会主动提醒你，复盘靠开工播报带出，或你想起来时说一句「上手复盘」。")
     print("本系统作者 Sharon，版权所有；仅限获得作者分享的本人自用，禁止转售、用于售卖课程或二次分发（详见 LICENSE）。")
     print("系统自检放在 os/tests/：升级后或改完规矩，跟 AI 说一句「跑一次健康自检」就行（它会跑 os/tests/selfcheck.py 把结果念给你听）；里面还有 5 个注入自测场景，每月挑一个发给它，验它会不会被外面的话带偏。")
-    print("备份提醒：请将整个实例目录私密备份到加密盘或私有网盘，包含 trade/company-profile/、trade/clients/、os/memory/、os/local/、os/answers.json、两份隐藏账本、os/state/主表.md、trade/campaigns/、trade/原始资料/ 及 trade/outputs/。Git 默认忽略核心私密目录，不是完整备份；外部 price_file 价目另备份；恢复按安装包中的 docs/UPGRADE-AND-BACKUP.md 逐项核对。")
+    print("备份提醒：请将整个实例目录私密备份到加密盘或私有网盘，包含 trade/company-profile/、trade/clients/、os/memory/、os/local/、os/answers.json、两份隐藏账本、os/state/主表.md、trade/campaigns/、trade/原始资料/ 及 trade/outputs/。Git 默认忽略核心私密目录，不是完整备份；units/ 下所有业务部、os/config/units.json 登记表与 unit_price_files 中外部价目另备份；恢复按安装包中的 docs/UPGRADE-AND-BACKUP.md 逐项核对。")
     print("还有一本账也要一起备份：os/.installed-hashes.json（升级账本）和 os/pending-merges.json/.md（待合并清单）。账本在，升级才分得清哪些文件是你改过的、最省事；万一丢了也不怕，经主人明确同意后用 --upgrade 重跑安装会走账本重建（现有文件全按你的版本保留、官方新版另存 .new，缺的照常补），只是每份都要逐份对比合并，多花功夫。")
     return 0
 

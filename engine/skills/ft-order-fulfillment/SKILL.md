@@ -7,7 +7,12 @@ description: 用于外贸 B2B 订单全流程跟进，覆盖样品单、PI/PO �
 
 # 订单跟进（ft-order-fulfillment）
 
-> 知识检索取方法；产品、认证、价格查 `trade/company-profile/` 事实主表及原件。价格只在主人发起的独立报价流程读取获批价目。
+## 当前业务部（开工先定）
+
+先按 `os/kernel/routing.md` 定业务部，再用 `python3 os/bin/unit.py path <业务部代号>` 解析目录。本文 `<当前业务部目录>/` 均替换为解析结果；单部恒等 `trade/`。业务工具每次显式传 `--unit <业务部代号>`，交接保留业务部与用途，不改全局当前部。公司知识库固定 `trade/knowledge/`；只读本部专属卡及全公司适用纠正，不读其他部客户或价目。纯云端无本地正本不执行 `unit add`。
+
+
+> 知识检索取方法；产品、认证、价格查 `<当前业务部目录>/company-profile/` 事实主表及原件。价格只在主人发起的独立报价流程读取获批价目。
 
 
 ## 什么时候用 / 不用
@@ -20,14 +25,14 @@ description: 用于外贸 B2B 订单全流程跟进，覆盖样品单、PI/PO �
 先 `python3 os/bin/adapt.py plan --contract delivery --engine <自己>`，按输出变体执行；交付前 `python3 os/bin/adapt.py verify --contract delivery --evidence <证据文件>`。上专家触发加 --expert，取本引擎可用的独立调用方法。
 
 
-开工须执行 `os/kernel/trade-rules.md` 第一节第 4 条「知识与自适配反射」（第四反射）：必读 `trade/流程卡.md` 与 `os/memory/profile.md`；必跑 `python3 os/bin/kb_lookup.py "<场景词>" --layer all -n 5` 并阅读命中材料；命中 `os/kernel/routing.md`「上专家触发总表」任一条，必须先走 `shang-zhuanjia` 再出结果。无命中如实记录，不得省略检索。
+开工须执行 `os/kernel/trade-rules.md` 第一节第 4 条「知识与自适配反射」（第四反射）：必读 `<当前业务部目录>/流程卡.md` 与 `os/memory/profile.md`；必跑 `python3 os/bin/kb_lookup.py --unit <业务部代号> "<场景词>" --layer all -n 5` 并阅读命中材料；命中 `os/kernel/routing.md`「上专家触发总表」任一条，必须先走 `shang-zhuanjia` 再出结果。无命中如实记录，不得省略检索。
 
-先读 `trade/流程卡.md` 与 `os/memory/profile.md`，按主人渠道、市场、付款习惯调整做法；流程卡缺项时用安全默认并在交付末尾提示补，未确认的付款、价格、交期不作对客承诺。
+先读 `<当前业务部目录>/流程卡.md` 与 `os/memory/profile.md`，按主人渠道、市场、付款习惯调整做法；流程卡缺项时用安全默认并在交付末尾提示补，未确认的付款、价格、交期不作对客承诺。
 
-1. **执行客户反射（`os/kernel/trade-rules.md`）**：运行 `python3 os/bin/customer.py show "<客户名>"` 调取 `trade/clients/<客户名>.md` 与订单记录，并核对线程最后一封发件域名与主渠道，确认当前球权与最新约定；无客户卡先执行 `python3 os/bin/customer.py new "<客户名>" --domain "<客户域名>"` 建卡，严禁凭记忆跟单。
-2. **执行纠正反射**：运行 `python3 os/bin/kb_lookup.py "订单跟进" --layer feedback --evidence -n 3` 及具体场景词（如 `"付款"`、`"电放"`、`"铭牌"`、`"样品"`），同类坑必须沿用已纠正口径。
-3. **锁定公共档案与安全门**：核查 `trade/company-profile/company-basics.md`、`product-master.md`、`caliber-table.md`、`cert-master-table.md`，并遵守 `os/kernel/send-gate.md` 与 `os/kernel/compliance.md`（不冒充、不绕平台检测、站内不违规引流）。涉及报价换算仅在主人授权下调 `python3 os/bin/quote_calc.py --term "<贸易术语>" --unit-price "<已批单价>" --qty "<数量>"`。
-4. **首用与缺料硬停**：若同行首次使用且 `trade/company-profile/` 未达到最低四项（产品、型号、MOQ、交期区间），或本单缺 PI/PO 版本、付款条件、财务到账核实、认证运输资料，立即停手并标 `NEEDS_INPUT` / 「待补」，只输出内部核查清单与不含数字和承诺的过渡回执，不编造任何交期、费用、放货或合规结论。
+1. **执行客户反射（`os/kernel/trade-rules.md`）**：运行 `python3 os/bin/customer.py --unit <业务部代号> show "<客户名>"` 调取 `<当前业务部目录>/clients/<客户名>.md` 与订单记录，并核对线程最后一封发件域名与主渠道，确认当前球权与最新约定；无客户卡先执行 `python3 os/bin/customer.py --unit <业务部代号> new "<客户名>" --domain "<客户域名>"` 建卡，严禁凭记忆跟单。
+2. **执行纠正反射**：运行 `python3 os/bin/kb_lookup.py --unit <业务部代号> "订单跟进" --layer feedback --evidence -n 3` 及具体场景词（如 `"付款"`、`"电放"`、`"铭牌"`、`"样品"`），同类坑必须沿用已纠正口径。
+3. **锁定公共档案与安全门**：核查 `<当前业务部目录>/company-profile/company-basics.md`、`product-master.md`、`caliber-table.md`、`cert-master-table.md`，并遵守 `os/kernel/send-gate.md` 与 `os/kernel/compliance.md`（不冒充、不绕平台检测、站内不违规引流）。涉及报价换算仅在主人授权下调 `python3 os/bin/quote_calc.py --term "<贸易术语>" --unit-price "<已批单价>" --qty "<数量>"`。
+4. **首用与缺料硬停**：若同行首次使用且 `<当前业务部目录>/company-profile/` 未达到最低四项（产品、型号、MOQ、交期区间），或本单缺 PI/PO 版本、付款条件、财务到账核实、认证运输资料，立即停手并标 `NEEDS_INPUT` / 「待补」，只输出内部核查清单与不含数字和承诺的过渡回执，不编造任何交期、费用、放货或合规结论。
 
 ## 步骤
 
@@ -82,7 +87,7 @@ description: 用于外贸 B2B 订单全流程跟进，覆盖样品单、PI/PO �
   - **Yellow**：客户文件未回、物料未齐、QC 待排或船期未锁，须写明责任人与截止日。
   - **Red**：冲击客户交期、出现付款/放货风险、验货不通过、单证冲突或供方无明确答复，当天升级。
   - **Frozen**：未付款、未书面批准、Late Change 未核算或质量争议未定责，暂停释放下一闸门。
-- **数字与条款门槛**：订舱提前量、首付款比例、信用证/信保适用额度、免费样品及运费政策、逾期提醒天数等具体数字门槛，一律以同行在 `trade/company-profile/caliber-table.md` 自填口径及本单审批件为准，严禁脚本或 AI 自定。
+- **数字与条款门槛**：订舱提前量、首付款比例、信用证/信保适用额度、免费样品及运费政策、逾期提醒天数等具体数字门槛，一律以同行在 `<当前业务部目录>/company-profile/caliber-table.md` 自填口径及本单审批件为准，严禁脚本或 AI 自定。
 
 ## 停手条件
 
@@ -104,11 +109,11 @@ description: 用于外贸 B2B 订单全流程跟进，覆盖样品单、PI/PO �
 
 1. **订单状态卡**：PI/PO 号｜客户｜当前闸门（0–11）｜灯号（Green/Yellow/Red/Frozen）｜单点卡点｜内部责任人｜证据状态｜下次动作与截止日。
 2. **内部核查与升级（分事实 / 推测 / 待确认）**：列明需找财务、采购、项目、品质或货代核实的事项及最晚回复时间；缺事实标 `NEEDS_INPUT`。
-3. **对客回复草稿（L2 逐封人审）**：严禁出现 `"Just following up"` / `"Just checking on payment"`，须写明「已完成 + 当前卡点 + 需客户确认的 1–3 项具体动作 + 内部已核预计日期 + 延误影响」。发送前须经 `python3 os/bin/pre_send_check.py --mode inquiry --file "<草稿文件路径>" --client "<客户名>" --to "<收件人邮箱>"` 校验，重大付款变更或争议另过 `red-team`。
+3. **对客回复草稿（L2 逐封人审）**：严禁出现 `"Just following up"` / `"Just checking on payment"`，须写明「已完成 + 当前卡点 + 需客户确认的 1–3 项具体动作 + 内部已核预计日期 + 延误影响」。发送前须经 `python3 os/bin/pre_send_check.py --unit <业务部代号> --mode inquiry --file "<草稿文件路径>" --client "<客户名>" --to "<收件人邮箱>"` 校验，重大付款变更或争议另过 `red-team`。
    - *模板 A（催款与启动包材，用于 PI 后锁排产）*：`Current order status for Demo Trading LLC (fictional): PI issued for 500 pcs CD-20 brushless drill (sample figure, not real). To keep the planned production slot, we need your confirmation on: 1) bank copy for deposit; 2) gift box artwork V2. Production lead time starts after deposit receipt and final artwork approval.`
    - *模板 B（分批推进，用于单柜或部分单证待定）*：`Attached are the updated CI/PL with SKU numbers and the BL copy for Lot 1. Lot 2 vessel schedule is delayed; we will send its BL copy once issued, estimated by [Date]. You may proceed with Lot 1 balance verification first.`
    - *模板 C（沉默超期挂钩后果，用于审批卡点）*：`We are holding final assembly for Example Buyer GmbH (fictional) pending your written approval on rating label V3. Any delay past [Date] will shift the ETD accordingly. Please confirm or share revisions.`
-4. **CRM 更新草案**：列出待记录的触点与承诺（真实送达后才执行 `python3 os/bin/customer.py log "<客户名>" "已确认真实沟通" --ch email`，主人明确承诺时执行 `python3 os/bin/customer.py promise "<客户名>" "主人确认的承诺" --due "<YYYY-MM-DD>"`），未获执行回执前不宣称已写入。
+4. **CRM 更新草案**：列出待记录的触点与承诺（真实送达后才执行 `python3 os/bin/customer.py --unit <业务部代号> log "<客户名>" "已确认真实沟通" --ch email`，主人明确承诺时执行 `python3 os/bin/customer.py --unit <业务部代号> promise "<客户名>" "主人确认的承诺" --due "<YYYY-MM-DD>"`），未获执行回执前不宣称已写入。
 
 ## 反模式
 
@@ -131,4 +136,4 @@ description: 用于外贸 B2B 订单全流程跟进，覆盖样品单、PI/PO �
 - 遇重大放货争议、高风险变更或大额订单决策 → 交 `red-team` 对抗审查，复杂取舍交 `shang-zhuanjia`。
 
 ## 交接：写回 CRM 总表
-所有已确认进展用 `python3 os/bin/customer.py update "<客户名>" --set current_stage=<阶段> --evidence "<本次阶段证据>" --set next_action="<具体动作>" --set due_date=<YYYY-MM-DD> --set ball=<us或them> --set risk_blocker="<风险>" --set evidence_locator="<证据位置>"`；真实互动用 customer.py log 并记录 last_meaningful_touch。开发登记用 registry.py update。阶段＝线索→询盘→已报价→样品→谈判→成交→复购，另有流失/休眠；无阶段证据拒绝上移。草稿阶段只 customer.py note，不更新阶段或真实互动。技能不得直接改表格文件；脚本负责客户卡、总表与同步冲突。
+所有已确认进展用 `python3 os/bin/customer.py --unit <业务部代号> update "<客户名>" --set current_stage=<阶段> --evidence "<本次阶段证据>" --set next_action="<具体动作>" --set due_date=<YYYY-MM-DD> --set ball=<us或them> --set risk_blocker="<风险>" --set evidence_locator="<证据位置>"`；真实互动用 customer.py log 并记录 last_meaningful_touch。开发登记用 registry.py update。阶段＝线索→询盘→已报价→样品→谈判→成交→复购，另有流失/休眠；无阶段证据拒绝上移。草稿阶段只 customer.py note，不更新阶段或真实互动。技能不得直接改表格文件；脚本负责客户卡、总表与同步冲突。

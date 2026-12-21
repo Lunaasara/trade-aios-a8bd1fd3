@@ -3,6 +3,7 @@ reader: 两者
 date: 2026-12-06
 tag: 客户沟通
 status: seed
+scope: global
 ---
 # 纠正卡（种子） · 签名使用获批原块且只留一份
 - 场景：在邮件系统建立或修改客户草稿

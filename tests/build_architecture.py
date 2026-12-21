@@ -34,7 +34,15 @@ CONTENT='''# 外贸 AI 系统全景
 | 成长 | 聊天数量 | 真实反馈→规则建议→主人确认 |
 
 ## 总图
-电脑 AI / Muse / 手机 → 控制塔（规则、技能、工具、记忆、状态、收件门） → 外贸舱（公司档案、客户、开发项目、知识库、成品、原始资料） → 引擎座位。
+电脑 AI / Muse / 手机 → 总经办 os/（规则、技能、工具、记忆、状态、收件门） → 主业务部 trade/ 与可选业务部 units/<代号>/（档案、客户、开发项目、成品、原始资料） → 引擎座位。公司知识库 trade/knowledge/ 固定共享。
+
+
+## 新增业务部（0.4.0 已提供，可选）
+
+日常照旧使用；确实有两条独立业务时再新增业务部，AI 写入前必须先弄清当前在做哪一部。
+
+单部用户不用增加设置。新增、停用与修复让 AI 按[业务部技术附录](UNITS.md)执行；停用部的业务工具全部拒绝运行，只能通过 `unit lookup` 查看客户最小信息。
+
 
 ## 引擎座位与自适配
 | 引擎 | 默认职责 | 读规则与技能 | 开工注入 | 做不到时 |
@@ -93,7 +101,7 @@ L1/L2 必须人审；预检 PASS 只代表已查项通过，不授权发送。�
 | 第一性原理 | 对应成熟方案 | 本系统执行方式与边界 |
 |---|---|---|
 | 状态会漂移，一次安装不能保证长期一致；必须持续比较期望与现状 | Kubernetes 声明期望状态＋控制器调和 | health.py reconcile 按每份契约的 desired_state 检查入口、技能、Muse/Grok 渲染、CRM 写回、发送配置和定时任务；派生物先备份再修复并复查；业务冲突、来源变化或平台回显转收件门，重复检查不重复投件。schedule.py enable reconcile 可选每日运行，默认关闭 |
-| 引擎能力、质量与订阅成本不同；满足底线后才比较收益 | 模型路由的质量／成本／速度选择 | adapt plan 得分＝通过率×质量权重−返工率−成本权重×成本档；同分按配置的额度、职责偏好与速度选。trade/流程卡.md 的 engine_preference 可改，执行起草批量默认 Gemini/Codex，Claude 留给结论审查；额度未知不冒充充足，0 停派 |
+| 引擎能力、质量与订阅成本不同；满足底线后才比较收益 | 模型路由的质量／成本／速度选择 | adapt plan 得分＝通过率×质量权重−返工率−成本权重×成本档；同分按配置的额度、职责偏好与速度选。当前业务部流程卡的 engine_preference 可改，执行起草批量默认 Gemini/Codex，Claude 留给结论审查；额度未知不冒充充足，0 停派 |
 | 更改做法不能靠自评宣称更好；同一道题才能比较退化 | 评测驱动开发与固定回放集 | 每契约 evals JSONL 保存输入、期望要点和必拦项；adapt eval 运行本地协议/安全门考题，eval-history 绑定技能、代码、变体与题集指纹；plan 对新版本先回放，低分拒启并提示回滚。修改题集不自动重置基线；此分数不代表模型真实任务表现 |
 | 跨代理交接会丢上下文与责任；任务和验收必须可绑定 | 主流代理框架 handoff 协议 | adapt delegate 将目标、带来源事实、验收断言、截止、禁做事项、回交位置写入收件门；inbox accept 校验委派单号、成品指纹、非执行方 review 回执及逐项断言，缺失、自签、替换或过期回执均拒收；本地完整性校验不是远端身份认证 |
 
@@ -115,8 +123,8 @@ def outputs():
         elif line.startswith('## '):chunks.append('<h2>'+html.escape(line[3:])+'</h2>')
         elif line:chunks.append('<p>'+html.escape(line)+'</p>')
     if table:chunks.append('</table></div>')
-    svg='<svg viewBox="0 0 660 380" role="img" aria-label="入口到控制塔、外贸舱和引擎座位"><defs><marker id="a" markerWidth="8" markerHeight="8" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6" fill="currentColor"/></marker></defs>'
-    for i,(title,detail) in enumerate([('入口','电脑 AI · Muse · 手机'),('控制塔','规则 · 技能 · 工具 · 记忆 · 状态 · 收件门'),('外贸舱','公司 · 客户 · 项目 · 知识 · 成品 · 原始资料'),('引擎座位','Claude · Codex · Gemini · Muse · Grok')]):
+    svg='<svg viewBox="0 0 660 380" role="img" aria-label="入口到总经办、业务部和引擎座位"><defs><marker id="a" markerWidth="8" markerHeight="8" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6" fill="currentColor"/></marker></defs>'
+    for i,(title,detail) in enumerate([('入口','电脑 AI · Muse · 手机'),('总经办 os/','规则 · 技能 · 工具 · 记忆 · 状态 · 收件门'),('业务部 trade/ · 可选 units/','档案 · 客户 · 项目 · 成品；公司知识库共享'),('引擎座位','Claude · Codex · Gemini · Muse · Grok')]):
         y=10+i*94;svg+=f'<rect x="10" y="{y}" width="640" height="68" rx="12"/><text x="28" y="{y+26}">{title}</text><text class="detail" x="28" y="{y+51}">{detail}</text>'
         if i<3:svg+=f'<path d="M330 {y+69}v20" stroke="currentColor" marker-end="url(#a)"/>'
     svg+='</svg>'

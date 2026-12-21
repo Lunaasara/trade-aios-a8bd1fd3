@@ -11,6 +11,6 @@
 | 主要市场 | {{TARGET_MARKETS}} | 安装回答 | {{DATE}} |
 | 询盘渠道 | {{CHANNELS}} | 安装回答 | {{DATE}} |
 | 产品卖点、客户类型 | UNKNOWN | 需业务资料与主人确认 | — |
-| 起订量、交期 | 只认 trade/company-profile/caliber-table.md 的已确认记录 | 未核实不承诺 | — |
+| 起订量、交期 | 只认 <当前业务部目录>/company-profile/caliber-table.md 的已确认记录 | 未核实不承诺 | — |
 | 价格与认证 | 分别查 price-tiers.md、cert-master-table.md 与原件 | 未核实不落字 | — |
-| 客户记录 | trade/clients/，由 os/bin/customer.py 管理 | 真实触点才更新 | — |
+| 客户记录 | <当前业务部目录>/clients/，由 os/bin/customer.py 管理 | 真实触点才更新 | — |

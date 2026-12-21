@@ -7,7 +7,12 @@ description: 阿里国际站等 B2B 平台店铺运营的只读诊断与待提�
 
 # B2B 平台店铺运营诊断（ft-alibaba-ops）
 
-> 知识检索取方法；产品、认证、价格查 `trade/company-profile/` 事实主表及原件。价格只在主人发起的独立报价流程读取获批价目。
+## 当前业务部（开工先定）
+
+先按 `os/kernel/routing.md` 定业务部，再用 `python3 os/bin/unit.py path <业务部代号>` 解析目录。本文 `<当前业务部目录>/` 均替换为解析结果；单部恒等 `trade/`。业务工具每次显式传 `--unit <业务部代号>`，交接保留业务部与用途，不改全局当前部。公司知识库固定 `trade/knowledge/`；只读本部专属卡及全公司适用纠正，不读其他部客户或价目。纯云端无本地正本不执行 `unit add`。
+
+
+> 知识检索取方法；产品、认证、价格查 `<当前业务部目录>/company-profile/` 事实主表及原件。价格只在主人发起的独立报价流程读取获批价目。
 
 
 ## 什么时候用 / 不用
@@ -25,13 +30,13 @@ description: 阿里国际站等 B2B 平台店铺运营的只读诊断与待提�
 先 `python3 os/bin/adapt.py plan --contract delivery --engine <自己>`，按输出变体执行；交付前 `python3 os/bin/adapt.py verify --contract delivery --evidence <证据文件>`。上专家触发加 --expert，取本引擎可用的独立调用方法。
 
 
-开工须执行 `os/kernel/trade-rules.md` 第一节第 4 条「知识与自适配反射」（第四反射）：必读 `trade/流程卡.md` 与 `os/memory/profile.md`；必跑 `python3 os/bin/kb_lookup.py "<场景词>" --layer all -n 5` 并阅读命中材料；命中 `os/kernel/routing.md`「上专家触发总表」任一条，必须先走 `shang-zhuanjia` 再出结果。无命中如实记录，不得省略检索。
+开工须执行 `os/kernel/trade-rules.md` 第一节第 4 条「知识与自适配反射」（第四反射）：必读 `<当前业务部目录>/流程卡.md` 与 `os/memory/profile.md`；必跑 `python3 os/bin/kb_lookup.py --unit <业务部代号> "<场景词>" --layer all -n 5` 并阅读命中材料；命中 `os/kernel/routing.md`「上专家触发总表」任一条，必须先走 `shang-zhuanjia` 再出结果。无命中如实记录，不得省略检索。
 
-先读 `trade/流程卡.md` 与 `os/memory/profile.md`，按主人渠道、市场、付款习惯调整做法；流程卡缺项时用安全默认并在交付末尾提示补，未确认的付款、价格、交期不作对客承诺。
+先读 `<当前业务部目录>/流程卡.md` 与 `os/memory/profile.md`，按主人渠道、市场、付款习惯调整做法；流程卡缺项时用安全默认并在交付末尾提示补，未确认的付款、价格、交期不作对客承诺。
 
-1. **查企业事实档案（缺项即停）**：依次读取 `trade/company-profile/company-basics.md`、`trade/company-profile/product-master.md`、`trade/company-profile/caliber-table.md`、`trade/company-profile/cert-master-table.md`。遵循 `os/kernel/trade-rules.md` 首次落地顺序：若档案尚缺最低四项（产品、型号、起订量 MOQ、交期区间），立即停在只读结构诊断，标明 `NEEDS_INPUT` 并提示先跑 `intake` 从目录册/旧报价/历史记录补齐档案，不编造任何参数进文案。
-2. **查纠正卡与通用底线**：运行 `python3 os/bin/kb_lookup.py "平台运营" --layer feedback --evidence -n 3` 与 `python3 os/bin/kb_lookup.py "链接" --layer feedback --evidence -n 3`，核对历史已纠偏做法；按 `os/kernel/trade-rules.md`、`os/kernel/send-gate.md`、`os/kernel/compliance.md`、`os/kernel/review-gates.md` 锁定事实与合规边界。本技能不读取 `os/answers.json` 指向的底价文件 `price-tiers.md`。
-3. **查客户反射（仅当涉及平台 CRM/指定买家纠纷时）**：若后台排查牵出具体客户或买家投诉，先执行 `python3 os/bin/customer.py show "<客户名>"` 读取客户卡后再判责与分流。
+1. **查企业事实档案（缺项即停）**：依次读取 `<当前业务部目录>/company-profile/company-basics.md`、`<当前业务部目录>/company-profile/product-master.md`、`<当前业务部目录>/company-profile/caliber-table.md`、`<当前业务部目录>/company-profile/cert-master-table.md`。遵循 `os/kernel/trade-rules.md` 首次落地顺序：若档案尚缺最低四项（产品、型号、起订量 MOQ、交期区间），立即停在只读结构诊断，标明 `NEEDS_INPUT` 并提示先跑 `intake` 从目录册/旧报价/历史记录补齐档案，不编造任何参数进文案。
+2. **查纠正卡与通用底线**：运行 `python3 os/bin/kb_lookup.py --unit <业务部代号> "平台运营" --layer feedback --evidence -n 3` 与 `python3 os/bin/kb_lookup.py --unit <业务部代号> "链接" --layer feedback --evidence -n 3`，核对历史已纠偏做法；按 `os/kernel/trade-rules.md`、`os/kernel/send-gate.md`、`os/kernel/compliance.md`、`os/kernel/review-gates.md` 锁定事实与合规边界。本技能不读取 `os/answers.json` 指向的底价文件 `price-tiers.md`。
+3. **查客户反射（仅当涉及平台 CRM/指定买家纠纷时）**：若后台排查牵出具体客户或买家投诉，先执行 `python3 os/bin/customer.py --unit <业务部代号> show "<客户名>"` 读取客户卡后再判责与分流。
 
 ## 步骤
 
@@ -46,7 +51,7 @@ description: 阿里国际站等 B2B 平台店铺运营的只读诊断与待提�
 - **产出**：四栏对照记录；若发现导航结构或自动发送控制增删改名，立即触发结构漂移告警并冻结所有写入建议。
 
 ### 3. 按九大主分支执行只读诊断
-- **输入**：页面实况基线 + `trade/company-profile/` 事实锁档案。
+- **输入**：页面实况基线 + `<当前业务部目录>/company-profile/` 事实锁档案。
 - **动作**：按本次目标切入对应分支，跨板块绝不混用口径：
   1. **链接健康度体检**：核对标题长度与结构（前置核心词+属性词+场景词）、敏感/违禁/认证词扫描、类目属性完整度、包装重量体积非零、交期非空、主图与结构化商详；重铺排查必须以平台后台「商品诊断」结果为标准输入，结合人工比对，不单靠 AI 主观猜测。
   2. **新品与改版上架**：先过 `product-master.md` 参数锁与 `cert-master-table.md` 认证原件核验，再做敏感词扫描与独立买家意图（buyer-intent）区分（防直接"发布类似"套图套词触发重铺拦截），优先走商机品/新品草稿流程。
@@ -61,7 +66,7 @@ description: 阿里国际站等 B2B 平台店铺运营的只读诊断与待提�
 
 ### 4. 生成待提交改动单与自审
 - **输入**：分支诊断清单 + `caliber-table.md` 商业口径。
-- **动作**：按 `现状 → 证据 → 影响 → 待提交动作 → 保存前快照 → 保存后回读 → 回滚条件` 逐项成单；涉及链接标题、卖点或公司介绍等对外文本时，运行 `python3 os/bin/pre_send_check.py --mode inquiry --file "<草稿文件路径>"`（公开帖无具体收件人时按规则允许缺省 `--to`，正文仍须阻断未锁价格、占位符与未兑现承诺）。随后执行一轮「模拟平台审核」自查重铺、静默认证词、未锁参数、站外引流风险及隐含费用/协议勾选。
+- **动作**：按 `现状 → 证据 → 影响 → 待提交动作 → 保存前快照 → 保存后回读 → 回滚条件` 逐项成单；涉及链接标题、卖点或公司介绍等对外文本时，运行 `python3 os/bin/pre_send_check.py --unit <业务部代号> --mode inquiry --file "<草稿文件路径>"`（公开帖无具体收件人时按规则允许缺省 `--to`，正文仍须阻断未锁价格、占位符与未兑现承诺）。随后执行一轮「模拟平台审核」自查重铺、静默认证词、未锁参数、站外引流风险及隐含费用/协议勾选。
 - **产出**：通过预检与模拟审核的《待提交改动单》及外文文案草稿。
 
 ### 5. 授权校验、保存后回读与复盘
@@ -75,7 +80,7 @@ description: 阿里国际站等 B2B 平台店铺运营的只读诊断与待提�
   - 一手实况：本次浏览器在后台亲眼所见的数字、状态与规则原话（最高可信）。
   - 平台推荐：后台诊断建议或预计提升（仅作备选动作，不算效果证据）。
   - 二手参考：通用行业规则与历史快照（如重铺三档判定、全店降权累计风险、部分星等级分档规律），必须经当前后台页面回读验证才可采用。
-- **商业与数值门槛**：店铺合格回复时效 SLA、目标曝光基线、可接受 P4P 投产比、MOQ 与交期区间、样品政策等具体数值，由**同行在 `trade/company-profile/caliber-table.md` 里自填**，并结合后台当前页面显示门槛执行；档案未填时一律标 `NEEDS_INPUT`。
+- **商业与数值门槛**：店铺合格回复时效 SLA、目标曝光基线、可接受 P4P 投产比、MOQ 与交期区间、样品政策等具体数值，由**同行在 `<当前业务部目录>/company-profile/caliber-table.md` 里自填**，并结合后台当前页面显示门槛执行；档案未填时一律标 `NEEDS_INPUT`。
 - **商品诊断与重铺门槛**：
   - 标题结构示例（示例，非真实）：卖方「示例五金工具有限公司（虚构）/ Example Hardware Tools Co.（fictional）」发布 `CD-20 无刷电钻` 时，可采用 `"CD-20 20V Brushless Cordless Drill 60Nm Heavy Duty Electric Drill for Wood Metal"`（用途：前置型号、核心词与场景词，避免堆砌重复词，60Nm/20V 等参数须已录入 `product-master.md`）。
   - 多品共图或高度雷同标题极易触发重铺降权；同系列如 `CD-20 无刷电钻`、`AG-115 角磨机`、`TK-86 工具套装` 须各自独立主图、属性与买家意图。
@@ -86,7 +91,7 @@ description: 阿里国际站等 B2B 平台店铺运营的只读诊断与待提�
 ## 停手条件
 
 命中以下任一条件立即停止输出改动操作，并明确标出阻塞项：
-1. **档案不足最低四项**：`trade/company-profile/` 缺失产品、型号、MOQ 或交期区间任一项时，停止输出含具体参数或商业承诺的链接文案，提示先补齐档案。
+1. **档案不足最低四项**：`<当前业务部目录>/company-profile/` 缺失产品、型号、MOQ 或交期区间任一项时，停止输出含具体参数或商业承诺的链接文案，提示先补齐档案。
 2. **缺少当次认证原件或参数锁**：`product-master.md` 无该型号规格或 `cert-master-table.md` 无原件，涉及参数/认证宣称的改动立即停手标 `UNVERIFIED`。
 3. **无逐批明确授权的写入请求**：任何保存、发布、调出价、设预算、报名活动、勾协议、提申诉动作，未经主人针对当次具体变更清单明确拍板，一律不执行。
 4. **后台结构漂移或盲区未打开**：一级导航改版、自动发送控件变化、页面提示新增费用或授权协议、或违规申诉/活动详情页仅见页面壳未能读取正文时，立即 fail closed。
@@ -131,4 +136,4 @@ description: 阿里国际站等 B2B 平台店铺运营的只读诊断与待提�
 - 涉及大额改版、季度投放策略或复杂平台纠纷需要多方案推演与高风险复核 → 交 `shang-zhuanjia` 或 `red-team`；具体客户报价交 `ft-quotation-pi`；在手订单履约交 `ft-order-fulfillment`；合同与平台违规申诉法律风险交 `ft-legal-contract`；买家沉淀交 `ft-crm-system`；独立站协同引流交 `ft-website-growth`。
 
 ## 交接：写回 CRM 总表
-所有已确认进展用 `python3 os/bin/customer.py update "<客户名>" --set current_stage=<阶段> --evidence "<本次阶段证据>" --set next_action="<具体动作>" --set due_date=<YYYY-MM-DD> --set ball=<us或them> --set risk_blocker="<风险>" --set evidence_locator="<证据位置>"`；真实互动用 customer.py log 并记录 last_meaningful_touch。开发登记用 registry.py update。阶段＝线索→询盘→已报价→样品→谈判→成交→复购，另有流失/休眠；无阶段证据拒绝上移。草稿阶段只 customer.py note，不更新阶段或真实互动。技能不得直接改表格文件；脚本负责客户卡、总表与同步冲突。
+所有已确认进展用 `python3 os/bin/customer.py --unit <业务部代号> update "<客户名>" --set current_stage=<阶段> --evidence "<本次阶段证据>" --set next_action="<具体动作>" --set due_date=<YYYY-MM-DD> --set ball=<us或them> --set risk_blocker="<风险>" --set evidence_locator="<证据位置>"`；真实互动用 customer.py log 并记录 last_meaningful_touch。开发登记用 registry.py update。阶段＝线索→询盘→已报价→样品→谈判→成交→复购，另有流失/休眠；无阶段证据拒绝上移。草稿阶段只 customer.py note，不更新阶段或真实互动。技能不得直接改表格文件；脚本负责客户卡、总表与同步冲突。

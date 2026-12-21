@@ -3,6 +3,7 @@ reader: 两者
 date: 2026-12-06
 tag: 客户状态
 status: seed
+scope: global
 ---
 # 纠正卡（种子） · 客户、属性与订单归属逐项对位
 - 场景：整理多个客户卡、报告或报价时

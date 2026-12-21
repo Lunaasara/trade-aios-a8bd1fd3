@@ -5,7 +5,8 @@ import sys
 sys.dont_write_bytecode = True
 import re
 from trade_common import ROOT, read_document, inside, unique, main_guard
-from customer import ChineseParser
+from customer import ChineseParser, parse_unit_args
+from trade_common import unit_dir, unit_rel
 
 PATTERNS = {
     '型号': r'(?:型号|model)\s*[:：=|]?\s*([A-Za-z0-9][A-Za-z0-9_. /-]{1,60})',
@@ -15,8 +16,8 @@ PATTERNS = {
 }
 
 
-def extract():
-    folders = ['trade/原始资料', 'trade/company-profile/产品资料']
+def extract(unit='trade'):
+    folders = [unit_rel(unit, ROOT) + '/原始资料', unit_rel(unit, ROOT) + '/company-profile/产品资料']
     from adapt_config import scan_path, scan_text
     rows, seen, skipped = [], set(), []
     def emit(label, value, path, number):
@@ -64,7 +65,7 @@ def extract():
                 for label, pattern in PATTERNS.items():
                     m = re.search(pattern, line, re.I)
                     if m: emit(label, m.group(1), p, n)
-    out = inside('trade/company-profile/_抽取草稿.md', ROOT / 'trade')
+    out = inside(unit_dir(unit, ROOT) / 'company-profile/_抽取草稿.md', unit_dir(unit, ROOT))
     out.parent.mkdir(parents=True, exist_ok=True)
     if out.exists():
         out.rename(unique(out.with_name('_抽取草稿-历史.md')))
@@ -76,6 +77,6 @@ def extract():
 
 
 def main():
-    ChineseParser(description=__doc__).parse_args(); extract()
+    args = parse_unit_args(ChineseParser(description=__doc__)); extract(unit=args.unit)
 
 if __name__ == '__main__': sys.exit(main_guard(main))

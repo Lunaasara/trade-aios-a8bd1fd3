@@ -56,7 +56,7 @@ row=next(r for r in c.card_rows() if r['account_name']=='虚构北星贸易');as
 """))
     t.expect('导出飞书双文件',run('crm_adapter','export','--target','feishu'))
     t.verify('映射保留登记专属列',all(x in (inst/'trade/outputs/crm/feishu-registry.csv').read_text() for x in ('邮箱状态','覆盖门','序列','审信人')))
-    t.expect('无在线凭证不调用网络',run('crm_adapter','push','--target','feishu'),1,('未配置在线同步，请用 export/import',))
+    t.expect('无在线凭证不调用网络',run('crm_adapter','push','--target','feishu'),1,('未配置在线凭证或本部独立在线目标', '请用 export/import'))
     t.expect('假网络映射与冲突',code("import crm_adapter as a,crm_store as c;rows=c.card_rows();a.set_baseline('feishu',rows);maps=a.mappings('feishu');remote=[{maps.get(k,k):v for k,v in r.items()} for r in rows];calls=[];fake=lambda target,op,payload=None:(remote if op=='pull' else calls.append(payload) or {'written':len(payload)});assert a.online('feishu','push',fake)['written']==len(rows);remote[0][maps['next_action']]='外部修改';assert a.online('feishu','push',fake)['conflicts']"))
     today=dt.date.today().isoformat()
     params=['--set','website=https://delta.test','--set','company_size=20人','--set','channel_type=经销','--set','contact_name=示例采购人','--set','contact_role=采购经理','--set','decision_evidence=官网人员页原文','--set','decision_verified=是','--set','email=buyer@delta.test','--set','email_status=已核','--set','anchor_date='+today,'--set','due_date='+today,'--set','sequence=快攻7天','--set','status=待审信']
@@ -121,7 +121,7 @@ Path('schedule-review.md').write_text('\\n'.join(k+': '+v for k,v in data.items(
 Path('review-gate.json').write_text(json.dumps({'type':'review'}))
 Path('schedule-review.json').write_text(json.dumps({'reviewer':'claude','verdict':'PASS','artifact_sha256':sha,'review_draft':'schedule-review.md','gate_receipt':'review-gate.json'}))
 Path('schedule-evidence.json').write_text(json.dumps({'run_id':r['run_id'],'engine':'codex','artifact':'schedule-output.md','schedule_receipt':'schedule-receipt.json','review':'schedule-review.json'}))
-schedule.active=lambda job:True;muse_gate.verify=lambda *args:{'verdict':'PASS'}
+schedule.active=lambda job:True;muse_gate.verify=lambda *args,**kwargs:{'verdict':'PASS'}
 x=adapt.verify('schedule','schedule-evidence.json');assert x['status']=='PASS',x
 Path('os/state/schedules.json').write_text(json.dumps({'jobs':{'morning':'未启用'}}))
 x=adapt.verify('schedule','schedule-evidence.json');assert 'schedule' in x['failures']

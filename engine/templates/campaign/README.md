@@ -13,7 +13,7 @@ owner: 原维护者
 
 # 客户拓客项目模板
 
-复制本目录为 `trade/campaigns/<client-slug>/`，一个开发项目一个目录。客户 slug 必须是 kebab-case，只用英文小写、数字和 `-`，例如 `acme-tools`。客户目录内只放该客户相关材料、研究、名单规则、战役和交付物；真实联系人和名单实体只留在来发信平台。
+复制本目录为 `<当前业务部目录>/campaigns/<client-slug>/`，一个开发项目一个目录。客户 slug 必须是 kebab-case，只用英文小写、数字和 `-`，例如 `acme-tools`。客户目录内只放该客户相关材料、研究、名单规则、战役和交付物；真实联系人和名单实体只留在来发信平台。
 
 ## 目录职责
 
@@ -63,7 +63,7 @@ owner: 原维护者
 
 ## 使用规则
 
-- 开工先读 `trade/流程卡.md` 与 `os/memory/profile.md`，必跑 `python3 os/bin/kb_lookup.py "<场景词>" --layer all -n 5`（替换为本轮真实场景词）；命中 `os/kernel/routing.md` 上专家触发总表即走 `shang-zhuanjia`。
+- 开工先读 `<当前业务部目录>/流程卡.md` 与 `os/memory/profile.md`，必跑 `python3 os/bin/kb_lookup.py --unit <业务部代号> "<场景词>" --layer all -n 5`（替换为本轮真实场景词）；命中 `os/kernel/routing.md` 上专家触发总表即走 `shang-zhuanjia`。
 - 客户分级固定为价值 `A/B/C/D` ＋ 温度 `T1–T5` 两字段，不使用匹配分、实验 A/B 或权限类别替代。
 - 本壳没有来源的自动评分检查器、schema 或回填检查脚本；各表须逐项核对证据，实际动作按 `os/skills/ft-sales-router/SKILL.md` 与 `os/kernel/send-gate.md` 执行。
 - 全局知识回填先按 `os/skills/knowledge-distillation/SKILL.md` 复核；共享规则变更走 `os/kernel/feedback-return.md` 留草稿，维护者收编回执到手才标共享已回填。

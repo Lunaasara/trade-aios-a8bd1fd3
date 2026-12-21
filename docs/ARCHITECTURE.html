@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>外贸 AI 系统全景</title><style>:root{color-scheme:light dark;--bg:#f4f7f8;--fg:#203440;--card:#fff;--line:#cad9df;--accent:#126b70}body{max-width:1040px;margin:auto;padding:22px;background:var(--bg);color:var(--fg);font:16px/1.75 system-ui}h1{font-size:30px}h2{margin-top:42px;border-top:2px solid var(--accent);padding-top:18px}p{overflow-wrap:anywhere}.scroll{overflow:auto}table{border-collapse:collapse;background:var(--card);width:100%;min-width:540px}td{border:1px solid var(--line);padding:10px;vertical-align:top}tr:first-child{font-weight:700}svg{width:100%;height:auto}svg rect{fill:var(--card);stroke:var(--accent)}svg text{fill:var(--fg);font-size:18px}.detail{font-size:16px} @media(prefers-color-scheme:dark){:root{--bg:#142128;--fg:#e4eff2;--card:#1e3039;--line:#415b65;--accent:#63c6bd}}@media(max-width:480px){body{padding:14px}h1{font-size:26px}}</style><body><h1>外贸 AI 系统全景</h1>
 <p>读者：两者。把一次提问接成有事实、有交接、有验收的销售工作；本地为正本，云端为工作副本。</p>
-<p>实算指标：技能数 47｜工具数 42｜知识内容份数(不含索引) 204｜种子纠正卡 30｜检查项数 852。检查项按 tests 中 verify/expect 调用点计数，运行展开数见 selftest 标准输出。</p>
+<p>实算指标：技能数 47｜工具数 43｜知识内容份数(不含索引) 204｜种子纠正卡 30｜检查项数 945。检查项按 tests 中 verify/expect 调用点计数，运行展开数见 selftest 标准输出。</p>
 <h2>和普通用 AI 差在哪</h2>
 <div class="scroll"><table>
 <tr><td>维度</td><td>普通对话</td><td>本系统</td></tr>
@@ -13,8 +13,11 @@
 <tr><td>运转</td><td>每次手工想下一步</td><td>客户总表、承诺、节流、早报</td></tr>
 <tr><td>成长</td><td>聊天数量</td><td>真实反馈→规则建议→主人确认</td></tr>
 </table></div>
-<h2>总图</h2><svg viewBox="0 0 660 380" role="img" aria-label="入口到控制塔、外贸舱和引擎座位"><defs><marker id="a" markerWidth="8" markerHeight="8" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6" fill="currentColor"/></marker></defs><rect x="10" y="10" width="640" height="68" rx="12"/><text x="28" y="36">入口</text><text class="detail" x="28" y="61">电脑 AI · Muse · 手机</text><path d="M330 79v20" stroke="currentColor" marker-end="url(#a)"/><rect x="10" y="104" width="640" height="68" rx="12"/><text x="28" y="130">控制塔</text><text class="detail" x="28" y="155">规则 · 技能 · 工具 · 记忆 · 状态 · 收件门</text><path d="M330 173v20" stroke="currentColor" marker-end="url(#a)"/><rect x="10" y="198" width="640" height="68" rx="12"/><text x="28" y="224">外贸舱</text><text class="detail" x="28" y="249">公司 · 客户 · 项目 · 知识 · 成品 · 原始资料</text><path d="M330 267v20" stroke="currentColor" marker-end="url(#a)"/><rect x="10" y="292" width="640" height="68" rx="12"/><text x="28" y="318">引擎座位</text><text class="detail" x="28" y="343">Claude · Codex · Gemini · Muse · Grok</text></svg>
-<p>电脑 AI / Muse / 手机 → 控制塔（规则、技能、工具、记忆、状态、收件门） → 外贸舱（公司档案、客户、开发项目、知识库、成品、原始资料） → 引擎座位。</p>
+<h2>总图</h2><svg viewBox="0 0 660 380" role="img" aria-label="入口到总经办、业务部和引擎座位"><defs><marker id="a" markerWidth="8" markerHeight="8" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6" fill="currentColor"/></marker></defs><rect x="10" y="10" width="640" height="68" rx="12"/><text x="28" y="36">入口</text><text class="detail" x="28" y="61">电脑 AI · Muse · 手机</text><path d="M330 79v20" stroke="currentColor" marker-end="url(#a)"/><rect x="10" y="104" width="640" height="68" rx="12"/><text x="28" y="130">总经办 os/</text><text class="detail" x="28" y="155">规则 · 技能 · 工具 · 记忆 · 状态 · 收件门</text><path d="M330 173v20" stroke="currentColor" marker-end="url(#a)"/><rect x="10" y="198" width="640" height="68" rx="12"/><text x="28" y="224">业务部 trade/ · 可选 units/</text><text class="detail" x="28" y="249">档案 · 客户 · 项目 · 成品；公司知识库共享</text><path d="M330 267v20" stroke="currentColor" marker-end="url(#a)"/><rect x="10" y="292" width="640" height="68" rx="12"/><text x="28" y="318">引擎座位</text><text class="detail" x="28" y="343">Claude · Codex · Gemini · Muse · Grok</text></svg>
+<p>电脑 AI / Muse / 手机 → 总经办 os/（规则、技能、工具、记忆、状态、收件门） → 主业务部 trade/ 与可选业务部 units/&lt;代号&gt;/（档案、客户、开发项目、成品、原始资料） → 引擎座位。公司知识库 trade/knowledge/ 固定共享。</p>
+<h2>新增业务部（0.4.0 已提供，可选）</h2>
+<p>日常照旧使用；确实有两条独立业务时再新增业务部，AI 写入前必须先弄清当前在做哪一部。</p>
+<p>单部用户不用增加设置。新增、停用与修复让 AI 按[业务部技术附录](UNITS.md)执行；停用部的业务工具全部拒绝运行，只能通过 `unit lookup` 查看客户最小信息。</p>
 <h2>引擎座位与自适配</h2>
 <div class="scroll"><table>
 <tr><td>引擎</td><td>默认职责</td><td>读规则与技能</td><td>开工注入</td><td>做不到时</td></tr>
@@ -65,7 +68,7 @@
 <div class="scroll"><table>
 <tr><td>第一性原理</td><td>对应成熟方案</td><td>本系统执行方式与边界</td></tr>
 <tr><td>状态会漂移，一次安装不能保证长期一致；必须持续比较期望与现状</td><td>Kubernetes 声明期望状态＋控制器调和</td><td>health.py reconcile 按每份契约的 desired_state 检查入口、技能、Muse/Grok 渲染、CRM 写回、发送配置和定时任务；派生物先备份再修复并复查；业务冲突、来源变化或平台回显转收件门，重复检查不重复投件。schedule.py enable reconcile 可选每日运行，默认关闭</td></tr>
-<tr><td>引擎能力、质量与订阅成本不同；满足底线后才比较收益</td><td>模型路由的质量／成本／速度选择</td><td>adapt plan 得分＝通过率×质量权重−返工率−成本权重×成本档；同分按配置的额度、职责偏好与速度选。trade/流程卡.md 的 engine_preference 可改，执行起草批量默认 Gemini/Codex，Claude 留给结论审查；额度未知不冒充充足，0 停派</td></tr>
+<tr><td>引擎能力、质量与订阅成本不同；满足底线后才比较收益</td><td>模型路由的质量／成本／速度选择</td><td>adapt plan 得分＝通过率×质量权重−返工率−成本权重×成本档；同分按配置的额度、职责偏好与速度选。当前业务部流程卡的 engine_preference 可改，执行起草批量默认 Gemini/Codex，Claude 留给结论审查；额度未知不冒充充足，0 停派</td></tr>
 <tr><td>更改做法不能靠自评宣称更好；同一道题才能比较退化</td><td>评测驱动开发与固定回放集</td><td>每契约 evals JSONL 保存输入、期望要点和必拦项；adapt eval 运行本地协议/安全门考题，eval-history 绑定技能、代码、变体与题集指纹；plan 对新版本先回放，低分拒启并提示回滚。修改题集不自动重置基线；此分数不代表模型真实任务表现</td></tr>
 <tr><td>跨代理交接会丢上下文与责任；任务和验收必须可绑定</td><td>主流代理框架 handoff 协议</td><td>adapt delegate 将目标、带来源事实、验收断言、截止、禁做事项、回交位置写入收件门；inbox accept 校验委派单号、成品指纹、非执行方 review 回执及逐项断言，缺失、自签、替换或过期回执均拒收；本地完整性校验不是远端身份认证</td></tr>
 </table></div>

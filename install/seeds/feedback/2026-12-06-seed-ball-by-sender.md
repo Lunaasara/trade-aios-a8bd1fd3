@@ -3,6 +3,7 @@ reader: 两者
 date: 2026-12-06
 tag: 客户状态
 status: seed
+scope: global
 ---
 # 纠正卡（种子） · 球权看发件身份，不只看标签
 - 场景：判断最近该由谁回复或兑现承诺

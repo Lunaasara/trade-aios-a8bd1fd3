@@ -7,7 +7,12 @@ description: 指导 B2B 外贸独立站的站点规划、页面架构、产品�
 
 # 独立站与搜索增长（ft-website-growth）
 
-> 知识检索取方法；产品、认证、价格查 `trade/company-profile/` 事实主表及原件。价格只在主人发起的独立报价流程读取获批价目。
+## 当前业务部（开工先定）
+
+先按 `os/kernel/routing.md` 定业务部，再用 `python3 os/bin/unit.py path <业务部代号>` 解析目录。本文 `<当前业务部目录>/` 均替换为解析结果；单部恒等 `trade/`。业务工具每次显式传 `--unit <业务部代号>`，交接保留业务部与用途，不改全局当前部。公司知识库固定 `trade/knowledge/`；只读本部专属卡及全公司适用纠正，不读其他部客户或价目。纯云端无本地正本不执行 `unit add`。
+
+
+> 知识检索取方法；产品、认证、价格查 `<当前业务部目录>/company-profile/` 事实主表及原件。价格只在主人发起的独立报价流程读取获批价目。
 
 
 ## 什么时候用 / 不用
@@ -20,14 +25,14 @@ description: 指导 B2B 外贸独立站的站点规划、页面架构、产品�
 先 `python3 os/bin/adapt.py plan --contract delivery --engine <自己>`，按输出变体执行；交付前 `python3 os/bin/adapt.py verify --contract delivery --evidence <证据文件>`。上专家触发加 --expert，取本引擎可用的独立调用方法。
 
 
-开工须执行 `os/kernel/trade-rules.md` 第一节第 4 条「知识与自适配反射」（第四反射）：必读 `trade/流程卡.md` 与 `os/memory/profile.md`；必跑 `python3 os/bin/kb_lookup.py "<场景词>" --layer all -n 5` 并阅读命中材料；命中 `os/kernel/routing.md`「上专家触发总表」任一条，必须先走 `shang-zhuanjia` 再出结果。无命中如实记录，不得省略检索。
+开工须执行 `os/kernel/trade-rules.md` 第一节第 4 条「知识与自适配反射」（第四反射）：必读 `<当前业务部目录>/流程卡.md` 与 `os/memory/profile.md`；必跑 `python3 os/bin/kb_lookup.py --unit <业务部代号> "<场景词>" --layer all -n 5` 并阅读命中材料；命中 `os/kernel/routing.md`「上专家触发总表」任一条，必须先走 `shang-zhuanjia` 再出结果。无命中如实记录，不得省略检索。
 
-先读 `trade/流程卡.md` 与 `os/memory/profile.md`，按主人渠道、市场、付款习惯调整做法；流程卡缺项时用安全默认并在交付末尾提示补，未确认的付款、价格、交期不作对客承诺。
+先读 `<当前业务部目录>/流程卡.md` 与 `os/memory/profile.md`，按主人渠道、市场、付款习惯调整做法；流程卡缺项时用安全默认并在交付末尾提示补，未确认的付款、价格、交期不作对客承诺。
 
-1. **读规则与公司档案**：先遵守 `os/kernel/trade-rules.md`（事实锁、四反射）、`os/kernel/send-gate.md`（三级自动与权限分离）、`os/kernel/compliance.md`（外发合规与数据最小化）和 `os/kernel/review-gates.md`。再读取 `trade/company-profile/company-basics.md`、`product-master.md`、`caliber-table.md`、`cert-master-table.md`；本技能严禁读取或对外暴露 `price-tiers.md` 的底价与折扣阈值（公开站如确需展示参考价格区间，须由主人明确授权并单独写进核准文件）。
-2. **查纠正卡**：每次开工先执行 `python3 os/bin/kb_lookup.py "独立站" --layer feedback --evidence -n 3`、`python3 os/bin/kb_lookup.py "SEO" --layer feedback --evidence -n 3`、`python3 os/bin/kb_lookup.py "表单" --layer feedback --evidence -n 3`，同型页面风格、禁词或合规口径按已纠正版本执行。
+1. **读规则与公司档案**：先遵守 `os/kernel/trade-rules.md`（事实锁、四反射）、`os/kernel/send-gate.md`（三级自动与权限分离）、`os/kernel/compliance.md`（外发合规与数据最小化）和 `os/kernel/review-gates.md`。再读取 `<当前业务部目录>/company-profile/company-basics.md`、`product-master.md`、`caliber-table.md`、`cert-master-table.md`；本技能严禁读取或对外暴露 `price-tiers.md` 的底价与折扣阈值（公开站如确需展示参考价格区间，须由主人明确授权并单独写进核准文件）。
+2. **查纠正卡**：每次开工先执行 `python3 os/bin/kb_lookup.py --unit <业务部代号> "独立站" --layer feedback --evidence -n 3`、`python3 os/bin/kb_lookup.py --unit <业务部代号> "SEO" --layer feedback --evidence -n 3`、`python3 os/bin/kb_lookup.py --unit <业务部代号> "表单" --layer feedback --evidence -n 3`，同型页面风格、禁词或合规口径按已纠正版本执行。
 3. **建或读站点台账与施工日志**：在当前工作目录建立站点台账（记录模式：新建/改版迁移/体检/运营、站型：B2B 工厂站/品牌官网/单页落地页/内容站、多语言计划、目标市场、域名与后台状态）及施工日志（每次关键动作记 3–6 行，不写密码、密钥与客户隐私，不放进公网部署目录）。同一站点同一时间只允许一个写手会话改动页面或后台，其余并行会话只做调研、写稿、出图。
-4. **首次使用缺资料处理（同行初次落地）**：按 `os/kernel/trade-rules.md` 第五节，先交 `intake` 整理旧目录册、报价表与旧邮件，抽取 `trade/company-profile/` 草稿，最低须齐备「产品、型号、起订量、交期区间」四项。四项未齐或缺少真实产品实拍图时，立即停在立项与素材盘点阶段，不编造参数与案例，只产出站点结构草图、待补资料清单与留空占位页，并明确提示同行按清单补齐后继续。
+4. **首次使用缺资料处理（同行初次落地）**：按 `os/kernel/trade-rules.md` 第五节，先交 `intake` 整理旧目录册、报价表与旧邮件，抽取 `<当前业务部目录>/company-profile/` 草稿，最低须齐备「产品、型号、起订量、交期区间」四项。四项未齐或缺少真实产品实拍图时，立即停在立项与素材盘点阶段，不编造参数与案例，只产出站点结构草图、待补资料清单与留空占位页，并明确提示同行按清单补齐后继续。
 
 ## 步骤
 
@@ -82,12 +87,12 @@ description: 指导 B2B 外贸独立站的站点规划、页面架构、产品�
    - **硬阻断项（缺一不得切换正式域名或移除 `noindex`）**：①核心转化链路（表单提交通邮、即时通讯跳转、邮箱链接）公网实测已到达负责人收件箱；②全站无虚假信息、无未授权客户标识，且无「待裁决（pending）」或「已过期（expired）」事实；③核心页面技术体检无阻断级错误（无 404/软 404、无误阻断抓取、Title/H1/Meta/Canonical/Alt 完整、服务端可渲染）；④主人本轮明确说出「上线」。
    - **可延期项（允许写进上线回执并限定负责人与日期，如 7 天内补齐）**：站长后台与统计面板深度看板、站外平台资料同步、非核心次要页补全、外部真人盲测。
 2. **事实冲突来源可信度顺序**：实物或铭牌实测 > 测试报告与认证原件 > 工厂规格书 > 产品目录 > 公司介绍 > 第三方 B2B 平台详情页 > 旧网页。只读原件，严禁篡改原始报告或已签发单据；冲突定不了时在台账标「待裁决」并在页面留空，不擅自选用某一份或填临时值。
-3. **业务门槛（同行自填）**：目标市场首选语言与次批语言顺序、表单响应时效承诺（如多少工作小时内回复）、样本/MOQ/质保与公开参考交期口径、广告单次实验预算上限与止损线，均由同行在 `trade/company-profile/caliber-table.md` 或立项卡里自填；未填处不对外写具体数字。
+3. **业务门槛（同行自填）**：目标市场首选语言与次批语言顺序、表单响应时效承诺（如多少工作小时内回复）、样本/MOQ/质保与公开参考交期口径、广告单次实验预算上限与止损线，均由同行在 `<当前业务部目录>/company-profile/caliber-table.md` 或立项卡里自填；未填处不对外写具体数字。
 4. **关键词优先级五维评分（1/3/5 分制）**：ICP 相关度、商业购买意图、当前排名可行性、站内可验证证据充足度、清晰转化路径；优先推进高总分且能直接承接主营产品的页面。
 
 ## 停手条件
 
-- **缺核心档案**：`trade/company-profile/` 未达到最低四项（产品、型号、起订量、交期区间），或缺少真实产品图片/认证原件，停止撰写具体参数页与上线动作，转交 `intake` 或列清单请同行补齐。
+- **缺核心档案**：`<当前业务部目录>/company-profile/` 未达到最低四项（产品、型号、起订量、交期区间），或缺少真实产品图片/认证原件，停止撰写具体参数页与上线动作，转交 `intake` 或列清单请同行补齐。
 - **事实冲突或认证无原件**：两份材料数字打架、报告过期、客户案例/标识未获书面授权时，停手留空并提交主人裁决，不得猜填。
 - **权限与安全红线**：遇到需要登录企业邮箱/域名 DNS/云服务商/CMS 后台、付费购买域名或工具、修改正式域名解析、对外发送含价格或承诺邮件（L2）时，立即停手，备好检查清单与操作步骤交主人本人执行。
 - **转化链路未通**：表单收不到信、UTM 丢失、广告落地页承诺与页面实物不符时，停止上线与放量。
@@ -105,7 +110,7 @@ description: 指导 B2B 外贸独立站的站点规划、页面架构、产品�
      > 英文模板（用于表单提交后自动确认已收件）：`Thank you for contacting Example Hardware Tools Co. (fictional). We have received your inquiry regarding CD-20 Brushless Drill / AG-115 Angle Grinder / TK-86 Tool Kit and our sales team will reply within your stated business-hour SLA (示例，非真实，响应时效由同行在 caliber-table.md 自填).`
    - **独立站 About 首屏定位示例（需经主人审定上线，对外页面文案参考，非报价承诺）**：
      > 英文示范（用于 B2B 买家 5 秒看懂定位）：`Example Hardware Tools Co. (fictional) — OEM/ODM Manufacturing Partner for Cordless Power Tools (CD-20, AG-115, TK-86) Serving Importers & Distributors such as Example Buyer GmbH (fictional) and Demo Trading LLC (fictional) with Documented Process Control & Compliance Support (示例，非真实).`
-   - 若需针对单个买家回复其通过网站发来的具体询盘（含规格、交期或报价），转交对应技能起草 `L2` 邮件草稿并经 `python3 os/bin/pre_send_check.py --mode inquiry --file "<草稿文件路径>" --client "<客户名>" --to "<收件人邮箱>"` 检查。
+   - 若需针对单个买家回复其通过网站发来的具体询盘（含规格、交期或报价），转交对应技能起草 `L2` 邮件草稿并经 `python3 os/bin/pre_send_check.py --unit <业务部代号> --mode inquiry --file "<草稿文件路径>" --client "<客户名>" --to "<收件人邮箱>"` 检查。
 
 ## 反模式
 
@@ -120,7 +125,7 @@ description: 指导 B2B 外贸独立站的站点规划、页面架构、产品�
 
 ## 交接
 
-- **首次缺基础资料**：交 `intake` 整理旧文件，抽取 `trade/company-profile/` 最低四项后再回来建站。
+- **首次缺基础资料**：交 `intake` 整理旧文件，抽取 `<当前业务部目录>/company-profile/` 最低四项后再回来建站。
 - **缺产品/质量/认证事实**：交 `ft-product-facts` 或 `ft-cert-quality` 补齐规格与有效证书清单后回流填页。
 - **需竞品调研与买方词库**：交 `ft-market-research` 输出竞品网站拆解与行业词表，用于内容集群与定位。
 - **需产品主图与场景视觉**：交 `ft-product-visual` 按页面位置输出真实保真图后再嵌入页面。
@@ -129,4 +134,4 @@ description: 指导 B2B 外贸独立站的站点规划、页面架构、产品�
 - **项目复盘与经验沉淀**：上线后复盘发现可复用规律，交 `casebook` 或 `knowledge-distillation` 沉淀为规则。
 
 ## 交接：写回 CRM 总表
-所有已确认进展用 `python3 os/bin/customer.py update "<客户名>" --set current_stage=<阶段> --evidence "<本次阶段证据>" --set next_action="<具体动作>" --set due_date=<YYYY-MM-DD> --set ball=<us或them> --set risk_blocker="<风险>" --set evidence_locator="<证据位置>"`；真实互动用 customer.py log 并记录 last_meaningful_touch。开发登记用 registry.py update。阶段＝线索→询盘→已报价→样品→谈判→成交→复购，另有流失/休眠；无阶段证据拒绝上移。草稿阶段只 customer.py note，不更新阶段或真实互动。技能不得直接改表格文件；脚本负责客户卡、总表与同步冲突。
+所有已确认进展用 `python3 os/bin/customer.py --unit <业务部代号> update "<客户名>" --set current_stage=<阶段> --evidence "<本次阶段证据>" --set next_action="<具体动作>" --set due_date=<YYYY-MM-DD> --set ball=<us或them> --set risk_blocker="<风险>" --set evidence_locator="<证据位置>"`；真实互动用 customer.py log 并记录 last_meaningful_touch。开发登记用 registry.py update。阶段＝线索→询盘→已报价→样品→谈判→成交→复购，另有流失/休眠；无阶段证据拒绝上移。草稿阶段只 customer.py note，不更新阶段或真实互动。技能不得直接改表格文件；脚本负责客户卡、总表与同步冲突。

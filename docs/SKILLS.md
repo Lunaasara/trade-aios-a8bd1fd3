@@ -1,6 +1,6 @@
 # 技能与工具总览
 
-**结论：这套系统一共有 47 个技能和 42 个后台小工具，覆盖外贸从找客户到复购的全流程。**
+**结论：这套系统一共有 47 个技能和 43 个后台小工具，覆盖外贸从找客户到复购的全流程。**
 
 你不需要背技能名字。平时在对话里用大白话吩咐，系统总入口会自动派最合适的技能干活。
 
@@ -147,7 +147,7 @@
 | kb_lookup.py | 全 Markdown 知识与纠正卡词频＋标题加权检索，支持证据哈希 |
 | kb_check.py | 断链、元数据结构、可选严格 frontmatter、占位和自定义泄漏词检查 |
 | pi_make.py | JSON 或简易 YAML，核同行价目与适用条件，复算金额，出草稿 |
-| dashboard.py | 生成 trade/outputs/看板.html，业务数据只读 |
+| dashboard.py | 生成当前业务部 outputs/看板.html，业务数据只读；公司汇总下一版 |
 | exam.py list/run/report | 纠正卡变回放题，记录答案与复核结果 |
 | schedule.py enable/disable/status | macOS 可选早报、备份提醒、周复盘；默认关闭 |
 
@@ -180,3 +180,31 @@ PI JSON 示例（纯虚构，必须另有对应已批价目行；配置须与价
 客户总表：customer export/import/sync；SDR：registry list/add/update/gate/queue/stats；节奏：cadence_check；监控：watch plan/record；落地适配：crm_adapter；工作簿：workbook_qa；五引擎：engine_setup/engine_gate/cloud_bridge/engine_status；跨引擎契约：adapt plan/verify/record/score。
 
 `trade/我的系统配置.md`：你的阶段对应、停用技能和叫法；由 `adapt_config.py` 校验、生成文字地图、追加候选及扫描敏感资料。升级不碰个人配置。
+
+## 新增业务部（0.4.0 已提供，可选）
+
+总经办 `os/` 统一管章程红线、发送闸、技能、工具和错题本；默认只有主业务部 `trade/`，不需要配置登记表。公司知识库固定 `trade/knowledge/`、所有部共用。只有业务确实分开时，主人确认后再建 `units/<代号>/`；新部的 `knowledge/` 只放本部专属卡。例如主部蓝牙耳机、B 部智能手表、C 部跨境电商渠道，均为虚构示例。
+
+首版只面向有电脑、有本地正本的实例。纯云端 Muse 用产品线标签，`unit add` 会拒绝；不要在云端自行复制目录冒充接通。电脑实例中执行：
+
+```bash
+python3 os/bin/unit.py list
+python3 os/bin/unit.py add b --name "智能手表业务部" --products "智能手表" --markets "欧洲"
+python3 os/bin/unit.py path b
+python3 os/bin/unit.py which "智能手表客户跟进"
+python3 os/bin/unit.py lookup "Example Buyer"
+python3 os/bin/unit.py rename b --name "B 业务部"
+python3 os/bin/unit.py check
+```
+
+第一次新增才生成 `os/config/units.json`；新增只建空白柜子，不复制主部客户、档案或价目，不覆盖已有目录。有未合并 `.new`、自定义技能冲突或升级中断先处理，再开第二部。停用用 `python3 os/bin/unit.py archive b`，只改状态、目录保留且不再导出。
+
+每件任务开工先定业务部：主人点名优先；否则客户、产品、任务线索必须一致且唯一，冲突或不明就问一句，不能悄悄退回主部。工具每次显式传 `--unit b`，两个会话做不同部互不影响。同一客户可在两部各建记录，以关联标识连接；各部负责人、阶段、承诺、价格独立，不互补字段，关联不决定本次交易归属。`lookup` 管理视图只显示有没有、最后接触时间、在哪个部。
+
+每部各有客户总表、字段映射、档案、项目、成品、流程卡和「我的系统配置」。总经办的称呼、红线、发送闸、AI 分工只留一份；纠正标全公司／某部／个人偏好，旧条目缺省全公司。目录分类是规则层约束，不是权限隔离；团队互相保密须分开装。全公司汇总看板、早报、周报下一版。
+
+价目路径集中登记在 `os/answers.json` 的 `unit_price_files`，主部仍优先以原 `price_file` 为价目正本入口，缺少该字段才取新映射；新增部默认 `units/<代号>/company-profile/price-tiers.md`。安装、自适配和询盘不问不记价格数字，询盘不读取任何部价目；独立报价会话只读本部已批价目。Muse 导出按接收方＋业务部＋询盘或报价用途选文件，归属不明、停用部不导出。老用户价目开关不自动修改，也不继承到询盘包。这是规则层不读不放，不能说成系统权限上看不见。
+
+0.3.2 的融合式接入继续生效：原有设置默认零写入，托管块只由明确授权更新；开工读证和交付回执须属于本次业务部与用途，A 部的就绪证据不能代替 B 部。全公司托管设置保持一份，不随切部改写；`pending-merges` 中未解决项不得被新增业务部绕过。升级保留个人资料、手改流程、自定义技能和原有设置。
+
+`unit.py`：list / add / path / which / rename / archive / check / lookup；各业务工具显式传 --unit，未传时兼容主业务部 trade。

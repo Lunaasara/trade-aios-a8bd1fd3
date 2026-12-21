@@ -55,9 +55,9 @@
 - 读规则时先读正本，再读覆盖层里同名文件；冲突时以覆盖层为准。**唯一例外是红线**：覆盖层与上面「红线」一节冲突时以红线为准，并提醒主人走正式改规则的路（改安装回答重跑安装）。
 - 开工播报待合并清单时，若主人有改动长期躺在 `.new` 里，顺带提醒一句：可以把改法搬进覆盖层（走「合并更新」技能的搬移选项），搬完这份就不再产生 `.new`。
 
-## 控制塔与外贸舱
-`os/` 管规则、技能、工具、记忆、状态、收件、自检和本机覆盖。`trade/` 管公司档案、客户、开发项目、知识、业务成品与原件。只维护 `os/state/主表.md` 一张主线/待办/决定主表；不再生成多部门，也不设个人舱。
-先读 `trade/流程卡.md` 适配主人的业务流程。投递到 `os/inbox/pending/` 不等于写入，只有 `inbox.py accept` 复制校验并产生回执才算入库。
+## 总经办与业务部
+总经办 `os/` 管规则、技能、工具、记忆、状态、收件、自检和本机覆盖。默认主业务部 `trade/` 管档案、客户、项目、成品与原件；公司知识库固定 `trade/knowledge/`、所有部共用。有本地正本才可按需新增 `units/<代号>/` 业务部，第一次新增才创建登记表。开工先按 routing 定部，`unit.py path` 解析 `<当前业务部目录>/`；工具显式传 `--unit <业务部代号>`，不改全局当前部。`os/state/主表.md` 管公司主线；各部业务记录独立，不设个人舱。
+先读 `<当前业务部目录>/流程卡.md` 适配主人的业务流程。投递到 `os/inbox/pending/` 不等于写入，只有 `inbox.py accept` 复制校验并产生回执才算入库。
 前门唯一正本是 `os/kernel/frontdoor.md`；`sync_engines.py generate` 生成默认五家引擎（Claude、Codex、Gemini、Muse、Grok；Grok 分命令行与 App/bot 两种形态）入口，`check` 核对共享块、专属块登记和技能指纹。
 
 ## 技能（岗位说明书）
@@ -70,6 +70,6 @@
 - `_skeleton`：写新技能的骨架。
 
 ## 目录
-- `os/kernel/` 规则细则 · `os/memory/` 画像、纠正、承诺（私有）· `trade/clients/` 私有客户卡（由 `os/bin/customer.py` 管理）· `trade/company-profile/` 私有公司档案（升级不覆盖）· `trade/knowledge/` 可升级通用知识与个人沉淀 · `os/bin/` 工具 · `os/skills/` 技能主源（{{SKILL_LINKS}}）· `os/local/` 本机私密覆盖（不提交）· `trade/campaigns/例会/` 周复盘、月复盘 · `os/inbox/pending/` 收发室
+- `os/kernel/` 规则细则 · `os/memory/` 画像、纠正、承诺（私有）· `<当前业务部目录>/clients/` 私有客户卡（由 `os/bin/customer.py` 管理）· `<当前业务部目录>/company-profile/` 私有公司档案（升级不覆盖）· `trade/knowledge/` 可升级通用知识与个人沉淀 · `os/bin/` 工具 · `os/skills/` 技能主源（{{SKILL_LINKS}}）· `os/local/` 本机私密覆盖（不提交）· `<当前业务部目录>/campaigns/例会/` 周复盘、月复盘 · `os/inbox/pending/` 收发室
 
 {{ENGINE_BLOCK}}

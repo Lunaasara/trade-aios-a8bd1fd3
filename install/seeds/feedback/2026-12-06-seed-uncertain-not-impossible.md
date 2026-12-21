@@ -3,6 +3,7 @@ reader: 两者
 date: 2026-12-06
 tag: 客户沟通
 status: seed
+scope: global
 ---
 # 纠正卡（种子） · 无法确认不等于确定做不到
 - 场景：日期、配置或供应能力尚未获确认

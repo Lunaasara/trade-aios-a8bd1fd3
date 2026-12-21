@@ -3,6 +3,7 @@ reader: 两者
 date: 2026-12-06
 tag: 报价PI
 status: seed
+scope: global
 ---
 # 纠正卡（种子） · PI 实付只写真实已收
 - 场景：制作或导出 PI、更新收款状态

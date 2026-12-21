@@ -34,3 +34,17 @@ description: "Muse 安装、同步、设置渲染、回显核验、心跳训练�
 旧参考文件仅作平台呈现与连接器补充，不得扩大新开工卡边界。缺工具、设置权限或远端授权时如实降级，不报告已接通。
 
 只有 AWAITING_SETTINGS_ECHO（候选已生成、等待设置回显）可用本次读证放行。DRIFT（来源已变）须先 render 重生成候选并按原流程核对；MANAGED_SETTINGS_FALLBACK（托管核验异常）不能靠读证放行，须主人先授权剥离托管块或恢复，自己核对语义并写清处理结果，再走独立知识文件＋显式加载和读证。
+
+## 多业务部与融合式接入一起用
+
+先定业务部，再把同一组 `--unit <业务部代号> --purpose inquiry或quote --recipient <接收方代号>` 显式传给 kbpack、engine_setup、muse_bridge 和 muse_gate；运行号、开工读证、抽查题、导出和交付回执必须匹配同一组范围，不能拿 A 部就绪替 B 部、拿询盘包替报价包。总经办的设置和托管块仍只有一份；切业务部不会重写已有设置，默认零写入、异常退回独立文件的规矩照旧。
+
+以下虚构 B 部已由本地 `unit add` 建好。生成知识包与状态查询只在本地执行；发布到远端仍须遵守现有授权和通道规则。
+
+```bash
+python3 os/bin/kbpack.py build --unit b --purpose inquiry --recipient muse
+python3 os/bin/kbpack.py export --unit b --purpose inquiry --recipient muse --to /path/to/b-inquiry-upload
+python3 os/bin/engine_setup.py status --unit b --purpose inquiry --recipient muse --draft /path/to/b-draft.md
+```
+
+B 部询盘包在 `os/muse/packs/muse/b/inquiry/`；同部报价另用 `quote`，不同接收方换代号。默认主部 trade＋inquiry＋muse 继续兼容 `os/muse/kbpack/`；主部 mirror.json/quote-mirror.json 保留，其他部镜像清单按 `mirrors/<接收方>/<业务部>/<用途>.json` 区分。按工具返回的实际路径加载，不能沿用其他部固定路径。独立报价发布还须明确 `--purpose quote --include-prices`，只放本部获批价目；任何部价目不进询盘包。纯云端无本地正本仍不支持新增业务部，先用产品线标签。

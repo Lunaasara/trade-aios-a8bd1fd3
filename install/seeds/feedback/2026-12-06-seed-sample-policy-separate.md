@@ -3,6 +3,7 @@ reader: 两者
 date: 2026-12-06
 tag: 报价PI
 status: seed
+scope: global
 ---
 # 纠正卡（种子） · 样品费、运费与抵扣分别核
 - 场景：客户问样品收费或下单后的抵扣安排

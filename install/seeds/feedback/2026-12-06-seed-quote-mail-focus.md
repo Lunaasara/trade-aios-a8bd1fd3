@@ -3,6 +3,7 @@ reader: 两者
 date: 2026-12-06
 tag: 报价PI
 status: seed
+scope: global
 ---
 # 纠正卡（种子） · 报价邮件正文讲方案和下一步
 - 场景：报价表已经作为客户附件提供

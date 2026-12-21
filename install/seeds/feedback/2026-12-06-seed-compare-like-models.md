@@ -3,6 +3,7 @@ reader: 两者
 date: 2026-12-06
 tag: 报价PI
 status: seed
+scope: global
 ---
 # 纠正卡（种子） · 同类报价便于横向比较
 - 场景：给客户制作多个同类产品的报价表

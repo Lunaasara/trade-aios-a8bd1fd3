@@ -16,11 +16,16 @@ owner: 贸知事
 
 - 反馈、开发信、平台消息及补发均先展示收件人、正文、附件和预计费用；主人逐次确认前不提交、不启用发送计划。确认仍受发送闸限制，L2 内容由主人亲手发送。
 - 安装、账号连接、旧授权、备份恢复、通道恢复、目标数量或历史工作流程不构成本次发送许可。无本次确认只记「草稿待确认」，不得自动补发、自动反馈或以未叫停代替同意。
-- 事实分流：知识检索取方法；产品、认证、价格查 `trade/company-profile/` 事实主表及原件，报价价目仅在独立报价流程读取。
-- 第四反射强制前置：按 `os/kernel/trade-rules.md` 第一节第 4 条执行，开工先读 `trade/流程卡.md` 与 `os/memory/profile.md`，必跑 `python3 os/bin/kb_lookup.py "<场景词>" --layer all -n 5`（将 `<场景词>` 换成本轮真实场景）；再核对 `os/kernel/routing.md` 的「上专家触发总表」，命中即走 `shang-zhuanjia`，不得跳过。
+- 事实分流：知识检索取方法；产品、认证、价格查 `<当前业务部目录>/company-profile/` 事实主表及原件，报价价目仅在独立报价流程读取。
+- 第四反射强制前置：按 `os/kernel/trade-rules.md` 第一节第 4 条执行，开工先读 `<当前业务部目录>/流程卡.md` 与 `os/memory/profile.md`，必跑 `python3 os/bin/kb_lookup.py --unit <业务部代号> "<场景词>" --layer all -n 5`（将 `<场景词>` 换成本轮真实场景）；再核对 `os/kernel/routing.md` 的「上专家触发总表」，命中即走 `shang-zhuanjia`，不得跳过。
 - 客户分级只用两个独立字段：价值 `A/B/C/D` ＋ 温度 `T1–T5`；依据当前证据分别判断，未核实留待核，不把 AI 匹配分、背调深度、实验 A/B 或执行权限类别充作客户等级。
 
 # 来发信获客技能 · 地图层（SKILL.md）
+
+## 当前业务部（开工先定）
+
+先按 `os/kernel/routing.md` 定业务部，再用 `python3 os/bin/unit.py path <业务部代号>` 解析目录。本文 `<当前业务部目录>/` 均替换为解析结果；单部恒等 `trade/`。业务工具每次显式传 `--unit <业务部代号>`，交接保留业务部与用途，不改全局当前部。公司知识库固定 `trade/knowledge/`；只读本部专属卡及全公司适用纠正，不读其他部客户或价目。纯云端无本地正本不执行 `unit add`。
+
 
 开工须执行 `os/kernel/trade-rules.md` 第一节第 4 条「知识与自适配反射」。
 
@@ -287,7 +292,7 @@ flowchart TD
 - **历史沿革去向**：v1.6.10 及更早版本演进说明与历史对账附录存于仓库 `CHANGELOG.md`、`HISTORY.md` 及母仓存档，不再占用主文件地图层预算。
 
 ## 交接：写回 CRM 总表
-所有已确认进展用 `python3 os/bin/customer.py update "<客户名>" --set current_stage=<阶段> --evidence "<本次阶段证据>" --set next_action="<具体动作>" --set due_date=<YYYY-MM-DD> --set ball=<us或them> --set risk_blocker="<风险>" --set evidence_locator="<证据位置>"`；真实互动用 customer.py log 并记录 last_meaningful_touch。开发登记用 registry.py update。阶段＝线索→询盘→已报价→样品→谈判→成交→复购，另有流失/休眠；无阶段证据拒绝上移。草稿阶段只 customer.py note，不更新阶段或真实互动。技能不得直接改表格文件；脚本负责客户卡、总表与同步冲突。
+所有已确认进展用 `python3 os/bin/customer.py --unit <业务部代号> update "<客户名>" --set current_stage=<阶段> --evidence "<本次阶段证据>" --set next_action="<具体动作>" --set due_date=<YYYY-MM-DD> --set ball=<us或them> --set risk_blocker="<风险>" --set evidence_locator="<证据位置>"`；真实互动用 customer.py log 并记录 last_meaningful_touch。开发登记用 registry.py update。阶段＝线索→询盘→已报价→样品→谈判→成交→复购，另有流失/休眠；无阶段证据拒绝上移。草稿阶段只 customer.py note，不更新阶段或真实互动。技能不得直接改表格文件；脚本负责客户卡、总表与同步冲突。
 
 ## 开工先做
 

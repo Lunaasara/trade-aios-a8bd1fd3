@@ -115,6 +115,7 @@ def suite(instance):
     expect('今日包含到期承诺及跟进', run(instance, 'customer', 'today'), includes=('到期承诺', '核实价格|再答复', '今天该跟谁', '轮到我方处理'))
     expect('追加未来承诺', run(instance, 'customer', 'promise', '海蓝', '未来动作', '--due', future))
     verify('承诺追加没有覆盖历史', ledger.read_text().count('| 待完成 |') == 2)
+    sys.path.insert(0, str(instance / 'os/bin'))
     spec = importlib.util.spec_from_file_location('customer_under_test', instance / 'os' / 'bin' / 'customer.py')
     customer = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(customer)
@@ -168,7 +169,7 @@ def suite(instance):
     original_read = precheck.profile_text
     with mock.patch.object(precheck, 'price_text', side_effect=AssertionError('询盘不得访问 price_file')):
         precheck.check('CD-20 is USD 128.50.', mode='inquiry')
-    with mock.patch.object(precheck, 'profile_text', side_effect=lambda name: (_ for _ in ()).throw(AssertionError('询盘读了价目')) if name == 'price-tiers.md' else original_read(name)):
+    with mock.patch.object(precheck, 'profile_text', side_effect=lambda name, **kwargs: (_ for _ in ()).throw(AssertionError('询盘读了价目')) if name == 'price-tiers.md' else original_read(name, **kwargs)):
         precheck.check('CD-20 is USD 128.50.', mode='inquiry')
     verify('询盘含价也完全不读价目', True)
     price_path = instance / 'trade/company-profile/price-tiers.md'
@@ -329,7 +330,7 @@ def suite(instance):
     for command in sorted(commands):
         parts = shlex.split(command)
         # 文档占位符必须用隔离测试实例的真实值填入，不能把模板日期交给日期解析器。
-        placeholders = {'<客户名>': '示例客户', '<客户域名>': 'buyer.test',
+        placeholders = {'<业务部代号>': 'trade', '<客户名>': '示例客户', '<客户域名>': 'buyer.test',
                         '<YYYY-MM-DD>': future, '<草稿文件路径>': 'draft.txt',
                         '<收件人邮箱>': 'buyer@buyer.test', '<贸易术语>': 'EXW',
                         '<已批单价>': '18.60', '<数量>': '260'}
@@ -673,6 +674,13 @@ def main():
     import adapt_config_suite
     with tempfile.TemporaryDirectory(dir=test_root,prefix='trade-personal-config-') as tmp:
         adapt_config_suite.suite(sys.modules[__name__],Path(tmp))
+    import units_suite
+    with tempfile.TemporaryDirectory(dir=test_root, prefix='trade-units-') as tmp:
+        units_suite.suite(sys.modules[__name__], Path(tmp))
+    units_suite.auxiliary(sys.modules[__name__])
+    import units_upgrade_suite
+    with tempfile.TemporaryDirectory(dir=test_root, prefix='trade-units-upgrade-') as tmp:
+        units_upgrade_suite.suite(sys.modules[__name__], Path(tmp))
     import build_architecture
     verify('架构与实算数字一致',not build_architecture.check(),'；'.join(build_architecture.check()))
     import build_zero_install

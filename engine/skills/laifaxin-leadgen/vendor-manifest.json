@@ -2,7 +2,7 @@
   {
     "path": "SKILL.md",
     "source_sha256": "498bbf0f4e531b5a6f40bc9d10b6c7fda630b561642ee8dbeb95ccab9bc42b13",
-    "installed_sha256": "34533c6d9922b1e78a64ff8b2bafa07ae6f82942eaec1a700b0e4af808f09cf3"
+    "installed_sha256": "52a6fcdd7ef666ee9f423e577b063c021d126109b31dbfa0c61ad70f0c4a45be"
   },
   {
     "path": "references/account.md",
@@ -42,7 +42,7 @@
   {
     "path": "references/governance.md",
     "source_sha256": "7603f701c7581b12d4dcd23aa6fda5710bf8f806d0b4f8576ae231dd8b59d7fb",
-    "installed_sha256": "b45e10a2605e6e4c22949a1071646e68f82615f4b14595e5387761391c6acfcc"
+    "installed_sha256": "5231db357ae38b9140ad08cfd5ac285064cfab0abe7efac91b79eeeb1a766192"
   },
   {
     "path": "references/installation-update.md",

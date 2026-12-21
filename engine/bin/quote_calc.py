@@ -5,7 +5,7 @@ import sys
 sys.dont_write_bytecode = True
 import datetime as dt
 from decimal import Decimal, DecimalException, localcontext
-from customer import ChineseParser, nonnegative_int
+from customer import ChineseParser, nonnegative_int, parse_unit_args
 
 
 def amount(value):
@@ -32,7 +32,7 @@ def main(argv=None):
     parser.add_argument('--dest-charges', type=amount, help='DAP、DDP 目的地费用总额')
     parser.add_argument('--fx', type=amount, help='1 单位外币对应多少人民币，例如 USD 填 7.2，则人民币单价除以 7.2')
     parser.add_argument('--valid-days', type=nonnegative_int, default=30, help='报价有效天数，默认 30')
-    a = parser.parse_args(argv)
+    a = parse_unit_args(parser, argv, write=False)
     if a.qty <= 0:
         parser.error('--qty（数量）必须大于零')
     if a.fx is not None and a.fx <= 0:
@@ -110,7 +110,7 @@ def main(argv=None):
         unused.append('--duty-rate')
     if unused:
         print('当前术语未计入这些费用参数：' + '、'.join(unused))
-    print('数字只供内部核算，对客报价以 trade/company-profile/price-tiers.md 已批价格为准，过 L2 人审')
+    print('数字只供内部核算，对客报价以当前业务部登记的已批价目为准，过 L2 人审')
     return 0
 
 

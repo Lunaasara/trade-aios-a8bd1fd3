@@ -23,6 +23,8 @@ import hashlib
 import re
 import sys
 from pathlib import Path
+from customer import parse_unit_args
+from trade_common import unit_dir, unit_state_dir, scoped_entries, document_scope
 
 ROOT = Path(__file__).resolve().parents[1]  # os/
 FEEDBACK = ROOT / "memory" / "feedback"
@@ -110,9 +112,23 @@ def cmd_add(a: argparse.Namespace) -> int:
         print(f"拒绝写入：卡内容命中放宽类措辞「{hit}」。纠正卡不能放宽红线；"
               "要改规则，请改 os/answers.json 后重跑安装，或先向主人复核。", file=sys.stderr)
         return 3
+    unit = getattr(a, 'unit', 'trade')
+    unit_dir(unit, ROOT.parent)
+    applies = getattr(a, 'applies_to', None) or ('本部' if getattr(a, 'unit_explicit', False) or unit != 'trade' else '全公司')
+    scope = {'全公司': 'global', '个人偏好': 'personal', '本部': 'unit:' + unit}[applies]
+    declared = (a.scope or '').strip()
+    if not getattr(a, 'applies_to', None):
+        if declared in ('global', '全公司'): scope = 'global'
+        elif declared in ('personal', '个人偏好'): scope = 'personal'
+        elif declared.startswith(('unit:', '业务部:', '业务部：')):
+            selected = re.split('[:：]', declared, maxsplit=1)[1]
+            if selected != unit:
+                print('拒绝：适用业务部与 --unit 不一致，请明确当前业务部。', file=sys.stderr)
+                return 2
+            scope = 'unit:' + unit
     FEEDBACK.mkdir(parents=True, exist_ok=True)
     today = _dt.date.today().isoformat()
-    cid = _card_id(today + a.scene + a.quote + (a.tag or "") + (a.change or ""))
+    cid = _card_id(today + a.scene + a.quote + (a.tag or "") + (a.change or "") + ("" if scope == "global" else scope))
     path = FEEDBACK / f"{today}-{cid}.md"
     if path.exists():
         print(f"已存在同一张卡：{path}", file=sys.stderr)
@@ -123,6 +139,7 @@ def cmd_add(a: argparse.Namespace) -> int:
         f"id: {cid}",
         f"date: {today}",
         f"tag: {a.tag}",
+        f"scope: {scope}",
         f"status: {'confirmed' if a.confirmed else 'candidate'}",
         "---",
         "",
@@ -143,10 +160,15 @@ def cmd_add(a: argparse.Namespace) -> int:
     return 0
 
 
-def _cards():
+def _cards(unit='trade'):
+    unit_dir(unit, ROOT.parent)
     if not FEEDBACK.exists():
         return []
-    return sorted(FEEDBACK.glob("*.md"), reverse=True)
+    entries = []
+    for path in sorted(FEEDBACK.glob("*.md"), reverse=True):
+        body = path.read_text(encoding='utf-8')
+        entries.append({'scope': document_scope(body), 'path': path})
+    return [entry['path'] for entry in scoped_entries(entries, unit=unit, root=ROOT.parent)]
 
 
 def _card_tag(text: str) -> str:
@@ -161,7 +183,7 @@ def cmd_search(a: argparse.Namespace) -> int:
     """双路取回：任务类型标签命中与字面检索并行，标签命中排前面，逐件标注走的哪一路。"""
     terms = [t for t in re.split(r"\s+", a.query.strip()) if t]
     hits = []
-    for p in _cards():
+    for p in _cards(getattr(a, 'unit', 'trade')):
         text = p.read_text(encoding="utf-8")
         score = sum(text.count(t) for t in terms)
         tag = _card_tag(text)
@@ -173,14 +195,15 @@ def cmd_search(a: argparse.Namespace) -> int:
     hits.sort(key=lambda x: x[2].name, reverse=True)
     hits.sort(key=lambda x: -(x[1] + (3 if x[0] else 0)))
     if not hits:
-        print(f"无命中（已查 {FEEDBACK}，共 {len(_cards())} 张卡，标签路与字面路都查了）。无命中不等于没有纠正。")
+        print(f"无命中（已查 {FEEDBACK}，共 {len(_cards(getattr(a, 'unit', 'trade')))} 张卡，标签路与字面路都查了）。无命中不等于没有纠正。")
         return 0
     # 检索命中用于月度复核；只代表被取回，不冒充已采用或有效。
     from muse_common import STATE, read_json, write_json, now
-    hit_log = read_json(STATE / 'correction-hits.json')
+    state = unit_state_dir(getattr(a, 'unit', 'trade'), ROOT.parent)
+    hit_log = read_json(state / 'correction-hits.json')
     for _, _, path, _ in hits[: a.n]:
         hit_log[path.name] = now()
-    write_json(STATE / 'correction-hits.json', hit_log)
+    write_json(state / 'correction-hits.json', hit_log)
     for tag_hit, score, p, text in hits[: a.n]:
         via = "标签命中" if tag_hit else "字面命中"
         print(f"== {p.name}（{via}，字面命中 {score}）")
@@ -189,8 +212,8 @@ def cmd_search(a: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_list(_: argparse.Namespace) -> int:
-    cards = _cards()
+def cmd_list(a: argparse.Namespace) -> int:
+    cards = _cards(getattr(a, 'unit', 'trade'))
     print(f"共 {len(cards)} 张卡（{FEEDBACK}）")
     for p in cards:
         first = next((l for l in p.read_text(encoding="utf-8").splitlines() if l.startswith("# ")), p.name)
@@ -205,6 +228,7 @@ def main(argv=None) -> int:
     for key, label in FIELDS:
         add.add_argument(f"--{key}", required=key in ("scene", "tag", "quote", "change", "next"), help=label)
     add.add_argument("--confirmed", action="store_true", help="主人已确认这条归纳（否则为候选）")
+    add.add_argument('--applies-to', choices=['全公司', '个人偏好', '本部'], help='机器可过滤的适用范围；显式 --unit 默认本部；单部省略时保留全公司默认')
     add.set_defaults(func=cmd_add)
     s = sub.add_parser("search")
     s.add_argument("query")
@@ -212,7 +236,7 @@ def main(argv=None) -> int:
     s.set_defaults(func=cmd_search)
     l = sub.add_parser("list")
     l.set_defaults(func=cmd_list)
-    a = ap.parse_args(argv)
+    a = parse_unit_args(ap, argv, write=lambda a: a.cmd != "list", shared_scope=True)
     return a.func(a)
 
 

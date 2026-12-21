@@ -7,7 +7,12 @@ description: 规划与起草 LinkedIn、Facebook、Instagram 及短视频的 B2B
 
 # 社媒获客与内容运营（ft-social-acquisition）
 
-> 知识检索取方法；产品、认证、价格查 `trade/company-profile/` 事实主表及原件。价格只在主人发起的独立报价流程读取获批价目。
+## 当前业务部（开工先定）
+
+先按 `os/kernel/routing.md` 定业务部，再用 `python3 os/bin/unit.py path <业务部代号>` 解析目录。本文 `<当前业务部目录>/` 均替换为解析结果；单部恒等 `trade/`。业务工具每次显式传 `--unit <业务部代号>`，交接保留业务部与用途，不改全局当前部。公司知识库固定 `trade/knowledge/`；只读本部专属卡及全公司适用纠正，不读其他部客户或价目。纯云端无本地正本不执行 `unit add`。
+
+
+> 知识检索取方法；产品、认证、价格查 `<当前业务部目录>/company-profile/` 事实主表及原件。价格只在主人发起的独立报价流程读取获批价目。
 
 
 ## 什么时候用 / 不用
@@ -24,19 +29,19 @@ description: 规划与起草 LinkedIn、Facebook、Instagram 及短视频的 B2B
 先 `python3 os/bin/adapt.py plan --contract research-watch --engine <自己>`，按输出变体执行；交付前 `python3 os/bin/adapt.py verify --contract research-watch --evidence <证据文件>`。上专家触发加 --expert，取本引擎可用的独立调用方法。
 
 
-开工须执行 `os/kernel/trade-rules.md` 第一节第 4 条「知识与自适配反射」（第四反射）：必读 `trade/流程卡.md` 与 `os/memory/profile.md`；必跑 `python3 os/bin/kb_lookup.py "<场景词>" --layer all -n 5` 并阅读命中材料；命中 `os/kernel/routing.md`「上专家触发总表」任一条，必须先走 `shang-zhuanjia` 再出结果。无命中如实记录，不得省略检索。
+开工须执行 `os/kernel/trade-rules.md` 第一节第 4 条「知识与自适配反射」（第四反射）：必读 `<当前业务部目录>/流程卡.md` 与 `os/memory/profile.md`；必跑 `python3 os/bin/kb_lookup.py --unit <业务部代号> "<场景词>" --layer all -n 5` 并阅读命中材料；命中 `os/kernel/routing.md`「上专家触发总表」任一条，必须先走 `shang-zhuanjia` 再出结果。无命中如实记录，不得省略检索。
 
-先读 `trade/流程卡.md` 与 `os/memory/profile.md`，按主人渠道、市场、付款习惯调整做法；流程卡缺项时用安全默认并在交付末尾提示补，未确认的付款、价格、交期不作对客承诺。
-1. 读合规与发送底线：遵循 `os/kernel/trade-rules.md`、`os/kernel/send-gate.md`、`os/kernel/compliance.md` 与 `os/kernel/review-gates.md`。本技能无发送权与账号操作权，禁止读取 `trade/company-profile/price-tiers.md`，禁止在社媒或私信中给出底价与未批折扣。
-2. 读公司事实档案：依次检查 `trade/company-profile/company-basics.md`（公司定位、域名、团队能力）、`trade/company-profile/product-master.md`（在售型号与核心参数）、`trade/company-profile/caliber-table.md`（交期、MOQ、质保、样品与产能对外口径）、`trade/company-profile/cert-master-table.md`（认证清单与有效原件状态）。
-3. 查纠正卡：开工前执行 `python3 os/bin/kb_lookup.py "社媒" --layer feedback --evidence -n 3` 与 `python3 os/bin/kb_lookup.py "开发" --layer feedback --evidence -n 3`，命中历史语气、排版、禁用语或口径纠正时直接沿用已定版要求。
-4. 查客户反射：若私信或访谈涉及具体买方或已建档联系人，先跑 `python3 os/bin/customer.py show "<客户名>"` 读卡并核对主渠道；未建档且属实名潜在目标客户，先用 `python3 os/bin/customer.py new "<客户名>" --domain "<客户域名>"` 建卡并仅记录公开公司与职务字段。
-5. 缺料停手校验：同行首次启用若尚未整理 `trade/company-profile/`（至少需具备主营产品、型号、MOQ 区间、交期区间四项基础事实），立即停在框架层，提示先运行 `intake` 补齐资料；缺认证原件或未核实交付数据时标 `待核` 或 `UNVERIFIED`，不得编造填充。
+先读 `<当前业务部目录>/流程卡.md` 与 `os/memory/profile.md`，按主人渠道、市场、付款习惯调整做法；流程卡缺项时用安全默认并在交付末尾提示补，未确认的付款、价格、交期不作对客承诺。
+1. 读合规与发送底线：遵循 `os/kernel/trade-rules.md`、`os/kernel/send-gate.md`、`os/kernel/compliance.md` 与 `os/kernel/review-gates.md`。本技能无发送权与账号操作权，禁止读取 `<当前业务部目录>/company-profile/price-tiers.md`，禁止在社媒或私信中给出底价与未批折扣。
+2. 读公司事实档案：依次检查 `<当前业务部目录>/company-profile/company-basics.md`（公司定位、域名、团队能力）、`<当前业务部目录>/company-profile/product-master.md`（在售型号与核心参数）、`<当前业务部目录>/company-profile/caliber-table.md`（交期、MOQ、质保、样品与产能对外口径）、`<当前业务部目录>/company-profile/cert-master-table.md`（认证清单与有效原件状态）。
+3. 查纠正卡：开工前执行 `python3 os/bin/kb_lookup.py --unit <业务部代号> "社媒" --layer feedback --evidence -n 3` 与 `python3 os/bin/kb_lookup.py --unit <业务部代号> "开发" --layer feedback --evidence -n 3`，命中历史语气、排版、禁用语或口径纠正时直接沿用已定版要求。
+4. 查客户反射：若私信或访谈涉及具体买方或已建档联系人，先跑 `python3 os/bin/customer.py --unit <业务部代号> show "<客户名>"` 读卡并核对主渠道；未建档且属实名潜在目标客户，先用 `python3 os/bin/customer.py --unit <业务部代号> new "<客户名>" --domain "<客户域名>"` 建卡并仅记录公开公司与职务字段。
+5. 缺料停手校验：同行首次启用若尚未整理 `<当前业务部目录>/company-profile/`（至少需具备主营产品、型号、MOQ 区间、交期区间四项基础事实），立即停在框架层，提示先运行 `intake` 补齐资料；缺认证原件或未核实交付数据时标 `待核` 或 `UNVERIFIED`，不得编造填充。
 
 ## 步骤
 
 ### 1. 赛道、人脉与渠道边界校准
-- 输入：`trade/company-profile/company-basics.md`、`product-master.md`、目标市场与买家角色描述。
+- 输入：`<当前业务部目录>/company-profile/company-basics.md`、`product-master.md`、目标市场与买家角色描述。
 - 动作：
   1. 明确目标赛道趋势、竞争集中度与切入点，提炼三类关键词库：产品/规格词、采购痛点词、替代方案词。
   2. 按四栏划分渠道职责，避免指标混用：个人号承接观点、个人商业名片与信任建立（走个人 IP 路线者以个人号为主阵地）；公司页承接品牌背书、产品清单与交付证据；私信 DM 承接有上下文的对话推进；短视频渠道承接直观演示与搜索入口。
@@ -78,7 +83,7 @@ description: 规划与起草 LinkedIn、Facebook、Instagram 及短视频的 B2B
   3. 每条私信明确单一目的（确认痛点、送达一份清单、邀约简短交流），且严禁对已拒收或要求停止联系的对象重复起草。
   4. 示例英文有上下文破冰私信（用于承接对方浏览或互动后的首轮破冰）：
      `Hi [Name], noticed you checked out my post on [Topic] — curious if [pain point] is something your team at [Company] is weighing for Q[X]?`
-  5. 若对话进入明确采购需求、WhatsApp 沟通或询价阶段，立即提醒主人手动记触点 `python3 os/bin/customer.py log "<客户名>" "已确认真实沟通" --ch linkedin`，并切换对应专业技能。
+  5. 若对话进入明确采购需求、WhatsApp 沟通或询价阶段，立即提醒主人手动记触点 `python3 os/bin/customer.py --unit <业务部代号> log "<客户名>" "已确认真实沟通" --ch linkedin`，并切换对应专业技能。
 - 产出：评论回复草稿 + 分层私信候选列表（L2，须本人核对对象后发送）。
 
 ### 6. 满意客户访谈与发货后证据复用
@@ -94,7 +99,7 @@ description: 规划与起草 LinkedIn、Facebook、Instagram 及短视频的 B2B
 ### 7. 发送前检查与数据闭环迭代
 - 输入：待发布草稿、平台后台周期数据（曝光、主页访问、连接请求职位匹配度、评论/私信回复、有效线索数）与销售成交反馈。
 - 动作：
-  1. 所有拟发布长文、短视频文案与私信草稿在交付前跑 `python3 os/bin/pre_send_check.py --mode inquiry --file "<草稿文件路径>"`，核查是否有占位符残留、未授权承诺或编造数字；首封大客户私信与重要战绩长文另过 `red-team`。
+  1. 所有拟发布长文、短视频文案与私信草稿在交付前跑 `python3 os/bin/pre_send_check.py --unit <业务部代号> --mode inquiry --file "<草稿文件路径>"`，核查是否有占位符残留、未授权承诺或编造数字；首封大客户私信与重要战绩长文另过 `red-team`。
   2. 每周/每月汇总数据闭环：不以单纯曝光或泛赞数判好坏，重点跟踪目标买手职位互动比、私信推进率与实际转入 `ft-inquiry-conversion` 的有效线索数；砍掉只引来无关同行的主题，将高转化主题升级为专题系列或独立站内容。
 - 产出：《内容数据复盘与下周期迭代清单》（L0）。
 
@@ -103,15 +108,15 @@ description: 规划与起草 LinkedIn、Facebook、Instagram 及短视频的 B2B
   1. 严禁 AI 直接或通过脚本、非官方协议自动登录、发帖、点赞、评论、加好友、私信、批量采集主页或换 IP 多开绕过关联检测；所有发布与私信必须由主人本人确认并在官方客户端执行。
   2. 严禁虚构案例、刷赞刷评论、购买名单或伪装已有合作；个人数据仅收集公开公司与职务，收到退订或拒扰立即标 `do_not_contact`。
 - 事实与口径门槛：
-  1. 产能、交付周期、MOQ、样品政策、质保条款等数字门槛一律以同行在 `trade/company-profile/caliber-table.md` 里自填的口径为准；未填写字段禁止推算或写成确定承诺。
-  2. 帖子或脚本提及任何认证、测试报告、专利或研发人数，必须能在 `trade/company-profile/cert-master-table.md` 或 `company-basics.md` 查到当前有效原件或核实记录，否则标 `UNVERIFIED` 并删除该表述。
+  1. 产能、交付周期、MOQ、样品政策、质保条款等数字门槛一律以同行在 `<当前业务部目录>/company-profile/caliber-table.md` 里自填的口径为准；未填写字段禁止推算或写成确定承诺。
+  2. 帖子或脚本提及任何认证、测试报告、专利或研发人数，必须能在 `<当前业务部目录>/company-profile/cert-master-table.md` 或 `company-basics.md` 查到当前有效原件或核实记录，否则标 `UNVERIFIED` 并删除该表述。
   3. 引用外部行业或课程演示的涨粉率、打开率、转化率时，必须标注 `行业/外部参考基线，非本司承诺`，不得充当自身战绩。
 - 内容质量与转化判据：
   1. 优质内容判据 = 命中明确赛道 + 含目标买手搜索关键词 + 带真实场景或去敏证据 + 有清晰条件式 CTA；无目标职位互动的高曝光判定为低效泛流量。
   2. 私信质量判据 = 有明确触发上下文 + 聚焦对方单一问题 + 不附带未经索取的报价单或硬推销链接。
 
 ## 停手条件
-1. 缺少基础业务档案：同行首次使用且 `trade/company-profile/` 缺主营产品、型号、MOQ 区间、交期区间四项底料时，停止产出含具体卖点的终稿，只给通用结构框架并明确提示先补全档案。
+1. 缺少基础业务档案：同行首次使用且 `<当前业务部目录>/company-profile/` 缺主营产品、型号、MOQ 区间、交期区间四项底料时，停止产出含具体卖点的终稿，只给通用结构框架并明确提示先补全档案。
 2. 涉价格或合同承诺：对方在评论或私信追问单价、折扣、账期、独家代理或赔偿条款时，立即停在内容承接层，转交 `ft-quotation-pi`、`ft-negotiation` 或 `ft-legal-contract`。
 3. 认证或交付事实存疑：草稿涉及具体合规标准（如 CE/UL/UN38.3 类电池与电器合规）或交期保证但无当次原件/排产批复时，停止写入正文，转 `ft-cert-quality` 或 `ft-product-facts` 核实。
 4. 需要主人授权动作：涉及账号建号/置顶、公开 `@` 客户、发出客户访谈邀约、使用真实客户画面或任何 L2 私信发布时，必须停在草稿态交主人本人确认并手动操作。
@@ -139,7 +144,7 @@ description: 规划与起草 LinkedIn、Facebook、Instagram 及短视频的 B2B
 - 英文终稿 / 脚本：
   [正文内容]
 - 中文对照要点：[说明逻辑与 CTA 目的]
-- 发前核验：`python3 os/bin/pre_send_check.py --mode inquiry --file "<草稿文件路径>"` [通过/待补项]
+- 发前核验：`python3 os/bin/pre_send_check.py --unit <业务部代号> --mode inquiry --file "<草稿文件路径>"` [通过/待补项]
 
 ### 下一步动作清单（须主人亲自执行）
 1. [例如：在官方客户端手动发布 / 复制私信发送 / 确认后用 customer.py log 记触点]
@@ -158,9 +163,9 @@ description: 规划与起草 LinkedIn、Facebook、Instagram 及短视频的 B2B
 - 英文长文、Newsletter 终稿与首封高质量破冰私信需要去翻译腔并打磨语气时，交 `ft-outreach-writing`（即时简短社媒对话转多轮聊天时交 `ft-chat-reply`）。
 - 需要将帖文或脚本中的技术参数、认证合规描述做事实核查时，交 `ft-product-facts` 与 `ft-cert-quality`。
 - 需要高清产品图或含产品的对比图、分镜视觉稿时交 `ft-product-visual`；通用空场景与信息图交 `visual-production`；PDF 清单排版交 `ft-order-fulfillment`。
-- 当社媒互动成功引出具体买手询盘或建档需求时，用 `python3 os/bin/customer.py log "<客户名>" "已确认真实沟通" --ch email` 记录渠道来源后，转交 `ft-prospect-diligence` 做背景补全、`ft-inquiry-conversion` 承接需求，进入报价阶段时交 `ft-quotation-pi`；老客户访谈与复购报告后续深挖交 `ft-account-expand`；高表现长文沉淀为独立站页面时交 `ft-website-growth`；重要首篇与首封大客户私信发前交 `red-team` 独立审查。
+- 当社媒互动成功引出具体买手询盘或建档需求时，用 `python3 os/bin/customer.py --unit <业务部代号> log "<客户名>" "已确认真实沟通" --ch email` 记录渠道来源后，转交 `ft-prospect-diligence` 做背景补全、`ft-inquiry-conversion` 承接需求，进入报价阶段时交 `ft-quotation-pi`；老客户访谈与复购报告后续深挖交 `ft-account-expand`；高表现长文沉淀为独立站页面时交 `ft-website-growth`；重要首篇与首封大客户私信发前交 `red-team` 独立审查。
 
 公开帖不传 --to，不虚构收件邮箱；收件项仅 INFO，正文检查照常。定向邮件须用实际 --client 与 --to，聊天账号另由人核对。
 
 ## 交接：写回 CRM 总表
-所有已确认进展用 `python3 os/bin/customer.py update "<客户名>" --set current_stage=<阶段> --evidence "<本次阶段证据>" --set next_action="<具体动作>" --set due_date=<YYYY-MM-DD> --set ball=<us或them> --set risk_blocker="<风险>" --set evidence_locator="<证据位置>"`；真实互动用 customer.py log 并记录 last_meaningful_touch。开发登记用 registry.py update。阶段＝线索→询盘→已报价→样品→谈判→成交→复购，另有流失/休眠；无阶段证据拒绝上移。草稿阶段只 customer.py note，不更新阶段或真实互动。技能不得直接改表格文件；脚本负责客户卡、总表与同步冲突。
+所有已确认进展用 `python3 os/bin/customer.py --unit <业务部代号> update "<客户名>" --set current_stage=<阶段> --evidence "<本次阶段证据>" --set next_action="<具体动作>" --set due_date=<YYYY-MM-DD> --set ball=<us或them> --set risk_blocker="<风险>" --set evidence_locator="<证据位置>"`；真实互动用 customer.py log 并记录 last_meaningful_touch。开发登记用 registry.py update。阶段＝线索→询盘→已报价→样品→谈判→成交→复购，另有流失/休眠；无阶段证据拒绝上移。草稿阶段只 customer.py note，不更新阶段或真实互动。技能不得直接改表格文件；脚本负责客户卡、总表与同步冲突。

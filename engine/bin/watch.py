@@ -7,8 +7,8 @@ import json
 import sys
 import customer as c
 
-def plan():
-    p=c.ROOT/'trade/clients/监控清单.csv'
+def plan(unit="trade"):
+    p=c.clients_dir(unit)/'监控清单.csv'
     rows=list(csv.DictReader(p.open(encoding='utf-8-sig'))) if p.exists() else []
     tasks=[]
     for row in rows:
@@ -17,8 +17,8 @@ def plan():
                           '提示':'核原文、日期、链接；检查融资、扩张、招聘采购、新开市场、换供应商迹象；无变化也留回执'})
     return {'week':dt.date.today().strftime('%G-W%V'),'tasks':tasks,'boundary':'本工具不联网；AI 按清单检查后 record；缺席需声明顶替及未核项'}
 
-def record(name,signal,level,evidence,date):
-    path,data,body=c.find_card(name)
+def record(name,signal,level,evidence,date,unit="trade"):
+    path,data,body=c.find_card(name,unit=unit)
     action={'low':'进入跟进提醒：核实信号与采购相关性','medium':'机会分析：核对需求、供应链与我方匹配','high':'人工审核：确认触发窗口后更新策略'}[level]
     line=f'- {date}｜{level}｜{signal}｜证据：{evidence}｜建议：{action}'
     lines=body.rstrip().splitlines();heading='## 动态'
@@ -30,10 +30,10 @@ def record(name,signal,level,evidence,date):
 def main():
     p=c.ChineseParser(description=__doc__);sub=p.add_subparsers(dest='cmd',required=True);sub.add_parser('plan')
     r=sub.add_parser('record');r.add_argument('name');r.add_argument('signal');r.add_argument('--level',choices=['low','medium','high'],required=True);r.add_argument('--evidence',type=c.single_line,required=True);r.add_argument('--date',type=c.date_value,default=dt.date.today().isoformat())
-    a=p.parse_args();print(json.dumps(plan() if a.cmd=='plan' else record(a.name,a.signal,a.level,a.evidence,a.date),ensure_ascii=False,indent=2))
+    a=c.parse_unit_args(p, write=lambda a: a.cmd == "record");print(json.dumps(plan(a.unit) if a.cmd=='plan' else record(a.name,a.signal,a.level,a.evidence,a.date,unit=a.unit),ensure_ascii=False,indent=2))
 if __name__=='__main__':
     from trade_common import main_guard
-    if len(sys.argv)>1 and sys.argv[1]=='record':
+    if 'record' in sys.argv[1:]:
         from crm_store import write_lock
-        with write_lock():sys.exit(main_guard(main))
+        with write_lock(unit=c.cli_unit()[0]):sys.exit(main_guard(main))
     sys.exit(main_guard(main))

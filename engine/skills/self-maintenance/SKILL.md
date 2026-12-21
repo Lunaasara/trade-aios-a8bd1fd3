@@ -5,12 +5,17 @@ description: 日常维护全聊天化。主人在对话里说「改称呼」「�
 
 # 日常维护（读者：AI）
 
+## 当前业务部（开工先定）
+
+先按 `os/kernel/routing.md` 定业务部，再用 `python3 os/bin/unit.py path <业务部代号>` 解析目录。本文 `<当前业务部目录>/` 均替换为解析结果；单部恒等 `trade/`。业务工具每次显式传 `--unit <业务部代号>`，交接保留业务部与用途，不改全局当前部。公司知识库固定 `trade/knowledge/`；只读本部专属卡及全公司适用纠正，不读其他部客户或价目。纯云端无本地正本不执行 `unit add`。
+
+
 目的：装后维护全部在聊天里一句话办完。主人永远不需要打开终端、不需要编辑任何文件；他说人话，你执行，办完回读给他听。
 
 ## 五件维护事
 
 1. **看纠正卡**（主人说「看看我的纠正卡／你都记住了我什么」）
-   - 跑 `python3 os/bin/correction.py list`，把卡按日期念给他听（场景＋改了什么，一件一行）；他问某件细节，再 `search` 取回全文。
+   - 跑 `python3 os/bin/correction.py --unit <业务部代号> list`，把卡按日期念给他听（场景＋改了什么，一件一行）；他问某件细节，再 `search` 取回全文。
    - 跑不了脚本时，直接读 `os/memory/feedback/` 逐件念，一样算数，并明说这次是读文件办的。
 
 2. **改称呼 / 改角色 / 改行业 / 改回复风格**
@@ -25,7 +30,7 @@ description: 日常维护全聊天化。主人在对话里说「改称呼」「�
 
 4. **查备份状态**（主人说「备份好了吗／我换电脑会丢东西吗」）
    - 先确认实际备份位置、完成时间与可访问性；检查的是独立备份副本，不是当前实例的源文件。没有备份位置或打不开副本，明确说「尚未验证备份」。
-   - 按安装包中的 `docs/UPGRADE-AND-BACKUP.md` 核对整个实例的覆盖范围：`trade/company-profile/`、`trade/clients/`、`os/memory/`、`os/local/`、`os/memory/methods/`、`os/answers.json`、两个隐藏安装账本、待合并清单和全部 `.new`、现状与待办、`trade/campaigns/`、`trade/原始资料/`、`trade/outputs/`、会议与收件资料及引擎入口。若配置了外部 `price_file`，另核对外部价目备份；符号链接须核对链接目标。
+   - 按安装包中的 `docs/UPGRADE-AND-BACKUP.md` 核对整个实例的覆盖范围：`<当前业务部目录>/company-profile/`、`<当前业务部目录>/clients/`、`os/memory/`、`os/local/`、`os/memory/methods/`、`os/answers.json`、两个隐藏安装账本、待合并清单和全部 `.new`、现状与待办、`<当前业务部目录>/campaigns/`、`<当前业务部目录>/原始资料/`、`<当前业务部目录>/outputs/`、会议与收件资料及引擎入口。须同时备份 `units/` 下所有业务部和 `os/config/units.json`；另核对 `unit_price_files` 全体外部价目备份；符号链接须核对链接目标。
    - 在独立恢复目录对比数量、关键内容/哈希、隐藏文件与链接目标，运行只读客户查询、早报与 selfcheck；记录恢复核对结果、缺项及恢复日期。只看源文件在不在、多大、日期，或只看到备份文件但未做恢复核对，都只能说「尚未验证备份」，不说「换电脑不会丢」。
    - 只有备份位置、覆盖范围和恢复核对均有回执后，才报告已验证范围与截至日期；剩余缺项单列。
 
@@ -42,4 +47,4 @@ description: 日常维护全聊天化。主人在对话里说「改称呼」「�
 
 ## 自动体检与成长
 
-体检运行 `python3 os/bin/health.py`；仅可逆派生物用 `--fix`，不修规则、技能、主人资料。每周 `python3 os/bin/grow.py weekly`，每月 `python3 os/bin/grow.py monthly`，规则建议进收件门等主人确认。细则读 os/kernel/self-improvement.md。
+体检运行 `python3 os/bin/health.py --unit <业务部代号>`；仅可逆派生物用 `--fix`，不修规则、技能、主人资料。每周 `python3 os/bin/grow.py weekly`，每月 `python3 os/bin/grow.py monthly`，规则建议进收件门等主人确认。细则读 os/kernel/self-improvement.md。

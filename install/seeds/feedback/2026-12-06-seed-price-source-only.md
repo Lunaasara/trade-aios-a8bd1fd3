@@ -3,6 +3,7 @@ reader: 两者
 date: 2026-12-06
 tag: 报价PI
 status: seed
+scope: global
 ---
 # 纠正卡（种子） · 价格只从有效价目取
 - 场景：准备报价、样品 PI 或改单取数

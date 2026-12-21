@@ -7,7 +7,12 @@ description: 基于真实产品图与产品事实生产 B2B 外贸产品视觉�
 
 # 产品视觉资产生产（ft-product-visual）
 
-> 知识检索取方法；产品、认证、价格查 `trade/company-profile/` 事实主表及原件。价格只在主人发起的独立报价流程读取获批价目。
+## 当前业务部（开工先定）
+
+先按 `os/kernel/routing.md` 定业务部，再用 `python3 os/bin/unit.py path <业务部代号>` 解析目录。本文 `<当前业务部目录>/` 均替换为解析结果；单部恒等 `trade/`。业务工具每次显式传 `--unit <业务部代号>`，交接保留业务部与用途，不改全局当前部。公司知识库固定 `trade/knowledge/`；只读本部专属卡及全公司适用纠正，不读其他部客户或价目。纯云端无本地正本不执行 `unit add`。
+
+
+> 知识检索取方法；产品、认证、价格查 `<当前业务部目录>/company-profile/` 事实主表及原件。价格只在主人发起的独立报价流程读取获批价目。
 
 
 ## 什么时候用 / 不用
@@ -24,16 +29,16 @@ description: 基于真实产品图与产品事实生产 B2B 外贸产品视觉�
 先 `python3 os/bin/adapt.py plan --contract delivery --engine <自己>`，按输出变体执行；交付前 `python3 os/bin/adapt.py verify --contract delivery --evidence <证据文件>`。上专家触发加 --expert，取本引擎可用的独立调用方法。
 
 
-开工须执行 `os/kernel/trade-rules.md` 第一节第 4 条「知识与自适配反射」（第四反射）：必读 `trade/流程卡.md` 与 `os/memory/profile.md`；必跑 `python3 os/bin/kb_lookup.py "<场景词>" --layer all -n 5` 并阅读命中材料；命中 `os/kernel/routing.md`「上专家触发总表」任一条，必须先走 `shang-zhuanjia` 再出结果。无命中如实记录，不得省略检索。
+开工须执行 `os/kernel/trade-rules.md` 第一节第 4 条「知识与自适配反射」（第四反射）：必读 `<当前业务部目录>/流程卡.md` 与 `os/memory/profile.md`；必跑 `python3 os/bin/kb_lookup.py --unit <业务部代号> "<场景词>" --layer all -n 5` 并阅读命中材料；命中 `os/kernel/routing.md`「上专家触发总表」任一条，必须先走 `shang-zhuanjia` 再出结果。无命中如实记录，不得省略检索。
 
-先读 `trade/流程卡.md` 与 `os/memory/profile.md`，按主人渠道、市场、付款习惯调整做法；流程卡缺项时用安全默认并在交付末尾提示补，未确认的付款、价格、交期不作对客承诺。
+先读 `<当前业务部目录>/流程卡.md` 与 `os/memory/profile.md`，按主人渠道、市场、付款习惯调整做法；流程卡缺项时用安全默认并在交付末尾提示补，未确认的付款、价格、交期不作对客承诺。
 
 1. **四反射与规则读取**：
-   - 若任务绑定具体买家（如定制贴牌效果图、专场海报、客户专属目录），先执行客户反射：`python3 os/bin/customer.py show "<客户名>"` 读客户卡与近期往来，无卡先建卡。
-   - 执行纠正反射：`python3 os/bin/kb_lookup.py "视觉" --layer feedback --evidence -n 3` 与 `python3 os/bin/kb_lookup.py "产品图" --layer feedback --evidence -n 3`，同型任务必须继承已纠正的规则。
+   - 若任务绑定具体买家（如定制贴牌效果图、专场海报、客户专属目录），先执行客户反射：`python3 os/bin/customer.py --unit <业务部代号> show "<客户名>"` 读客户卡与近期往来，无卡先建卡。
+   - 执行纠正反射：`python3 os/bin/kb_lookup.py --unit <业务部代号> "视觉" --layer feedback --evidence -n 3` 与 `python3 os/bin/kb_lookup.py --unit <业务部代号> "产品图" --layer feedback --evidence -n 3`，同型任务必须继承已纠正的规则。
    - 遵守 `os/kernel/trade-rules.md` 事实锁与 `os/kernel/compliance.md` 合规门。
-2. **锁定档案事实（不读底价）**：读取 `trade/company-profile/company-basics.md`、`trade/company-profile/product-master.md`、`trade/company-profile/caliber-table.md`、`trade/company-profile/cert-master-table.md`。按 `os/kernel/send-gate.md` 规则隔离要求，日常视觉任务不读取 `os/answers.json` 指向的 `price_file` 底价；若目录/海报需展示公开参考价，必须由主人在独立上下文明确提供已批数字。
-3. **检查最低门槛（新同行首次使用必检）**：确认同时具备「真实产品多角度参考图」与 `trade/company-profile/` 最低四项（产品、型号、起订量、交期区间）。任一缺失立即停手，提示先用 `intake` 整理历史画册、邮件与图片建档，再补齐缺口视角白底图；严禁无真图直接生成「看起来像真机」的成品。
+2. **锁定档案事实（不读底价）**：读取 `<当前业务部目录>/company-profile/company-basics.md`、`<当前业务部目录>/company-profile/product-master.md`、`<当前业务部目录>/company-profile/caliber-table.md`、`<当前业务部目录>/company-profile/cert-master-table.md`。按 `os/kernel/send-gate.md` 规则隔离要求，日常视觉任务不读取 `os/answers.json` 指向的 `unit_price_files` 当前部项（主部兼容 `price_file`） 底价；若目录/海报需展示公开参考价，必须由主人在独立上下文明确提供已批数字。
+3. **检查最低门槛（新同行首次使用必检）**：确认同时具备「真实产品多角度参考图」与 `<当前业务部目录>/company-profile/` 最低四项（产品、型号、起订量、交期区间）。任一缺失立即停手，提示先用 `intake` 整理历史画册、邮件与图片建档，再补齐缺口视角白底图；严禁无真图直接生成「看起来像真机」的成品。
 4. **任务与模式分诊**：先定任务类型（方案规划 / 竞品拆解 / 文案排版 / 分层合成 / 可编辑与印刷交付 / 3D 与动效关键帧 / 批量生产 / QA 质检），再选最轻且足够安全的生产模式：`fast_draft`（单张低风险试错）、`quality_production`（正式套图与官网 hero 默认）、`revision_repair`（局部返修）、`industrial_audit`（高风险对外交付或体系审计）。小任务不得强跑重型全流程。
 
 ## 步骤
@@ -79,7 +84,7 @@ description: 基于真实产品图与产品事实生产 B2B 外贸产品视觉�
 
 ## 停手条件
 
-- **缺真实素材或未建档**：无同视角真实产品图、`product-master.md` 关键规格空白、或新同行 `trade/company-profile/` 未满最低四项 → 停手，列清单请主人补图/补档或先走 `intake`。
+- **缺真实素材或未建档**：无同视角真实产品图、`product-master.md` 关键规格空白、或新同行 `<当前业务部目录>/company-profile/` 未满最低四项 → 停手，列清单请主人补图/补档或先走 `intake`。
 - **命中证据类图片需求**：主人或业务场景需要验货、装柜、质检、产线、车间、检测现场等证明图 → 立即停手拒绝 AI 生图，只收实拍或转 `ft-order-fulfillment` / `ft-cert-quality`。
 - **多源事实冲突或物理未知**：产品多张旧图外观不一致、参数打架、或场景要求演示未确认的工作动作 → 停在 `blocked_source_conflict` 或标 `NEEDS_INPUT` 问主人，禁止猜图。
 - **锚点失败或重试熔断**：Anchor Batch 未通过，或同一失败签名重试达 2 次仍未收敛 → 停线报告责任节点与最小修复动作，等待主人拍板。
@@ -92,7 +97,7 @@ description: 基于真实产品图与产品事实生产 B2B 外贸产品视觉�
 参考知识：<文件名或无命中>
 专家留痕：<匹配谁/用了哪条判据/改了哪一处，或未触发>
 
-给主人汇报使用高密度中文结构（客户可见英文文案与 prompt 单独分块，不混入中文判断）；涉及对外发送的图文草稿须标注发送等级（**L0 内部方案/manifest/空场景探索；L2 含产品承诺、规格对比、认证或公开交付物——须主人逐件核对原件与运行 `python3 os/bin/pre_send_check.py --mode inquiry --file "<草稿文件路径>"`（替换为实际草稿；报价用 `--mode quote`，有收件人则补 `--to`，查看帮助不算预检） 后亲手发送**）：
+给主人汇报使用高密度中文结构（客户可见英文文案与 prompt 单独分块，不混入中文判断）；涉及对外发送的图文草稿须标注发送等级（**L0 内部方案/manifest/空场景探索；L2 含产品承诺、规格对比、认证或公开交付物——须主人逐件核对原件与运行 `python3 os/bin/pre_send_check.py --unit <业务部代号> --mode inquiry --file "<草稿文件路径>"`（替换为实际草稿；报价用 `--mode quote`，有收件人则补 `--to`，查看帮助不算预检） 后亲手发送**）：
 
 ```text
 结论：<本轮处于哪个模式与阶段、能否出图、核心卡点>
@@ -128,4 +133,4 @@ description: 基于真实产品图与产品事实生产 B2B 外贸产品视觉�
 - **重大视觉路线决策或高风险对外交付** → 交 `shang-zhuanjia` 做多视角权衡，交 `red-team` 执行独立终审；有效规则与典型失败案例交 `casebook` 与 `knowledge-distillation` 沉淀。
 
 ## 交接：写回 CRM 总表
-所有已确认进展用 `python3 os/bin/customer.py update "<客户名>" --set current_stage=<阶段> --evidence "<本次阶段证据>" --set next_action="<具体动作>" --set due_date=<YYYY-MM-DD> --set ball=<us或them> --set risk_blocker="<风险>" --set evidence_locator="<证据位置>"`；真实互动用 customer.py log 并记录 last_meaningful_touch。开发登记用 registry.py update。阶段＝线索→询盘→已报价→样品→谈判→成交→复购，另有流失/休眠；无阶段证据拒绝上移。草稿阶段只 customer.py note，不更新阶段或真实互动。技能不得直接改表格文件；脚本负责客户卡、总表与同步冲突。
+所有已确认进展用 `python3 os/bin/customer.py --unit <业务部代号> update "<客户名>" --set current_stage=<阶段> --evidence "<本次阶段证据>" --set next_action="<具体动作>" --set due_date=<YYYY-MM-DD> --set ball=<us或them> --set risk_blocker="<风险>" --set evidence_locator="<证据位置>"`；真实互动用 customer.py log 并记录 last_meaningful_touch。开发登记用 registry.py update。阶段＝线索→询盘→已报价→样品→谈判→成交→复购，另有流失/休眠；无阶段证据拒绝上移。草稿阶段只 customer.py note，不更新阶段或真实互动。技能不得直接改表格文件；脚本负责客户卡、总表与同步冲突。

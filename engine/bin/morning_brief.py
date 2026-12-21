@@ -7,16 +7,18 @@ import argparse
 import datetime as dt
 import re
 from pathlib import Path
-from customer import ChineseParser, date_value, format_today, today_items
+from customer import ChineseParser, date_value, format_today, today_items, parse_unit_args
+from trade_common import unit_state_dir
 
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def weekly_corrections():
+def weekly_corrections(unit='trade'):
     today = dt.date.today()
     monday = today - dt.timedelta(days=today.weekday())
     count = 0
-    for path in (ROOT / 'os' / 'memory' / 'feedback').glob('*.md'):
+    from correction import _cards
+    for path in _cards(unit=unit):
         # 纠正工具按创建日命名；不以最近修改时间冒充新增时间。
         match = re.match(r'^(\d{4}-\d{2}-\d{2})(?:-|\.)', path.name)
         if match is None:
@@ -57,18 +59,19 @@ def pending_updates():
 
 
 def main(argv=None):
-    ChineseParser(description='查看到期承诺、今日跟进、本周纠正卡和待合并更新').parse_args(argv)
+    args = parse_unit_args(ChineseParser(description='查看当前业务部到期承诺、今日跟进、本周纠正卡和待合并更新'), argv, write=False)
+    unit = args.unit
     try:
         from muse_common import read_json, STATE, sync_status, enabled
-        health = read_json(STATE / 'health-latest.json')
+        health = read_json(unit_state_dir(unit, ROOT) / 'health-latest.json')
         score = str(health['score']) + '/100' if 'score' in health else '未体检'
-        muse = ('镜像新鲜' if sync_status()['fresh'] else '待同步') if enabled() else '未启用'
+        muse = ('镜像新鲜' if sync_status(unit=unit)['fresh'] else '待同步') if enabled() else '未启用'
         print('健康：' + score + '｜Muse：' + muse)
-        lines = format_today(*today_items())
+        lines = format_today(*today_items(unit=unit))
         from cadence_check import audit
-        for issue in audit():
+        for issue in audit(unit=unit):
             if issue['errors']: lines.append('节奏待核：'+issue['account']+'｜'+'；'.join(issue['errors']))
-        corrections = weekly_corrections()
+        corrections = weekly_corrections(unit=unit)
         pending = pending_updates()
         if not lines and not corrections and not pending:
             print('今天没有要你处理的事')

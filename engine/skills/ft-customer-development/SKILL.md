@@ -7,7 +7,12 @@ description: 制定 B2B 外贸客户开发总策略、蓝海拓客、线索分�
 
 # 客户开发总策略与多触点节奏（ft-customer-development）
 
-> 知识检索取方法；产品、认证、价格查 `trade/company-profile/` 事实主表及原件。价格只在主人发起的独立报价流程读取获批价目。
+## 当前业务部（开工先定）
+
+先按 `os/kernel/routing.md` 定业务部，再用 `python3 os/bin/unit.py path <业务部代号>` 解析目录。本文 `<当前业务部目录>/` 均替换为解析结果；单部恒等 `trade/`。业务工具每次显式传 `--unit <业务部代号>`，交接保留业务部与用途，不改全局当前部。公司知识库固定 `trade/knowledge/`；只读本部专属卡及全公司适用纠正，不读其他部客户或价目。纯云端无本地正本不执行 `unit add`。
+
+
+> 知识检索取方法；产品、认证、价格查 `<当前业务部目录>/company-profile/` 事实主表及原件。价格只在主人发起的独立报价流程读取获批价目。
 
 
 ## 什么时候用 / 不用
@@ -20,19 +25,19 @@ description: 制定 B2B 外贸客户开发总策略、蓝海拓客、线索分�
 先 `python3 os/bin/adapt.py plan --contract delivery --engine <自己>`，按输出变体执行；交付前 `python3 os/bin/adapt.py verify --contract delivery --evidence <证据文件>`。上专家触发加 --expert，取本引擎可用的独立调用方法。
 
 
-开工须执行 `os/kernel/trade-rules.md` 第一节第 4 条「知识与自适配反射」（第四反射）：必读 `trade/流程卡.md` 与 `os/memory/profile.md`；必跑 `python3 os/bin/kb_lookup.py "<场景词>" --layer all -n 5` 并阅读命中材料；命中 `os/kernel/routing.md`「上专家触发总表」任一条，必须先走 `shang-zhuanjia` 再出结果。无命中如实记录，不得省略检索。
+开工须执行 `os/kernel/trade-rules.md` 第一节第 4 条「知识与自适配反射」（第四反射）：必读 `<当前业务部目录>/流程卡.md` 与 `os/memory/profile.md`；必跑 `python3 os/bin/kb_lookup.py --unit <业务部代号> "<场景词>" --layer all -n 5` 并阅读命中材料；命中 `os/kernel/routing.md`「上专家触发总表」任一条，必须先走 `shang-zhuanjia` 再出结果。无命中如实记录，不得省略检索。
 
-先读 `trade/流程卡.md` 与 `os/memory/profile.md`，按主人渠道、市场、付款习惯调整做法；流程卡缺项时用安全默认并在交付末尾提示补，未确认的付款、价格、交期不作对客承诺。
+先读 `<当前业务部目录>/流程卡.md` 与 `os/memory/profile.md`，按主人渠道、市场、付款习惯调整做法；流程卡缺项时用安全默认并在交付末尾提示补，未确认的付款、价格、交期不作对客承诺。
 
-1. **读公司事实基线**：读取 `trade/company-profile/company-basics.md`、`trade/company-profile/product-master.md`、`trade/company-profile/caliber-table.md`、`trade/company-profile/cert-master-table.md`。按 `os/kernel/send-gate.md` 权限隔离原则，开发线索阶段不读 `trade/company-profile/price-tiers.md`。
-2. **查规则与纠正卡**：遵守 `os/kernel/trade-rules.md`、`os/kernel/send-gate.md`、`os/kernel/compliance.md` 与 `os/kernel/review-gates.md`；开工运行 `python3 os/bin/kb_lookup.py "开发" --layer feedback --evidence -n 3` 与 `python3 os/bin/kb_lookup.py "外发" --layer feedback --evidence -n 3`，同类问题按已纠正版执行。
-3. **执行客户反射**：若对话出现具体客户名、域名或邮箱，先运行 `python3 os/bin/customer.py show "<客户名>"` 读客户卡并读至最近往来最后一封（无卡先跑 `python3 os/bin/customer.py new "<客户名>" --domain "<客户域名>"`）。核对主渠道与是否标有 `do_not_contact` 退订标记。
-4. **首次落地缺料检查**：按 `trade-rules.md` 首次落地顺序，若 `trade/company-profile/` 尚缺「产品、型号、MOQ、交期区间」四项基本事实，立即停止生成具体客户开发数字与承诺策略，提示主人先用 `intake` 从目录册、报价表或旧邮件补齐档案，仅输出不含数字的方向建议并标「待补」。
+1. **读公司事实基线**：读取 `<当前业务部目录>/company-profile/company-basics.md`、`<当前业务部目录>/company-profile/product-master.md`、`<当前业务部目录>/company-profile/caliber-table.md`、`<当前业务部目录>/company-profile/cert-master-table.md`。按 `os/kernel/send-gate.md` 权限隔离原则，开发线索阶段不读 `<当前业务部目录>/company-profile/price-tiers.md`。
+2. **查规则与纠正卡**：遵守 `os/kernel/trade-rules.md`、`os/kernel/send-gate.md`、`os/kernel/compliance.md` 与 `os/kernel/review-gates.md`；开工运行 `python3 os/bin/kb_lookup.py --unit <业务部代号> "开发" --layer feedback --evidence -n 3` 与 `python3 os/bin/kb_lookup.py --unit <业务部代号> "外发" --layer feedback --evidence -n 3`，同类问题按已纠正版执行。
+3. **执行客户反射**：若对话出现具体客户名、域名或邮箱，先运行 `python3 os/bin/customer.py --unit <业务部代号> show "<客户名>"` 读客户卡并读至最近往来最后一封（无卡先跑 `python3 os/bin/customer.py --unit <业务部代号> new "<客户名>" --domain "<客户域名>"`）。核对主渠道与是否标有 `do_not_contact` 退订标记。
+4. **首次落地缺料检查**：按 `trade-rules.md` 首次落地顺序，若 `<当前业务部目录>/company-profile/` 尚缺「产品、型号、MOQ、交期区间」四项基本事实，立即停止生成具体客户开发数字与承诺策略，提示主人先用 `intake` 从目录册、报价表或旧邮件补齐档案，仅输出不含数字的方向建议并标「待补」。
 
 ## 步骤
 
 ### Step 1：明确市场假设与蓝海客户矩阵
-- **输入**：`trade/company-profile/company-basics.md`、`trade/company-profile/product-master.md`。
+- **输入**：`<当前业务部目录>/company-profile/company-basics.md`、`<当前业务部目录>/company-profile/product-master.md`。
 - **动作**：
   1. 确定目标国家、产品线、应用场景与标杆竞品，先在能力边界内匹配成熟产品或已有供货模式，不从「找邮箱、群发、加好友」直接开干。
   2. 检查潜在客户类型是否只剩「传统品牌+商超采购」两类；若是，按蓝海七类拓展至 6–10 类：供应链未覆盖环节（如区域渠道商做自有品牌或维护服务商）、行业新创业公司（搜 `品类词 + startups`）、D2C 短链品牌、跨行业卖搭边产品的渠道商、订阅或租赁等新模式公司、二三级区域品牌或联盟、头部达人自建品牌及做 0→1 方案的工业设计公司。
@@ -78,11 +83,11 @@ description: 制定 B2B 外贸客户开发总策略、蓝海拓客、线索分�
 - **产出**：渠道资格评估卡、谈判定调建议与边界清单。
 
 ### Step 6：每周超期扫描、升降级与 CRM 闭环
-- **输入**：`python3 os/bin/customer.py today` 输出、在跑序列状态、真实发送与回复记录。
+- **输入**：`python3 os/bin/customer.py --unit <业务部代号> today` 输出、在跑序列状态、真实发送与回复记录。
 - **动作**：
   1. 每周一全量扫描活跃序列，按红/黄灯优先级处理（己方承诺 deadline 兑现为最高优先级）。
   2. 依据客户真实回复、具体询价、样品付款或下单推进等证据复评温度；打开记录与沉默天数仅触发核查，不单独决定改档。多轮无回应或暂不采购按 T5 判据处理；沉默两月以上突然回复者，按回复内容重评温度，开头承接上次历史断点，不当作陌生新客重新自我介绍。
-  3. 每次触达真送达客户后立即执行 `python3 os/bin/customer.py log "<客户名>" "已确认真实沟通" --ch email`；主人立下书面或口头跟进承诺时立即执行 `python3 os/bin/customer.py promise "<客户名>" "确认资料后回复" --due "<YYYY-MM-DD>"`；复盘回复与未回原因并调整下轮词库。
+  3. 每次触达真送达客户后立即执行 `python3 os/bin/customer.py --unit <业务部代号> log "<客户名>" "已确认真实沟通" --ch email`；主人立下书面或口头跟进承诺时立即执行 `python3 os/bin/customer.py --unit <业务部代号> promise "<客户名>" "确认资料后回复" --due "<YYYY-MM-DD>"`；复盘回复与未回原因并调整下轮词库。
 - **产出**：更新后的客户卡状态、下轮触发日期与词库复盘记录。
 
 ## SDR 统一温度与节奏
@@ -106,7 +111,7 @@ Mail Group＝主邮件＋补邮件＋价值邮件，可用于A级或展后热线
 
 ## 停手条件
 
-1. `trade/company-profile/` 缺基本面或产品主表/口径表未填关键项：立即停手并标「待补」，提示先跑 `intake`。
+1. `<当前业务部目录>/company-profile/` 缺基本面或产品主表/口径表未填关键项：立即停手并标「待补」，提示先跑 `intake`。
 2. 缺乏 Account Brief、企业主体未核实、或目标联系人置信度为 Guess：停止生成开发信，转 `ft-prospect-diligence` 核实。
 3. 命中 `do_not_contact` 退订标记、当周渠道数已满 2 个、当日全系统发信满 100 封或发件域名退信率 > 3%：停止排期，改为顺延分批或暂停排查。
 4. 涉及报价、交期、独家、账期或大客户首封，或主人未授权电话/视频邀约：严禁擅自承诺或自动发送，停在 **L2 逐封人审**草稿，先过 `pre_send_check.py` 与 `red-team`。
@@ -147,16 +152,16 @@ Mail Group＝主邮件＋补邮件＋价值邮件，可用于A级或展后热线
 - **社媒运营与展会现场** → 领英/社媒养成与私信交 `ft-social-acquisition`；展位现场接待交 `ft-trade-show`；约会准备与会后纪要交 `ft-meeting`。
 - **单封落笔与风格打磨** → 交 `ft-outreach-writing`（交出：Account Brief、切入点、证明主题、场景长度带与严禁触碰的口径边界）。
 - **收到回复与推进成交** → 主动询盘转化交 `ft-inquiry-conversion`；即时聊天跟进交 `ft-chat-reply`；报价与 PI 交 `ft-quotation-pi`；谈判交 `ft-negotiation`；代理/独家条款交 `ft-legal-contract`。
-- **建卡记录与发射前把关** → 触点日志与承诺跟踪交 `ft-crm-system`（执行 `customer.py`）；大客户或重要首封外发前交 `red-team` 与 `python3 os/bin/pre_send_check.py --mode inquiry --file "<草稿文件路径>" --client "<客户名>" --to "<收件人邮箱>"`。
+- **建卡记录与发射前把关** → 触点日志与承诺跟踪交 `ft-crm-system`（执行 `customer.py`）；大客户或重要首封外发前交 `red-team` 与 `python3 os/bin/pre_send_check.py --unit <业务部代号> --mode inquiry --file "<草稿文件路径>" --client "<客户名>" --to "<收件人邮箱>"`。
 
-分级统一以 `os/kernel/trade-rules.md` 第六节为准：每张判断卡分别填写客户价值 A/B/C/D、询盘温度 T1–T5 及依据；展会与即时聊天不另设等级。草稿使用 `python3 os/bin/customer.py note "<客户名>" "草稿待审，尚未发送"`，真实发生后才用 log。
+分级统一以 `os/kernel/trade-rules.md` 第六节为准：每张判断卡分别填写客户价值 A/B/C/D、询盘温度 T1–T5 及依据；展会与即时聊天不另设等级。草稿使用 `python3 os/bin/customer.py --unit <业务部代号> note "<客户名>" "草稿待审，尚未发送"`，真实发生后才用 log。
 
 提醒按日期与真实承诺生成；你说「早报」或开工时由 AI 运行 morning_brief.py / customer.py today。有定时能力的 AI 可自行设定时，本仓不自动安装定时任务。含价格的邮件交 ft-quotation-pi 在独立报价会话执行 quote 模式预检；书面终稿仍归 ft-outreach-writing。
 
 ## 外贸工具与挂件分工（v0.2）
 ft-sales-router 仍是总入口。批量获客、来发信平台操作、群发与跟进计划 → laifaxin-leadgen；铺 B2B 平台背书 → b2b-platforms；单客深挖背调 → ft-prospect-diligence；单封开发信与回复 → ft-outreach-writing。询盘、报价、谈判、合同、跟单、售后、CRM 使用对应 ft-* 技能。
 先读挂件 VENDOR.md；挂件的任何自动发送规定均服从 os/kernel/send-gate.md，本系统以 send-gate 为准。
-开发项目从 trade/campaigns/_template/ 复制独立工作副本；原模板中的外部工具路径仅作来源说明，未安装能力不可声称可用。批量平台发送须另接平台并按 send-gate 审核；本地安装不代表已登录或能发送。
+开发项目从 <当前业务部目录>/campaigns/_template/ 复制独立工作副本；原模板中的外部工具路径仅作来源说明，未安装能力不可声称可用。批量平台发送须另接平台并按 send-gate 审核；本地安装不代表已登录或能发送。
 
 ## 交接：写回 CRM 总表
-所有已确认进展用 `python3 os/bin/customer.py update "<客户名>" --set current_stage=<阶段> --evidence "<本次阶段证据>" --set next_action="<具体动作>" --set due_date=<YYYY-MM-DD> --set ball=<us或them> --set risk_blocker="<风险>" --set evidence_locator="<证据位置>"`；真实互动用 customer.py log 并记录 last_meaningful_touch。开发登记用 registry.py update。阶段＝线索→询盘→已报价→样品→谈判→成交→复购，另有流失/休眠；无阶段证据拒绝上移。草稿阶段只 customer.py note，不更新阶段或真实互动。技能不得直接改表格文件；脚本负责客户卡、总表与同步冲突。
+所有已确认进展用 `python3 os/bin/customer.py --unit <业务部代号> update "<客户名>" --set current_stage=<阶段> --evidence "<本次阶段证据>" --set next_action="<具体动作>" --set due_date=<YYYY-MM-DD> --set ball=<us或them> --set risk_blocker="<风险>" --set evidence_locator="<证据位置>"`；真实互动用 customer.py log 并记录 last_meaningful_touch。开发登记用 registry.py update。阶段＝线索→询盘→已报价→样品→谈判→成交→复购，另有流失/休眠；无阶段证据拒绝上移。草稿阶段只 customer.py note，不更新阶段或真实互动。技能不得直接改表格文件；脚本负责客户卡、总表与同步冲突。

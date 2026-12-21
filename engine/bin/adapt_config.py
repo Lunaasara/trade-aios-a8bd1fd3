@@ -15,6 +15,11 @@ import zipfile
 import xml.etree.ElementTree as ET
 
 sys.dont_write_bytecode = True
+# 既可作为安装工具运行，也可被扫描验收按文件路径独立加载。
+if str(Path(__file__).resolve().parent) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+from trade_common import unit_dir, unit_rel
+
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG = 'trade/我的系统配置.md'
 PHASES = ('获客', '询盘接待', '转化', '落地交付', '复购与管理')
@@ -441,8 +446,8 @@ def parse_config(body):
     return data, matches[0]
 
 
-def stages_from_flow(root):
-    body = no_links(root / 'trade/流程卡.md', root).read_text(encoding='utf-8')
+def stages_from_flow(root, unit='trade'):
+    body = no_links(unit_dir(unit, root) / '流程卡.md', root).read_text(encoding='utf-8')
     lines = re.findall(r'^\s*-\s*成交阶段\s*[:：]\s*(.+)$', body, re.M)
     if len(lines) != 1:
         raise ValueError('流程卡须有且仅有一行「成交阶段」')
@@ -465,7 +470,7 @@ def required_text(row, key):
         raise ValueError('条目缺少非空字段：' + key)
 
 
-def validate_entry(row, kind, root, candidate=False):
+def validate_entry(row, kind, root, candidate=False, unit='trade'):
     specific = {'阶段映射': {'阶段', '五段'}, '停用技能': {'技能'}, '同义词': {'叫法', '技能'},
                 '文件别名': {'叫法', '目标'}, '表格字段对应': {'叫法', '字段'},
                 '筛选条件': {'叫法', '字段', '等于'}}[kind]
@@ -497,7 +502,7 @@ def validate_entry(row, kind, root, candidate=False):
             if kind == '筛选条件': required_text(row, '等于')
             if kind == '表格字段对应':
                 from crm_store import mapping
-                builtin = mapping(FIELDS + REGISTRY, include_adapt=False)
+                builtin = mapping(FIELDS + REGISTRY, include_adapt=False, unit=unit, root=root)
                 if row['叫法'] in builtin and builtin[row['叫法']] != row['字段']:
                     raise ValueError('字段对应与现有映射冲突；保留原有，请主人先核对')
         return
@@ -519,7 +524,7 @@ def validate_entry(row, kind, root, candidate=False):
             required_text(row, '叫法')
 
 
-def validate(data, root):
+def validate(data, root, unit='trade'):
     if not isinstance(data, dict) or set(data) != {'版本', '生效', '候选'} or type(data['版本']) is not int or data['版本'] != 1:
         raise ValueError('配置结构或版本不支持')
     active = data['生效']
@@ -527,13 +532,13 @@ def validate(data, root):
         raise ValueError('生效段须包含阶段映射、停用技能、同义词列表')
     for kind in active:
         for row in active[kind]:
-            validate_entry(row, kind, root)
+            validate_entry(row, kind, root, unit=unit)
     if not isinstance(data['候选'], list):
         raise ValueError('候选段须为列表')
     for row in data['候选']:
         if not isinstance(row, dict) or row.get('类型') not in KINDS + DATA_KINDS:
             raise ValueError('候选类型不支持')
-        validate_entry(row, row['类型'], root, candidate=True)
+        validate_entry(row, row['类型'], root, candidate=True, unit=unit)
     # 空模板不假造原话；只有完全没有生效项才能标未配置。
     for kind in DATA_KINDS:
         names = [r['叫法'].strip() for r in active.get(kind, [])]
@@ -546,7 +551,7 @@ def validate(data, root):
     if len(mapping) != 5 or {r['五段'] for r in mapping} != set(PHASES):
         raise ValueError('阶段映射须一一对应架构五段（每段一条）')
     stages = [s for row in mapping for s in row['阶段']]
-    if len(stages) != len(set(stages)) or set(stages) != set(stages_from_flow(root)):
+    if len(stages) != len(set(stages)) or set(stages) != set(stages_from_flow(root, unit=unit)):
         raise ValueError('阶段映射须完整覆盖流程卡成交阶段且每个阶段只出现一次')
     for kind, key in (('停用技能', '技能'), ('同义词', '叫法')):
         values = [r[key].strip() for r in active[kind]]
@@ -555,18 +560,18 @@ def validate(data, root):
     return '配置有效（试用中）；原话真实性仍须主人核对'
 
 
-def load(root=ROOT):
+def load(root=ROOT, unit='trade'):
     root = Path(root)
-    path = no_links(root / CONFIG, root)
+    path = no_links(unit_dir(unit, root) / '我的系统配置.md', root)
     body = path.read_text(encoding='utf-8')
     data, match = parse_config(body)
-    state = validate(data, root)
+    state = validate(data, root, unit=unit)
     return path, body, data, match, state
 
 
-def show(root=ROOT):
-    _, _, data, _, state = load(root)
-    lines = ['我的系统地图（试用中）', state, '来源：trade/流程卡.md 的成交阶段与主人确认条目', '五段对应：']
+def show(root=ROOT, unit='trade'):
+    _, _, data, _, state = load(root, unit=unit)
+    lines = ['我的系统地图（试用中）', state, '来源：' + unit_rel(unit, root) + '/流程卡.md 的成交阶段与主人确认条目', '五段对应：']
     for phase in PHASES:
         row = next((r for r in data['生效']['阶段映射'] if r['五段'] == phase), None)
         lines.append('- ' + phase + ' ← ' + ('、'.join(row['阶段']) if row else '待确认'))
@@ -582,7 +587,7 @@ def show(root=ROOT):
     for kind in DATA_KINDS:
         lines.append(kind + '：')
         for row in data['生效'].get(kind, []):
-            lines.append('- ' + row['叫法'] + ' → ' + str(resolve_data(kind, row['叫法'], root)['resolved']))
+            lines.append('- ' + row['叫法'] + ' → ' + str(resolve_data(kind, row['叫法'], root, unit=unit)['resolved']))
         if not data['生效'].get(kind): lines.append('- 无已确认条目；含义不明先问主人')
     lines.append('候选：%d 条，未进入生效段' % len(data['候选']))
     result = '\n'.join(lines)
@@ -590,8 +595,8 @@ def show(root=ROOT):
     return result
 
 
-def propose(args, root=ROOT):
-    path, body, data, match, _ = load(root)
+def propose(args, root=ROOT, unit='trade'):
+    path, body, data, match, _ = load(root, unit=unit)
     row = {'类型': args.kind, '原话': args.quote, '来源': args.source,
            '确认时间': None, '提出时间': args.time or dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds')}
     if args.kind in DATA_KINDS:
@@ -607,15 +612,15 @@ def propose(args, root=ROOT):
         if args.kind == '同义词':
             row['叫法'] = args.alias
     ensure_safe_data(row)
-    validate_entry(row, args.kind, root, candidate=True)
+    validate_entry(row, args.kind, root, candidate=True, unit=unit)
     data['候选'].append(row)
-    save_config(path, body, data, match, root)
+    save_config(path, body, data, match, root, unit=unit)
     return '已追加候选，未改变生效段；待主人确认后再核对、重导出与重传'
 
 
-def save_config(path, body, data, match, root):
+def save_config(path, body, data, match, root, unit='trade'):
     ensure_safe_data(data)
-    validate(data, root)
+    validate(data, root, unit=unit)
     encoded = json.dumps(data, ensure_ascii=False, indent=2)
     updated = body[:match.start(1)] + encoded + '\n' + body[match.end(1):]
     parse_config(updated)
@@ -633,8 +638,8 @@ def save_config(path, body, data, match, root):
             tmp.unlink()
 
 
-def confirm(args, root=ROOT):
-    path, body, data, match, _ = load(root)
+def confirm(args, root=ROOT, unit='trade'):
+    path, body, data, match, _ = load(root, unit=unit)
     if not isinstance(args.quote, str) or not args.quote.strip():
         raise ValueError('确认原话不得为空')
     ensure_safe(args.quote)
@@ -654,15 +659,15 @@ def confirm(args, root=ROOT):
         rows[:] = [r for r in rows if r[key].strip() != row[key].strip()]
         rows.append(row)
     # 首次五段可一次确认五个候选；少一段则整批不写，候选也不丢失。
-    save_config(path, body, data, match, root)
+    save_config(path, body, data, match, root, unit=unit)
     return '主人确认条目已写入并回读；请重新导出、重传，云端试用不等于本地收编'
 
 
 INVALID_CONFIG = '# 我的系统配置（读者：两者）\n\n配置失效，待修；生效段与候选均不加载，请修好后重导出、重传。\n'
 
 
-def export_config(root=ROOT):
-    path = no_links(Path(root) / CONFIG, root)
+def export_config(root=ROOT, unit='trade'):
+    path = no_links(unit_dir(unit, root) / '我的系统配置.md', root)
     if not path.exists():
         return '# 我的系统配置（读者：两者）\n\n未配置：请在上手对话确认，再重新导出与上传。\n'
     body = path.read_text(encoding='utf-8')
@@ -677,20 +682,20 @@ def export_config(root=ROOT):
             decoded = re.sub(r'\\u([0-9a-fA-F]{4})', lambda m: chr(int(m[1], 16)), block)
         ensure_safe_data(decoded)
     try:
-        return load(root)[1]
+        return load(root, unit=unit)[1]
     except (ValueError, TypeError, KeyError):
         return INVALID_CONFIG
 
 
 
-def data_mappings(root=ROOT):
+def data_mappings(root=ROOT, unit='trade'):
     """统一解释入口：只有经主人确认的资料条目生效；旧配置无此项时为空。"""
     root = Path(root)
     result = {'files': {}, 'fields': {}, 'filters': {}}
-    if not (root / CONFIG).exists(): return result
-    active = load(root)[2]['生效']
+    if not (unit_dir(unit, root) / '我的系统配置.md').exists(): return result
+    active = load(root, unit=unit)[2]['生效']
     for row in active.get('文件别名', []):
-        result['files'][row['叫法']] = STANDARD_FILES[row['目标']]
+        result['files'][row['叫法']] = unit_rel(unit, root) + '/' + STANDARD_FILES[row['目标']].split('/', 1)[1]
     for row in active.get('表格字段对应', []):
         result['fields'][row['叫法']] = row['字段']
     for row in active.get('筛选条件', []):
@@ -698,10 +703,10 @@ def data_mappings(root=ROOT):
     return result
 
 
-def resolve_data(kind, alias, root=ROOT):
+def resolve_data(kind, alias, root=ROOT, unit='trade'):
     if kind not in DATA_KINDS: raise ValueError('未知资料对照类型')
     bucket = dict(zip(DATA_KINDS, ('files', 'fields', 'filters')))[kind]
-    value = data_mappings(root)[bucket].get(alias)
+    value = data_mappings(root, unit=unit)[bucket].get(alias)
     if value is None:
         return {'status': '待主人确认', 'kind': kind, 'alias': alias,
                 'question': '请确认这个叫法的含义及对应目标；不能自动把意向等级认作温度，也不能把老客户认作已成交。'}
@@ -709,6 +714,7 @@ def resolve_data(kind, alias, root=ROOT):
 
 
 def main():
+    from customer import parse_unit_args
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest='command', required=True)
     sub.add_parser('show')
@@ -733,7 +739,8 @@ def main():
     p.add_argument('--index', type=int, nargs='+', required=True)
     p.add_argument('--quote', required=True)
     p.add_argument('--time', required=True)
-    args = parser.parse_args()
+    args = parse_unit_args(parser, write=lambda a: a.command in ("propose", "confirm"))
+    unit = args.unit
     try:
         if args.command == 'scan':
             problems = scan_path(args.path)
@@ -742,15 +749,15 @@ def main():
             print('扫描未通过：%d 项，先隔离并请主人确认' % len(problems) if problems else '扫描通过：常见敏感写法未命中；不代表全部内容已人工核实')
             return int(bool(problems))
         if args.command == 'check':
-            print(load()[4])
+            print(load(unit=unit)[4])
         elif args.command == 'show':
-            print(show())
+            print(show(unit=unit))
         elif args.command == 'resolve':
-            print(json.dumps(resolve_data(args.kind, args.alias), ensure_ascii=False, indent=2))
+            print(json.dumps(resolve_data(args.kind, args.alias, unit=unit), ensure_ascii=False, indent=2))
         elif args.command == 'confirm':
-            print(confirm(args))
+            print(confirm(args, unit=unit))
         else:
-            print(propose(args))
+            print(propose(args, unit=unit))
         return 0
     except (OSError, ValueError, TypeError, KeyError) as exc:
         # JSON 错误可能夹带输入片段；不打印原文。

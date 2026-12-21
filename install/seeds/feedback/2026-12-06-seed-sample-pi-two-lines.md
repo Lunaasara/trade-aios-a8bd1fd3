@@ -3,6 +3,7 @@ reader: 两者
 date: 2026-12-06
 tag: 报价PI
 status: seed
+scope: global
 ---
 # 纠正卡（种子） · 样品 PI 补齐凭据与准备时间两行说明
 - 场景：样品 PI 及随附邮件交付前

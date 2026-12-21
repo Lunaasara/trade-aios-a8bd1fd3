@@ -3,6 +3,7 @@ reader: 两者
 date: 2026-12-06
 tag: 客户沟通
 status: seed
+scope: global
 ---
 # 纠正卡（种子） · 回复前读完整上下文
 - 场景：只看到客户最后一句或一张局部截图

@@ -89,7 +89,10 @@ from datetime import datetime, timezone
 
 CLI = os.environ.get("GWS_CLI", "/opt/hatch/bin/hatch_gws_cli")
 HERE = os.path.dirname(os.path.abspath(__file__))
-def default_registry_path():
+def default_registry_path(unit="trade"):
+    if unit != "trade":
+        from trade_common import unit_dir
+        return str(unit_dir(unit) / "company-profile/drive-master-registry.json")
     """默认登记表双落点（第 18 项装后实测后定）：候选树/源码布局＝
     HERE/../../trade/company-profile/（树根事实包旁）；成员实例布局＝
     HERE/../config/（安装器把登记表单件复制到 os/config/）。先到先用；
@@ -259,10 +262,18 @@ def emit(obj, code):
 
 
 def main(argv):
+    import argparse
+    from trade_common import unit_dir, unit_state_dir, unit_registry, resolve_unit, ROOT
+    pre = argparse.ArgumentParser(add_help=False)
+    pre.add_argument("--unit", default=None)
+    scope, remainder = pre.parse_known_args(argv[1:])
+    argv = [argv[0], *remainder]
     if len(argv) < 2:
         print(__doc__)
         return 6
     cmd = argv[1]
+    unit = resolve_unit(scope.unit, write=cmd in ("save", "register-source", "update"))
+    directory = unit_dir(unit)
     opts = {}
     flags = set()
     rest = argv[2:]
@@ -279,10 +290,21 @@ def main(argv):
             i += 1
     reg_path = opts.get(
         "registry", os.environ.get("DRIVE_GUARD_REGISTRY")
-        or default_registry_path())
+        or default_registry_path(unit))
     if cmd != "check-workcopy" and not os.path.exists(reg_path):
         emit({"status": "refused", "code": "REGISTRY_MISSING",
               "error": f"母版登记表缺失（{reg_path}），拒绝执行（不许当空名单放行）"}, 6)
+    # 可选部不得借主部登记表或状态执行；默认旧路径保持兼容。
+    from pathlib import Path
+    for raw in (reg_path, opts.get('record'), opts.get('state')):
+        if not raw: continue
+        resolved = Path(raw).expanduser().resolve()
+        for row in unit_registry()['units']:
+            other = (ROOT / row['dir']).resolve()
+            if row['id'] != unit and (resolved == other or other in resolved.parents):
+                emit({'status':'refused','error':'路径属于其他业务部'},6)
+        if unit != 'trade' and not any(base == resolved or base in resolved.parents for base in (directory, unit_state_dir(unit))):
+            emit({'status':'refused','error':'本部登记和运行记录须在本部目录'},6)
     registry = load_registry(reg_path)
     if cmd != "check-workcopy" and registry is None:
         emit({"status": "refused", "code": "REGISTRY_INVALID",

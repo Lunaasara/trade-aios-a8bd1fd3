@@ -11,6 +11,7 @@ import re
 import sys
 import tempfile
 from pathlib import Path
+from trade_common import unit_dir, unit_state_dir, unit_registry, resolve_unit, inside
 
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[2]
@@ -19,13 +20,46 @@ PROMISES = ROOT / 'os' / 'memory' / 'commitments.md'
 FIELDS = 'name domain country channel stage ball next_action next_due last_touch do_not_contact'.split()
 CHANNELS = 'email whatsapp wechat alibaba linkedin phone meeting tradeshow other'.split()
 STAGES = 'lead inquiry quoted sample negotiation won repeat lost dormant'.split()
-flow = ROOT / 'trade/流程卡.md'
-if flow.exists():
-    m = re.search(r'^- 成交阶段[：:]\s*(.+)$', flow.read_text(encoding='utf-8'), re.M)
-    if m:
-        configured = [x.strip() for x in re.split(r'→|->|[,，]', m.group(1)) if x.strip()]
-        if configured:
-            STAGES = list(dict.fromkeys(configured + ['lost', 'dormant']))
+def stages(unit='trade'):
+    flow = unit_dir(unit, ROOT) / '流程卡.md'
+    if flow.exists():
+        m = re.search(r'^- 成交阶段[：:]\s*(.+)$', flow.read_text(encoding='utf-8'), re.M)
+        if m:
+            configured = [x.strip() for x in re.split(r'→|->|[,，]', m.group(1)) if x.strip()]
+            if configured:
+                return list(dict.fromkeys(configured + ['lost', 'dormant']))
+    return list(STAGES)
+
+
+def clients_dir(unit='trade'):
+    folder = unit_dir(unit, ROOT)
+    return inside(CLIENTS if unit == 'trade' else folder / 'clients', folder)
+
+
+def promises_path(unit='trade'):
+    unit_dir(unit, ROOT)
+    return inside(PROMISES if unit == 'trade' else unit_state_dir(unit, ROOT) / 'commitments.md', ROOT)
+
+
+def parse_unit_args(parser, argv=None, *, write=True, shared_scope=False):
+    """预解析显式业务部，支持 --unit 在子命令前后；不修改全局状态。"""
+    if '--unit' not in parser._option_string_actions:
+        parser.add_argument('--unit', default=None, help='当前业务部代号；单部默认 trade，多部写入须显式指定')
+    pre = argparse.ArgumentParser(add_help=False)
+    pre.add_argument('--unit', default=None)
+    scope, rest = pre.parse_known_args(argv)
+    parsed = parser.parse_args(rest)
+    try:
+        is_write = write(parsed) if callable(write) else write
+        shared = shared_scope and getattr(parsed, 'cmd', None) == 'add' and getattr(parsed, 'applies_to', None) in ('全公司', '个人偏好')
+        parsed.unit = resolve_unit(scope.unit, root=ROOT, write=is_write and not shared)
+        parsed.unit_explicit = scope.unit is not None
+        if not is_write and not parsed.unit_explicit and sum(
+                row.get('status', 'active') == 'active' for row in unit_registry(ROOT)['units']) >= 2:
+            print('\033[33m未指定业务部，按主部检查\033[0m', file=sys.stderr)
+    except ValueError as exc:
+        parser.error(str(exc))
+    return parsed
 
 
 class ChineseParser(argparse.ArgumentParser):
@@ -103,11 +137,12 @@ def read_card(path):
     return data, '\n'.join(lines[end + 1:]).strip() + '\n'
 
 
-def cards():
+def cards(unit='trade'):
     result = []
-    for path in sorted(CLIENTS.glob('*.md')):
+    for path in sorted(clients_dir(unit).glob('*.md')):
         if path.name.casefold() == 'readme.md' or not path.is_file():
             continue
+        inside(path, clients_dir(unit))
         with path.open('rb') as stream:
             if stream.read(3) != b'---':
                 continue
@@ -116,11 +151,11 @@ def cards():
     return result
 
 
-def find_card(query):
+def find_card(query, unit='trade'):
     query = query.strip().casefold()
     if not query:
         raise ValueError('请填写客户名称或域名')
-    all_cards = cards()
+    all_cards = cards(unit=unit)
     exact = [c for c in all_cards if c[1]['name'].casefold() == query]
     matches = exact or [c for c in all_cards if query in c[1]['name'].casefold()
                         or query in c[1].get('domain', '').casefold()]
@@ -171,9 +206,9 @@ def table_cells(line):
     return [html.unescape(c.strip()) for c in line.strip().strip('|').split('|')]
 
 
-def append_promise(name, promise, due):
-    PROMISES.parent.mkdir(parents=True, exist_ok=True)
-    text = PROMISES.read_text(encoding='utf-8') if PROMISES.exists() else '# 承诺表\n\n读者：两者\n'
+def append_promise(name, promise, due, unit='trade'):
+    promises_path(unit).parent.mkdir(parents=True, exist_ok=True)
+    text = promises_path(unit).read_text(encoding='utf-8') if promises_path(unit).exists() else '# 承诺表\n\n读者：两者\n'
     lines = text.rstrip().splitlines()
     header = ['承诺', '对象', '日期', '来源', '状态']
     index = next((i for i, line in enumerate(lines) if table_cells(line) == header), None)
@@ -187,32 +222,33 @@ def append_promise(name, promise, due):
     escape = lambda s: html.escape(s, quote=False).replace('|', '&#124;')
     row = [promise, name, due, 'customer.py promise ' + dt.date.today().isoformat(), '待完成']
     lines.insert(end, '| ' + ' | '.join(escape(s) for s in row) + ' |')
-    atomic_write(PROMISES, '\n'.join(lines) + '\n')
+    atomic_write(promises_path(unit), '\n'.join(lines) + '\n')
 
 
-def save_promise(path, data, body, promise, due):
-    previous = PROMISES.read_text(encoding='utf-8') if PROMISES.exists() else None
-    append_promise(data['name'], promise, due)
+def save_promise(path, data, body, promise, due, unit='trade'):
+    inside(path, clients_dir(unit))
+    previous = promises_path(unit).read_text(encoding='utf-8') if promises_path(unit).exists() else None
+    append_promise(data['name'], promise, due, unit=unit)
     data.update(next_action=promise, next_due=due, ball='us')
     try:
         save_card(path, data, body)
     except (OSError, UnicodeError):
         try:
             if previous is None:
-                PROMISES.unlink()
+                promises_path(unit).unlink()
             else:
-                atomic_write(PROMISES, previous)
+                atomic_write(promises_path(unit), previous)
         except (OSError, UnicodeError):
             raise ValueError('承诺表已追加，但客户卡未更新，回退也失败；请核对两份文件，不要直接重复追加')
         raise
 
 
-def due_promises(today, excluded):
-    if not PROMISES.exists():
+def due_promises(today, excluded, unit='trade'):
+    if not promises_path(unit).exists():
         return []
     result = []
     active = False
-    for line in PROMISES.read_text(encoding='utf-8').splitlines():
+    for line in promises_path(unit).read_text(encoding='utf-8').splitlines():
         if not line.lstrip().startswith('|'):
             active = False
             continue
@@ -234,10 +270,10 @@ def due_promises(today, excluded):
     return sorted(result, key=lambda x: (x['due'], x['name']))
 
 
-def today_items(stale_days=7):
+def today_items(stale_days=7, unit='trade'):
     today = dt.date.today()
     from crm_store import view_rows, ALIASES
-    all_cards = [(None, {ALIASES.get(k,k):v for k,v in row.items()}, '') for row in view_rows()]
+    all_cards = [(None, {ALIASES.get(k,k):v for k,v in row.items()}, '') for row in view_rows(unit=unit)]
     excluded = {data['name'].casefold() for _, data, _ in all_cards
                 if data.get('do_not_contact', '').lower() == 'yes' or data.get('stage') == 'lost'}
     followups = []
@@ -257,7 +293,7 @@ def today_items(stale_days=7):
                 reasons.append('超过 {} 天未触达'.format(stale_days))
         if reasons:
             followups.append({'name': data['name'], 'action': data.get('next_action') or '先查看客户卡再决定动作', 'reasons': reasons})
-    return due_promises(today, excluded), followups
+    return due_promises(today, excluded, unit=unit), followups
 
 
 def format_today(promises, followups):
@@ -286,7 +322,7 @@ def main(argv=None):
     log.add_argument('text', type=single_line)
     log.add_argument('--ch', choices=CHANNELS, required=True)
     log.add_argument('--ball', choices=['us', 'them'])
-    log.add_argument('--stage', choices=STAGES)
+    log.add_argument('--stage')
     log.add_argument('--next', dest='next_action', type=single_line)
     log.add_argument('--due', type=date_value)
     log.add_argument('--evidence', type=single_line, help='阶段上移证据')
@@ -313,19 +349,20 @@ def main(argv=None):
     today = sub.add_parser('today', help='查看到期承诺与跟进名单')
     today.add_argument('--stale-days', type=nonnegative_int, default=7)
     sub.add_parser('list', help='列出客户卡')
-    a = parser.parse_args(argv)
+    a = parse_unit_args(parser, argv, write=lambda a: a.cmd not in ("show", "today", "list"))
+    unit = a.unit
     try:
         if a.cmd in ('export','import','sync'):
             import crm_store
-            result = crm_store.export(a.out) if a.cmd=='export' else crm_store.import_rows(crm_store.read_rows(a.file)) if a.cmd=='import' else crm_store.sync(a.file)
+            result = crm_store.export(a.out, unit=unit) if a.cmd=='export' else crm_store.import_rows(crm_store.read_rows(a.file, unit=unit), unit=unit) if a.cmd=='import' else crm_store.sync(a.file, unit=unit)
             print(json.dumps(result,ensure_ascii=False,indent=2))
             return int(bool(result.get('conflicts')))
         if a.cmd == 'new':
-            if any(c[1]['name'].casefold() == a.name.casefold() for c in cards()):
+            if any(c[1]['name'].casefold() == a.name.casefold() for c in cards(unit=unit)):
                 raise ValueError('同名客户卡已存在，请用 show 查看')
-            CLIENTS.mkdir(parents=True, exist_ok=True)
+            clients_dir(unit).mkdir(parents=True, exist_ok=True)
             slug = re.sub(r'[^\w\-\u4e00-\u9fff]', '_', a.name)[:60]
-            path = CLIENTS / (slug + '-' + hashlib.sha256(a.name.casefold().encode()).hexdigest()[:10] + '.md')
+            path = clients_dir(unit) / (slug + '-' + hashlib.sha256(a.name.casefold().encode()).hexdigest()[:10] + '.md')
             if path.exists():
                 raise ValueError('客户卡文件已存在，未覆盖：' + path.name)
             data = dict.fromkeys(FIELDS, '')
@@ -334,14 +371,14 @@ def main(argv=None):
             save_card(path, data, '# ' + a.name + '\n\n读者：两者\n\n## 触点\n\n## 六维研究\n\n## 切入点\n\n## 动态\n\n## 30 天计划\n')
             print('已建客户卡：' + a.name)
         elif a.cmd == 'list':
-            rows = cards()
+            rows = cards(unit=unit)
             print('客户卡共 {} 张'.format(len(rows)))
             for _, data, _ in rows:
                 print('- {}｜域名：{}｜阶段：{}｜停止联系：{}'.format(data['name'], data.get('domain') or '未填', data.get('stage'), data.get('do_not_contact')))
         elif a.cmd == 'today':
-            print('\n'.join(format_today(*today_items(a.stale_days))) or '今天没有要你处理的事')
+            print('\n'.join(format_today(*today_items(a.stale_days, unit=unit))) or '今天没有要你处理的事')
         else:
-            path, data, body = find_card(a.name)
+            path, data, body = find_card(a.name, unit=unit)
             if a.cmd == 'show':
                 print(path.read_text(encoding='utf-8'), end='')
                 if data.get('crm_extra_fields_json'):
@@ -357,7 +394,7 @@ def main(argv=None):
                 candidate = dict(old)
                 candidate.update(current_stage=a.stage or data.get('stage','lead'), next_action=a.next_action or data.get('next_action',''))
                 if a.stage and a.stage != data.get('stage'): candidate['stage_exit_evidence']=a.evidence or ''
-                validate(candidate,old)
+                validate(candidate,old, unit=unit)
                 if a.evidence: data['stage_exit_evidence']=a.evidence
                 data['last_touch'] = dt.date.today().isoformat()
                 for arg, key in [('ball', 'ball'), ('stage', 'stage'), ('next_action', 'next_action'), ('due', 'next_due')]:
@@ -376,7 +413,7 @@ def main(argv=None):
                     row[k]=v
                 if row.get('current_stage')!=old.get('current_stage'): row['stage_exit_evidence']=a.evidence or ''
                 elif a.evidence: row['stage_exit_evidence']=a.evidence
-                validate(row,old)
+                validate(row,old, unit=unit)
                 data.update({ALIASES.get(k,k):v for k,v in row.items()})
             elif a.cmd == 'note':
                 lines = body.rstrip().splitlines()
@@ -388,7 +425,7 @@ def main(argv=None):
                 lines.insert(end, '- {}｜{}'.format(dt.date.today().isoformat(), a.text))
                 body = '\n'.join(lines) + '\n'
             elif a.cmd == 'promise':
-                save_promise(path, data, body, a.text, a.due)
+                save_promise(path, data, body, a.text, a.due, unit=unit)
                 print('已记录承诺并更新客户卡：' + data['name'])
                 return 0
             elif a.cmd == 'plan':
@@ -397,20 +434,20 @@ def main(argv=None):
                 items=[(1,'准备首次开发草稿交人审'),(5,'补充新价值材料交人审'),(12,'核实案例并准备分享草稿'),(21,'准备机会确认问题交人审'),(30,'复盘阶段证据并更新策略')]
                 rows=[((anchor+dt.timedelta(days=n-1)).isoformat(),text) for n,text in items]
                 body=body.replace('## 30 天计划','## 30 天计划\n'+''.join('- '+due+'｜'+text+'｜待执行\n' for due,text in rows))
-                for due,text in rows: append_promise(data['name'],text,due)
+                for due,text in rows: append_promise(data['name'],text,due, unit=unit)
                 data.update(next_action=rows[0][1],next_due=rows[0][0])
             elif a.cmd == 'stop':
                 data['do_not_contact'] = 'yes'
                 import crm_store
-                registry=crm_store.read_rows(crm_store.REGFILE,crm_store.REGISTRY)
+                registry=crm_store.read_rows(crm_store.registry_path(unit),crm_store.REGISTRY, unit=unit)
                 for row in registry:
                     if row.get('account_name','').casefold()==data['name'].casefold():row['status']='勿扰'
-                if registry:crm_store.write_csv(crm_store.REGFILE,registry,crm_store.REGISTRY)
+                if registry:crm_store.write_csv(crm_store.registry_path(unit),registry,crm_store.REGISTRY)
                 body = add_touch(body, 'other', '已标记停止联系（内部记录，不计真实触达）')
             save_card(path, data, body)
             if a.cmd=='log':
                 from cadence_check import record_touch
-                record_touch(data['name'],data.get('email',''),new=is_first_touch,evidence=a.text,channel=a.ch)
+                record_touch(data['name'],data.get('email',''),new=is_first_touch,evidence=a.text,channel=a.ch, unit=unit)
             print('已更新客户卡：' + data['name'])
         return 0
     except (ValueError, OSError, UnicodeError) as exc:
@@ -419,11 +456,22 @@ def main(argv=None):
         return 1
 
 
+def cli_unit(argv=None, *, write=True):
+    pre = argparse.ArgumentParser(add_help=False)
+    pre.add_argument('--unit', default=None)
+    scope, rest = pre.parse_known_args(argv)
+    return resolve_unit(scope.unit, root=ROOT, write=write(rest) if callable(write) else write), rest
+
+
 if __name__ == '__main__':
     from crm_store import write_lock, refresh_view
-    if len(sys.argv)>1 and sys.argv[1] in ('new','log','update','promise','plan','stop','import','sync','note','export'):
-        with write_lock():
-            result=main()
-            if result==0 and sys.argv[1] not in ('note','export'): print(refresh_view())
-        sys.exit(result)
-    sys.exit(main())
+    from trade_common import main_guard
+    def run_cli():
+        unit, arguments = cli_unit(write=lambda args: bool(args) and args[0] in ('new','log','update','promise','plan','stop','import','sync','note','export'))
+        if arguments and arguments[0] in ('new','log','update','promise','plan','stop','import','sync','note','export'):
+            with write_lock(unit=unit):
+                result = main()
+                if result == 0 and arguments[0] not in ('note','export'): print(refresh_view(unit=unit))
+            return result
+        return main()
+    sys.exit(main_guard(run_cli))

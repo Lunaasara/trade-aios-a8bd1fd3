@@ -24,7 +24,7 @@ description: 双面契约——正面写清「干什么、什么情况下用、�
 
 ## 五、交付前自检
 - 有没有编造数字、客户、案例？
-- 有没有命中主人的纠正卡（`python3 os/bin/kb_lookup.py "<场景>" --layer feedback --evidence -n 3`）？
+- 有没有命中主人的纠正卡（`python3 os/bin/kb_lookup.py --unit <业务部代号> "<场景>" --layer feedback --evidence -n 3`）？
 - 是否命中 `review-gates.md` 的关键节点？
 
 ## 六、领域资料

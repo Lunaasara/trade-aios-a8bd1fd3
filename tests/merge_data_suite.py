@@ -322,10 +322,14 @@ class MergeDataTests(unittest.TestCase):
         self.assertNotIn('trade/company-profile/price-tiers.md', inquiry['files'])
         self.assertIn('旧价目开关未沿用', result['notice'])
         with self.assertRaises(ValueError): self.bridge.publish(remote, 'inquiry', True)
+        import selftest
+        price = self.instance / 'trade/company-profile/price-tiers.md'
+        price.write_text(selftest.approved_prices(), encoding='utf-8')
         self.bridge.publish(remote, 'quote', True)
         quote = json.loads(remote.read('quote-mirror.json'))
         self.assertIn('trade/company-profile/price-tiers.md', quote['files'])
         self.assertTrue(all(p.startswith('trade/company-profile/') for p in quote['files']))
+        self.assertFalse(any(p.startswith('os/memory/') for p in quote['files']))
         self.assertEqual(inquiry, json.loads(remote.read('mirror.json')))
         self.assertEqual(before, answers.read_bytes())
 

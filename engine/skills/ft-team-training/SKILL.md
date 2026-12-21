@@ -7,7 +7,12 @@ description: 用于外贸团队招聘面试、新人 30/90 天证据型带教、
 
 # 外贸团队带教（ft-team-training）
 
-> 知识检索取方法；产品、认证、价格查 `trade/company-profile/` 事实主表及原件。价格只在主人发起的独立报价流程读取获批价目。
+## 当前业务部（开工先定）
+
+先按 `os/kernel/routing.md` 定业务部，再用 `python3 os/bin/unit.py path <业务部代号>` 解析目录。本文 `<当前业务部目录>/` 均替换为解析结果；单部恒等 `trade/`。业务工具每次显式传 `--unit <业务部代号>`，交接保留业务部与用途，不改全局当前部。公司知识库固定 `trade/knowledge/`；只读本部专属卡及全公司适用纠正，不读其他部客户或价目。纯云端无本地正本不执行 `unit add`。
+
+
+> 知识检索取方法；产品、认证、价格查 `<当前业务部目录>/company-profile/` 事实主表及原件。价格只在主人发起的独立报价流程读取获批价目。
 
 
 ## 什么时候用 / 不用
@@ -19,17 +24,17 @@ description: 用于外贸团队招聘面试、新人 30/90 天证据型带教、
 先 `python3 os/bin/adapt.py plan --contract delivery --engine <自己>`，按输出变体执行；交付前 `python3 os/bin/adapt.py verify --contract delivery --evidence <证据文件>`。上专家触发加 --expert，取本引擎可用的独立调用方法。
 
 
-开工须执行 `os/kernel/trade-rules.md` 第一节第 4 条「知识与自适配反射」（第四反射）：必读 `trade/流程卡.md` 与 `os/memory/profile.md`；必跑 `python3 os/bin/kb_lookup.py "<场景词>" --layer all -n 5` 并阅读命中材料；命中 `os/kernel/routing.md`「上专家触发总表」任一条，必须先走 `shang-zhuanjia` 再出结果。无命中如实记录，不得省略检索。
+开工须执行 `os/kernel/trade-rules.md` 第一节第 4 条「知识与自适配反射」（第四反射）：必读 `<当前业务部目录>/流程卡.md` 与 `os/memory/profile.md`；必跑 `python3 os/bin/kb_lookup.py --unit <业务部代号> "<场景词>" --layer all -n 5` 并阅读命中材料；命中 `os/kernel/routing.md`「上专家触发总表」任一条，必须先走 `shang-zhuanjia` 再出结果。无命中如实记录，不得省略检索。
 
-先读 `trade/流程卡.md` 与 `os/memory/profile.md`，按主人渠道、市场、付款习惯调整做法；流程卡缺项时用安全默认并在交付末尾提示补，未确认的付款、价格、交期不作对客承诺。
+先读 `<当前业务部目录>/流程卡.md` 与 `os/memory/profile.md`，按主人渠道、市场、付款习惯调整做法；流程卡缺项时用安全默认并在交付末尾提示补，未确认的付款、价格、交期不作对客承诺。
 1. **读规则与公司基线档案**：
    - 先核对 `os/kernel/trade-rules.md`（事实锁与球权判据）、`os/kernel/send-gate.md`（新人训练与客户面放行分级）、`os/kernel/compliance.md`（外发与个人数据合规）与 `os/kernel/review-gates.md`。
-   - 检查 `trade/company-profile/` 下的 `company-basics.md`、`product-master.md`、`caliber-table.md`、`cert-master-table.md`。**注意权限隔离**：带教与新人训练环节默认不读取 `price-tiers.md`，需要报价训练时一律使用虚构示例价格并标注「示例，非真实」。
+   - 检查 `<当前业务部目录>/company-profile/` 下的 `company-basics.md`、`product-master.md`、`caliber-table.md`、`cert-master-table.md`。**注意权限隔离**：带教与新人训练环节默认不读取 `price-tiers.md`，需要报价训练时一律使用虚构示例价格并标注「示例，非真实」。
 2. **查纠正卡与客户/团队基线**：
-   - 执行 `python3 os/bin/kb_lookup.py "团队培训" --layer feedback --evidence -n 3` 与 `python3 os/bin/kb_lookup.py "标准话术" --layer feedback --evidence -n 3`，优先沿用主人已纠正过的带教口径、评分标准与禁用模板。
-   - 若复盘涉及具体客户样本，先用 `python3 os/bin/customer.py show "<客户名>"` 调取记录并在输出给团队的训练材料中做客户名称、联系人、真实价格与邮箱脱敏。
+   - 执行 `python3 os/bin/kb_lookup.py --unit <业务部代号> "团队培训" --layer feedback --evidence -n 3` 与 `python3 os/bin/kb_lookup.py --unit <业务部代号> "标准话术" --layer feedback --evidence -n 3`，优先沿用主人已纠正过的带教口径、评分标准与禁用模板。
+   - 若复盘涉及具体客户样本，先用 `python3 os/bin/customer.py --unit <业务部代号> show "<客户名>"` 调取记录并在输出给团队的训练材料中做客户名称、联系人、真实价格与邮箱脱敏。
 3. **同行首次落地缺资料怎么停**：
-   - 若 `trade/company-profile/` 尚未建齐最低四项（公司基本面、产品与型号主表 `product-master.md`、起订量与交期口径 `caliber-table.md`、基础认证清单 `cert-master-table.md`），**立即停在“建库前准备”**：停止生成产品考题与标准话术库，输出缺项清单，提示同行先用 `intake` 整理历史目录、报价表与旧邮件补齐四项基线后再启动带教；若仅缺培训制度与提成口径，可先用虚构卖方「示例五金工具有限公司（虚构）/ Example Hardware Tools Co.（fictional）」、虚构产品 `CD-20 无刷电钻`、`AG-115 角磨机`、`TK-86 工具套装` 及虚构买方 `Example Buyer GmbH（虚构）`、`Demo Trading LLC（虚构）` 搭建带教框架，并在缺项处标 `NEEDS_INPUT`。
+   - 若 `<当前业务部目录>/company-profile/` 尚未建齐最低四项（公司基本面、产品与型号主表 `product-master.md`、起订量与交期口径 `caliber-table.md`、基础认证清单 `cert-master-table.md`），**立即停在“建库前准备”**：停止生成产品考题与标准话术库，输出缺项清单，提示同行先用 `intake` 整理历史目录、报价表与旧邮件补齐四项基线后再启动带教；若仅缺培训制度与提成口径，可先用虚构卖方「示例五金工具有限公司（虚构）/ Example Hardware Tools Co.（fictional）」、虚构产品 `CD-20 无刷电钻`、`AG-115 角磨机`、`TK-86 工具套装` 及虚构买方 `Example Buyer GmbH（虚构）`、`Demo Trading LLC（虚构）` 搭建带教框架，并在缺项处标 `NEEDS_INPUT`。
 
 ## 步骤
 1. **定场景与目标分层（选人 / 训人 / 复盘 / 管机制）**：
@@ -68,14 +73,14 @@ description: 用于外贸团队招聘面试、新人 30/90 天证据型带教、
   - 中级业务录用底线：开放式两难情景题须至少过半体现权衡结构与风控路径，圈套题必须识别连锁影响；门槛与定薪系数由同行在内部人资与 `caliber-table.md` 口径中自填。
 - **新人留用与客户面放行门禁**：
   - Day 30 评估只认「工作证据」不认「态度勤奋」；只有“已学习/已联系”，没有产品 FAQ、客户 fit 理由、RFQ 追问逻辑与复盘卡，判定不通过或进入限期整改。
-  - 客户面发信分级严格对齐 `os/kernel/send-gate.md`：新人首封开发、报价、交期、付款、索赔与认证答复一律为 **L2（逐封人审）**，必须经过主管/主人复核并跑通 `python3 os/bin/pre_send_check.py --mode inquiry --file "<草稿文件路径>" --client "<客户名>" --to "<收件人邮箱>"` 后由真人发出；未通过能力门禁者禁止独立对外承诺。
+  - 客户面发信分级严格对齐 `os/kernel/send-gate.md`：新人首封开发、报价、交期、付款、索赔与认证答复一律为 **L2（逐封人审）**，必须经过主管/主人复核并跑通 `python3 os/bin/pre_send_check.py --unit <业务部代号> --mode inquiry --file "<草稿文件路径>" --client "<客户名>" --to "<收件人邮箱>"` 后由真人发出；未通过能力门禁者禁止独立对外承诺。
 - **团队客户池健康七信号（季度审计判据）**：
   - ① 多渠道活水（不依赖单一平台或展会）；② 价值 A/B/C/D 与温度 T1–T5 两轴清晰（联系人数量≠有效客户资产）；③ T1 线索有明确下单、样品付款或 PI 推进证据；④ 有双向有效互动（连续数月无回应的纯索价者复核温度，不据静默下调价值）；⑤ 具备成长性（小试单能向复购扩展）；⑥ 有替补客户（防止少数大客户占用过高产能造成断供风险）；⑦ 季度定期清洗与升降级。
 - **跨岗 AIS（主动信息流）验收判据**：
   - 消除三类断点：① 无主动反馈（交接后等对方催问）；② 负面空洞反馈（只说“客户没意向”而不给已报价次数与卡点）；③ 无方案反馈（只甩锅“工厂延期你去跟客户说”）。合格交接必须含：当前事实状态、已沟通的备选方案、Owner 与截止时间。
 
 ## 停手条件
-1. **公司事实缺失**：`trade/company-profile/` 缺最低四项（公司基本面、产品主表、基础交期/MOQ 口径、认证总表）时，停止输出具体产品考题与对外标准话术，提示主人先跑 `intake` 补齐。
+1. **公司事实缺失**：`<当前业务部目录>/company-profile/` 缺最低四项（公司基本面、产品主表、基础交期/MOQ 口径、认证总表）时，停止输出具体产品考题与对外标准话术，提示主人先跑 `intake` 补齐。
 2. **数据脱敏或隐私越界**：训练素材中出现未脱敏真实客户身份、真实底价/成本、员工个人敏感隐私（婚育、宗教、家庭住址等），或面试题包含隐私探询时，立即停手清洗，不写入培训材料。
 3. **越权代行 L2 发送或篡改权限**：要求 AI 直接把新人训练草稿发给真实客户、或在训练文档中开放底价表给无权限角色时，立即停手并拒绝，退回 L2 人工审核流程。
 4. **涉及劳动法与薪酬法律条款**：一旦进入「修改现有薪资结构、拆分绩效工资并设未达标扣款、设置罚款或竞业限制」的方案落地，**立即停手标注「必须交当地真人律师核实」**：AI 只提供结构参考与「合同修订→全员讨论→会议签字→制度公示→签收原件」五步合规程序，绝不替代法律拍板。
@@ -127,4 +132,4 @@ description: 用于外贸团队招聘面试、新人 30/90 天证据型带教、
 - **高风险与重大决策把关**：涉及制度重大调整、复杂大单战略复盘或高风险对客文件模板定稿时，交 `shang-zhuanjia` 做方案推演，并由 `red-team` 执行上线前独立对抗审查。
 
 ## 交接：写回 CRM 总表
-所有已确认进展用 `python3 os/bin/customer.py update "<客户名>" --set current_stage=<阶段> --evidence "<本次阶段证据>" --set next_action="<具体动作>" --set due_date=<YYYY-MM-DD> --set ball=<us或them> --set risk_blocker="<风险>" --set evidence_locator="<证据位置>"`；真实互动用 customer.py log 并记录 last_meaningful_touch。开发登记用 registry.py update。阶段＝线索→询盘→已报价→样品→谈判→成交→复购，另有流失/休眠；无阶段证据拒绝上移。草稿阶段只 customer.py note，不更新阶段或真实互动。技能不得直接改表格文件；脚本负责客户卡、总表与同步冲突。
+所有已确认进展用 `python3 os/bin/customer.py --unit <业务部代号> update "<客户名>" --set current_stage=<阶段> --evidence "<本次阶段证据>" --set next_action="<具体动作>" --set due_date=<YYYY-MM-DD> --set ball=<us或them> --set risk_blocker="<风险>" --set evidence_locator="<证据位置>"`；真实互动用 customer.py log 并记录 last_meaningful_touch。开发登记用 registry.py update。阶段＝线索→询盘→已报价→样品→谈判→成交→复购，另有流失/休眠；无阶段证据拒绝上移。草稿阶段只 customer.py note，不更新阶段或真实互动。技能不得直接改表格文件；脚本负责客户卡、总表与同步冲突。

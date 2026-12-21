@@ -37,13 +37,34 @@ def safe_rel(rel):
     if not rel or p.is_absolute() or '..' in p.parts or '\\' in rel or str(p)!=rel: raise ValueError('非法相对路径')
     return rel
 
-def permitted(rel, prices=False):
+def permitted(rel, prices=False, unit='trade', purpose='inquiry', recipient='muse'):
     safe_rel(rel)
-    if any(part.startswith('.') or part=='__pycache__' for part in PurePosixPath(rel).parts): return False
-    if rel.startswith(('os/muse/export/','os/grok/export/')) or rel.endswith(('.new','.pyc')): return False
-    if rel=='trade/company-profile/price-tiers.md': return prices
-    if SENSITIVE.search(rel): return False
-    return rel in EXACT or any(rel.startswith(prefix) for prefix in ALLOWED)
+    export_identity(unit, purpose, recipient)
+    current = unit_rel(unit, root=ROOT)
+    path = (ROOT / rel).resolve()
+    registered = price_paths(root=ROOT)
+    if path in all_price_paths():
+        return bool(prices and purpose == 'quote' and path == registered[unit].resolve())
+    if any(part.startswith('.') or part == '__pycache__' for part in PurePosixPath(rel).parts): return False
+    if rel == (pack_path(unit, purpose, recipient) / 'approved-prices.md').relative_to(ROOT).as_posix():
+        return bool(prices and purpose == 'quote')
+    if rel.endswith(('.new', '.pyc')) or SENSITIVE.search(rel): return False
+    if rel.startswith(('os/muse/export/', 'os/grok/export/', 'os/muse/zero-install/', 'os/muse/kbpack-旧文件/')): return False
+    if purpose == 'quote':
+        return (rel in {current + '/company-profile/' + name for name in
+                       ('company-basics.md', 'product-master.md', 'caliber-table.md', 'cert-master-table.md')}
+                or rel.startswith(pack_path(unit, purpose, recipient).relative_to(ROOT).as_posix() + '/'))
+    if rel.startswith(('os/muse/kbpack/', 'os/muse/packs/')):
+        return rel.startswith(pack_path(unit, purpose, recipient).relative_to(ROOT).as_posix() + '/')
+    if rel.startswith('os/memory/feedback/'):
+        return path in {p.resolve() for p in scope_feedback(unit)}
+    if rel.startswith('trade/knowledge/'):
+        return True
+    if rel.startswith(('trade/', 'units/')):
+        return rel in (current + '/流程卡.md', current + '/我的系统配置.md') or rel.startswith((current + '/company-profile/', current + '/knowledge/'))
+    if rel == 'os/state/主表.md' and unit != 'trade': return False
+    if rel == (unit_state_dir(unit, root=ROOT) / '主表.md').relative_to(ROOT).as_posix(): return True
+    return rel in EXACT or any(rel.startswith(prefix) for prefix in ALLOWED if not prefix.startswith('trade/'))
 
 class Remote:
     def __init__(self, channel, location):
@@ -105,38 +126,62 @@ class Remote:
             raise
         return [r['path'] for r in rows if r['type']=='file']
 
-def export_scope(purpose='inquiry', include_prices=False):
+
+def approved_price_bytes(path):
+    from pre_send_check import registered_rows
+    body = path.read_text(encoding='utf-8')
+    rows = list(registered_rows(body))
+    if not rows: raise ValueError('本部价目没有有效已批记录，拒绝导出')
+    headers = [line for line in body.splitlines() if '型号/配置' in line and '批准状态' in line]
+    output = '# 本部有效已批价目\n\n' + '\n'.join(headers[:1] + [str(row) for row, _ in rows]) + '\n'
+    if SECRET.search(output): raise ValueError('已批价目中发现疑似凭证，拒绝导出')
+    return output.encode('utf-8')
+
+def export_scope(purpose='inquiry', include_prices=False, unit='trade', recipient='muse'):
+    identity = export_identity(unit, purpose, recipient)
     if purpose not in ('inquiry', 'quote'): raise ValueError('必须区分询盘 inquiry 与报价 quote 用途')
     if include_prices and purpose != 'quote': raise ValueError('询盘资料范围永不放价目；请另开限定报价范围')
     legacy = str(answers().get('muse_can_read_prices', '否')).lower() in ('是', 'yes', 'true')
     notice = ('旧价目开关未沿用，也未修改配置；价目默认留在本地。'
               '如需单独报价包，请主人确认用途后显式使用 --purpose quote --include-prices。') if legacy and not include_prices else ''
-    return {'purpose': purpose, 'prices': bool(include_prices), 'notice': notice,
-            'manifest': 'quote-mirror.json' if purpose == 'quote' else 'mirror.json'}
+    return {**identity, 'prices': bool(include_prices), 'notice': notice,
+            'manifest': (('quote-mirror.json' if purpose == 'quote' else 'mirror.json') if unit == 'trade' and recipient == 'muse' else 'mirrors/' + recipient + '/' + unit + '/' + purpose + '.json')}
 
 
-def publish(remote, purpose='inquiry', include_prices=False):
-    state=sync_status()
-    if state.get('authority')=='cloud-copy': raise ValueError('工作副本不能发布正本')
-    scope = export_scope(purpose, include_prices)
+def publish(remote, purpose='inquiry', include_prices=False, unit='trade', recipient='muse'):
+    state=sync_status(unit, purpose, recipient)
+    if read_json(STATE / 'SYNC-STATUS.json').get('authority')=='cloud-copy': raise ValueError('工作副本不能发布正本')
+    scope = export_scope(purpose, include_prices, unit, recipient)
     prices = scope['prices']
     from adapt_config import CONFIG, export_config
-    config_body = export_config(ROOT).encode('utf-8')
+    config_body = export_config(ROOT, unit=unit).encode('utf-8')
     files={}
-    quote_files = {'trade/company-profile/' + name for name in (
-        'company-basics.md', 'product-master.md', 'caliber-table.md', 'cert-master-table.md', 'price-tiers.md')}
     for p in sorted(ROOT.rglob('*')):
         rel=p.relative_to(ROOT).as_posix()
-        if purpose == 'quote' and rel not in quote_files: continue
-        if p.is_file() and permitted(rel,prices):
+        if p.is_file() and permitted(rel, prices, unit, purpose, recipient):
             p=inside(p); data=p.read_bytes()
             # 代码和错题本包含检测样例；仅对资料正文扫描凭证，文件名在所有层都过滤。
             if not rel.startswith(('os/bin/','os/muse/errorbook')) and SECRET.search(data.decode('utf-8',errors='replace')): raise ValueError('疑似凭证，拒绝导出：'+rel)
-            if rel == 'trade/我的系统配置.md':
+            if rel == unit_rel(unit, root=ROOT) + '/我的系统配置.md':
                 data = config_body  # 敏感仍阻断；只有结构失效时使用安全占位。
+            if rel == 'os/memory/profile.md' and unit != 'trade':
+                data = shared_profile_text().encode('utf-8')
+            if rel == 'os/muse/errorbook.json':
+                data = json.dumps(scope_book(unit), ensure_ascii=False, indent=2).encode()
+            if p.resolve() == price_paths(root=ROOT)[unit].resolve():
+                data = approved_price_bytes(p)
+            if rel.startswith('os/muse/') and rel.endswith('.md') and not rel.startswith(('os/muse/packs/','os/muse/kbpack/')):
+                data = scoped_rules_text(data.decode('utf-8'),unit,purpose,recipient).encode('utf-8')
             files[rel]=base64.b64encode(data).decode()
+    if prices:
+        price = price_paths(root=ROOT)[unit]
+        if not price.is_file(): raise ValueError('本部登记价目缺失，拒绝报价包')
+        try: price.relative_to(ROOT)
+        except ValueError:
+            rel = unit_rel(unit, root=ROOT) + '/company-profile/price-tiers.md'
+            files[rel] = base64.b64encode(approved_price_bytes(price)).decode()
     moment=now()
-    manifest={'schema':2,'purpose':purpose,'marked_at':moment,'files':files,'hashes':{k:sha(base64.b64decode(v)) for k,v in files.items()},'prices':prices}
+    manifest={'schema':2,'scope':export_identity(unit,purpose,recipient),'purpose':purpose,'marked_at':moment,'files':files,'hashes':{k:sha(base64.b64decode(v)) for k,v in files.items()},'prices':prices}
     encoded=json.dumps(manifest,ensure_ascii=False).encode()
     remote.write(scope['manifest'],encoded)
     if purpose == 'inquiry':
@@ -144,48 +189,55 @@ def publish(remote, purpose='inquiry', include_prices=False):
         if state.get('trial'): state['backup_exported_at']=moment
     else:
         state['quote_export'] = {'marked_at': moment, 'sha256': sha(encoded), 'files': len(files)}
-    write_json(STATE/'SYNC-STATUS.json',state)
-    return {'published':len(files),'purpose':purpose,'prices':prices,'notice':scope['notice'],'manifest':scope['manifest'],'marked_at':moment,'transport':'local-simulation' if remote.local and remote.channel=='github' else remote.channel,'sha256':sha(encoded)}
+    write_json(export_state(unit,purpose,recipient)/'SYNC-STATUS.json',state)
+    return {'unit':unit,'recipient':recipient,'published':len(files),'purpose':purpose,'prices':prices,'notice':scope['notice'],'manifest':scope['manifest'],'marked_at':moment,'transport':'local-simulation' if remote.local and remote.channel=='github' else remote.channel,'sha256':sha(encoded)}
 
-def pull(remote):
-    ledger=read_json(STATE/'muse-pull.json'); results=[]; reexport_hint=None
+def pull(remote, unit='trade', purpose='inquiry', recipient='muse'):
+    export_identity(unit, purpose, recipient)
+    state_dir = export_state(unit, purpose, recipient)
+    ledger=read_json(state_dir/'muse-pull.json'); results=[]; reexport_hint=None
     for rel in remote.items():
         try:
             raw=remote.read(rel); h=sha(raw)
             if ledger.get(rel)==h: continue
-            if rel=='outbox/used-challenges.md':
+            if rel == challenge_ledger_rel(unit,purpose,recipient):
                 import kbpack
                 body=raw.decode('utf-8')
-                synced=kbpack.sync_used_challenges_ledger(body,source=rel)
+                synced=kbpack.sync_used_challenges_ledger(body,source=rel,unit=unit,purpose=purpose,recipient=recipient)
                 if synced.get('reexport_hint'): reexport_hint=synced['reexport_hint']
                 ledger[rel]=h
                 results.append({'file':rel,'status':'synced',**synced})
                 continue
             if not rel.endswith('.md'): raise ValueError('只收 Markdown 文件')
             body=raw.decode('utf-8'); meta=validate_item(body)
+            if meta.get('unit', 'trade') != unit or meta.get('purpose', 'inquiry') != purpose or meta.get('recipient', 'muse') != recipient:
+                raise ValueError('交件业务部、用途或接收方不一致')
             ident=meta['source']+'-'+stamp(); folder=inside('os/inbox/pending/'+ident); folder.mkdir(parents=True)
             payload=folder/'payload.md'; payload.write_bytes(raw)
             if sha(payload.read_bytes())!=h: raise ValueError('收件回读失败')
-            record={'id':ident,'source':meta['source'],'category':meta['category'],'created_at':now(),'time':stamp(),'status':'pending','payload':'payload.md','original_name':Path(rel).name,'sha256':h,'requires_owner_confirmation':meta['category'] in ('规则建议','学习记录','知识卡')}
+            record={'unit':unit,'purpose':purpose,'recipient':recipient,'id':ident,'source':meta['source'],'category':meta['category'],'created_at':now(),'time':stamp(),'status':'pending','payload':'payload.md','original_name':Path(rel).name,'sha256':h,'requires_owner_confirmation':meta['category'] in ('规则建议','学习记录','知识卡')}
             write_json(folder/'meta.json',record)
             ledger[rel]=h; results.append({'file':rel,'status':'pending','id':ident})
             if meta['category']=='心跳':
                 match=re.search(r'```json\s*(.*?)```',body,re.S)
                 if match:
-                    try: write_json(STATE/(meta['source']+'-heartbeat-received.json'),{'received_at':now(),'source_sha256':h,'reported':json_block(body),'verified':False})
+                    try: write_json(state_dir/(meta['source']+'-heartbeat-received.json'),{'received_at':now(),'source_sha256':h,'reported':json_block(body),'verified':False})
                     except ValueError: pass
         except (OSError, ValueError, UnicodeError) as exc:
             record={'file':rel,'status':'rejected','reason':str(exc),'time':now()}
-            append(STATE/'muse-rejections.jsonl',record); results.append(record)
-    write_json(STATE/'muse-pull.json',ledger)
-    out={'results':results,'backlog':backlog()}
+            append(state_dir/'muse-rejections.jsonl',record); results.append(record)
+    write_json(state_dir/'muse-pull.json',ledger)
+    out={'results':results,'backlog':backlog(unit=unit)}
     if reexport_hint: out['reexport_hint']=reexport_hint
     return out
 
-def refresh(remote, purpose='inquiry', include_prices=False, confirm_overwrite=False):
+def refresh(remote, purpose='inquiry', include_prices=False, confirm_overwrite=False, unit='trade', recipient='muse'):
+    state_dir = export_state(unit, purpose, recipient)
     if sync_status().get('authority')!='cloud-copy': raise ValueError('refresh 仅允许 Muse 工作副本；本地正本不接收镜像覆盖')
-    scope = export_scope(purpose, include_prices)
+    scope = export_scope(purpose, include_prices, unit, recipient)
     raw=remote.read(scope['manifest']); mirror=json.loads(raw)
+    if mirror.get('scope', {'unit':'trade','purpose':'inquiry','recipient':'muse'}) != export_identity(unit,purpose,recipient):
+        raise ValueError('镜像业务部、用途或接收方不一致')
     if mirror.get('purpose', 'inquiry') != purpose:
         raise ValueError('镜像用途不一致；不把报价资料混入询盘范围')
     if not isinstance(mirror.get('files'),dict) or not isinstance(mirror.get('hashes'),dict) or set(mirror['files'])!=set(mirror['hashes']): raise ValueError('镜像文件与 hash 清单不一致')
@@ -196,10 +248,10 @@ def refresh(remote, purpose='inquiry', include_prices=False, confirm_overwrite=F
         raise ValueError('镜像含价目；须主人明确选择独立报价用途和价目范围，旧开关不沿用')
     values={}
     for rel,value in mirror['files'].items():
-        if not permitted(rel,own_prices): raise ValueError('镜像越界：'+rel)
+        if not permitted(rel,own_prices,unit,purpose,recipient): raise ValueError('镜像越界：'+rel)
         data=base64.b64decode(value,validate=True)
         if sha(data)!=mirror['hashes'].get(rel): raise ValueError('镜像 hash 不符')
-        if rel == 'trade/我的系统配置.md':
+        if rel == unit_rel(unit, root=ROOT) + '/我的系统配置.md':
             from adapt_config import parse_config, INVALID_CONFIG
             body = data.decode('utf-8')
             if body != INVALID_CONFIG:
@@ -207,11 +259,30 @@ def refresh(remote, purpose='inquiry', include_prices=False, confirm_overwrite=F
         values[inside(rel)]=data
     if purpose == 'quote':
         raise ValueError('报价包只供单独限定资料范围读取；禁止 refresh 到询盘工作副本，请另行使用 quote-mirror.json')
-    old=read_json(STATE/'muse-mirror-files.json').get('files',{})
+    if (ROOT/'os/config/units.json').exists() or (unit,purpose,recipient) != ('trade','inquiry','muse'):
+        # 多部工作副本的共享画像/错题本不能被某个部的筛选版覆盖。
+        plan = {'status':'DRY_RUN', 'scope':export_identity(unit,purpose,recipient),
+                'isolated':True, 'files':len(values), 'overwrite':[],
+                'next':'确认后仅新增独立资料快照；不是可运行实例，不改变共享设置、业务正本或开工门新鲜度。'}
+        if not confirm_overwrite: return plan
+        snapshot = inside(state_dir/'mirror'/stamp())
+        snapshot.mkdir(parents=True,exist_ok=False)
+        for original,data in values.items():
+            target=inside(snapshot/original.relative_to(ROOT))
+            target.parent.mkdir(parents=True,exist_ok=True)
+            with target.open('xb') as stream: stream.write(data)
+            if target.read_bytes()!=data: raise ValueError('独立资料快照回读失败')
+        write_json(snapshot/'manifest.json',mirror)
+        write_json(state_dir/'mirror-snapshot.json',{'scope':export_identity(unit,purpose,recipient),
+            'path':snapshot.relative_to(ROOT).as_posix(),'sha256':sha(raw),'imported_at':now()})
+        return {'status':'SNAPSHOT_IMPORTED','scope':export_identity(unit,purpose,recipient),
+                'refreshed':len(values),'snapshot':snapshot.relative_to(ROOT).as_posix(),
+                'runtime_ready':False,'next':'独立资料快照已回读；不是可运行实例。多部工具从本地正本运行，不能据快照声称开工门就绪。'}
+    old=read_json(state_dir/'muse-mirror-files.json').get('files',{})
     retired=[]
     for rel,h in old.items():
         if rel not in mirror['files']:
-            if not permitted(rel,True): raise ValueError('历史镜像清单越界')
+            if not (permitted(rel,True,unit,'quote',recipient) or permitted(rel,False,unit,purpose,recipient)): raise ValueError('历史镜像清单越界')
             target=inside(rel)
             if target.is_file() and sha(target.read_bytes())!=h: raise ValueError('撤回项已被工作副本修改，请先处理冲突：'+rel)
             if target.is_file(): retired.append(target)
@@ -222,7 +293,7 @@ def refresh(remote, purpose='inquiry', include_prices=False, confirm_overwrite=F
             'next': '先核对清单；主人明确同意后加 --confirm-overwrite 执行，执行前备份到 os/state/backup/。'}
     if not confirm_overwrite:
         return plan
-    backup=inside(STATE/'backup'/('refresh-'+stamp()))
+    backup=inside(state_dir/'backup'/('refresh-'+stamp()))
     # 全部旧文件先备份并回读，再修改任何入口或流程文件。
     for p in list(changed) + retired:
         if p.exists():
@@ -230,7 +301,7 @@ def refresh(remote, purpose='inquiry', include_prices=False, confirm_overwrite=F
             if b.read_bytes() != p.read_bytes():
                 raise ValueError('刷新备份回读失败：' + str(p.relative_to(ROOT)))
     for rel in ('muse-mirror-files.json', 'SYNC-STATUS.json'):
-        p = inside(STATE / rel)
+        p = inside(state_dir / rel)
         if p.exists():
             b = inside(backup / 'os/state' / rel); b.parent.mkdir(parents=True, exist_ok=True); shutil.copy2(p, b)
     for p in retired:
@@ -239,46 +310,53 @@ def refresh(remote, purpose='inquiry', include_prices=False, confirm_overwrite=F
         p.parent.mkdir(parents=True,exist_ok=True); p.write_bytes(data)
         if p.read_bytes() != data:
             raise ValueError('刷新写后回读失败；原文件备份在 ' + str(backup.relative_to(ROOT)))
-    write_json(STATE/'muse-mirror-files.json',{'files':mirror['hashes'],'time':now()})
-    state=sync_status(); state.update(marked_at=mirror['marked_at'],mirror_sha256=sha(raw),channel=remote.channel,remote=remote.location)
-    write_json(STATE/'SYNC-STATUS.json',state)
+    write_json(state_dir/'muse-mirror-files.json',{'files':mirror['hashes'],'time':now()})
+    state=sync_status(unit,purpose,recipient); state.update(marked_at=mirror['marked_at'],mirror_sha256=sha(raw),channel=remote.channel,remote=remote.location)
+    write_json(state_dir/'SYNC-STATUS.json',state)
     return {'refreshed':len(changed),'backup':backup.relative_to(ROOT).as_posix(),'next':'render 只生成三段候选，交主人决定是否贴；不改已有设置，主人明说帮我贴才先全文回读备份到私密目录并展示，贴后真实回显核对'}
 
-def policy_allows(rel):
+def policy_allows(rel, unit='trade'):
+    unit_dir(unit, root=ROOT)
     safe_rel(rel)
     policy=read_json(ROOT/'os/config/muse-directwrite-policy.json')
     # 规则、技能、主人资料即使误配也不能由设备通道改写。
-    safe_roots=('os/inbox/pending/','trade/outputs/muse-drafts/')
+    safe_roots=(('os/inbox/pending/' if unit == 'trade' else 'os/inbox/pending/' + unit + '-'),unit_rel(unit,root=ROOT)+'/outputs/muse-drafts/')
     return any(rel.startswith(x) for x in safe_roots) and any(rel.startswith(x) for x in policy.get('allowed_prefixes',[]) if x.endswith('/'))
 
-def device_files():
+def device_files(unit='trade'):
+    current = unit_rel(unit, root=ROOT) + '/'
     result={}
     excluded=('os/state/backup/','os/state/muse-directwrite','os/state/muse-review','os/state/muse-incidents')
     for p in ROOT.rglob('*'):
         rel=p.relative_to(ROOT).as_posix()
+        if rel.startswith(('trade/', 'units/')) and not rel.startswith((current, 'trade/knowledge/')): continue
+        if rel.startswith(('os/state/units/', 'os/state/exports/')): continue
+        if unit != 'trade' and rel.startswith('os/inbox/pending/') and not rel.startswith('os/inbox/pending/' + unit + '-'): continue
         if any(x in p.parts for x in ('.git','.claude','.agents','.gemini','__pycache__')) or any(rel.startswith(x) for x in excluded): continue
         if p.is_symlink(): result[rel]={'symlink':str(p.readlink())}
         elif p.is_file(): result[rel]={'sha256':sha(p.read_bytes())}
     return result
 
-def checkpoint():
-    existing=read_json(STATE/'muse-directwrite-session.json')
+def checkpoint(unit='trade', purpose='inquiry', recipient='muse'):
+    state_dir = export_state(unit, purpose, recipient)
+    existing=read_json(state_dir/'muse-directwrite-session.json')
     if existing.get('status')=='open': raise ValueError('已有待复查设备会话，先运行 muse_review.py')
-    sid=stamp(); base=inside(STATE/'backup'/sid); base.mkdir(parents=True)
-    files=device_files()
+    sid=stamp(); base=inside(state_dir/'backup'/sid); base.mkdir(parents=True)
+    files=device_files(unit)
     for rel,info in files.items():
         if 'sha256' in info:
             dst=inside(base/rel); dst.parent.mkdir(parents=True,exist_ok=True); shutil.copy2(inside(rel),dst)
     write_json(base/'manifest.json',files)
-    write_json(STATE/'muse-directwrite-session.json',{'id':sid,'status':'open','time':now(),'manifest_sha256':sha((base/'manifest.json').read_bytes())})
+    write_json(state_dir/'muse-directwrite-session.json',{'scope':export_identity(unit,purpose,recipient),'id':sid,'status':'open','time':now(),'manifest_sha256':sha((base/'manifest.json').read_bytes())})
     return {'session':sid,'baseline_files':len(files)}
 
-def device_write(target, source):
-    session=read_json(STATE/'muse-directwrite-session.json')
+def device_write(target, source, unit='trade', purpose='inquiry', recipient='muse'):
+    state_dir = export_state(unit, purpose, recipient)
+    session=read_json(state_dir/'muse-directwrite-session.json')
     if session.get('status')!='open': raise ValueError('先 checkpoint 建立备份基线')
     safe_rel(target)
-    if not policy_allows(target):
-        append(STATE/'muse-incidents.jsonl',{'time':now(),'path':target,'action':'blocked-before-write','reason':'政策范围外'})
+    if not policy_allows(target,unit):
+        append(state_dir/'muse-incidents.jsonl',{'time':now(),'path':target,'action':'blocked-before-write','reason':'政策范围外'})
         raise ValueError('越界写入已拦截')
     dst=inside(target)
     if dst.exists(): raise ValueError('设备通道只新增，不覆盖；改稿使用新文件名')
@@ -289,7 +367,7 @@ def device_write(target, source):
     actual=sha(dst.read_bytes())
     if actual!=sha(raw): raise ValueError('设备写后回读失败')
     record={'session':session['id'],'time':now(),'path':target,'sha256':actual,'review':'pending'}
-    append(STATE/'muse-directwrite.log',record)
+    append(state_dir/'muse-directwrite.log',record)
     return record
 
 def adopt(source):
@@ -352,24 +430,32 @@ def main():
     sub.add_parser('status'); sub.add_parser('checkpoint')
     a=sub.add_parser('write'); a.add_argument('--target',required=True); a.add_argument('--file',required=True)
     a=sub.add_parser('adopt'); a.add_argument('--source',required=True)
-    a=p.parse_args()
+    for parser in sub.choices.values():
+        parser.add_argument('--unit', default=None)
+        parser.add_argument('--recipient', default='muse')
+        if '--purpose' not in parser._option_string_actions:
+            parser.add_argument('--purpose', choices=['inquiry','quote'], default='inquiry')
+    a=parse_export_args(p, write=lambda a: a.cmd != "status")
+    export_identity(a.unit,a.purpose,a.recipient)
     if a.cmd=='status':
         import kbpack
-        ch_st=kbpack.challenge_status()
-        result={'sync':sync_status(),'backlog':backlog(),'settings':__import__('muse_setup').status()}
+        ch_st=kbpack.challenge_status(unit=a.unit,purpose=a.purpose,recipient=a.recipient)
+        result={'sync':sync_status(a.unit,a.purpose,a.recipient),'backlog':backlog(unit=a.unit),'settings':__import__('muse_setup').status(unit=a.unit,purpose=a.purpose,recipient=a.recipient)}
         if ch_st is not None:
             result['challenges']=ch_st
             if ch_st.get('low'): result['reexport_hint']=ch_st['hint']
-    elif a.cmd=='checkpoint':result=checkpoint()
-    elif a.cmd=='write':result=device_write(a.target,a.file)
-    elif a.cmd=='adopt':result=adopt(a.source)
+    elif a.cmd=='checkpoint':result=checkpoint(a.unit,a.purpose,a.recipient)
+    elif a.cmd=='write':result=device_write(a.target,a.file,a.unit,a.purpose,a.recipient)
+    elif a.cmd=='adopt':
+        if a.unit != 'trade' or a.purpose != 'inquiry' or a.recipient != 'muse': raise ValueError('adopt 是全实例接管，不能限定某部或用途')
+        result=adopt(a.source)
     else:
         state=sync_status(); channel=a.channel or answers().get('muse_channel','none')
         if channel=='none': raise ValueError('Muse 桥未启用；问答 muse_channel 默认 none，配置后再运行')
         location=a.remote or state.get('remote')
         if not location: raise ValueError('首次运行须 --remote 主人私有仓或网盘目录')
         remote=Remote('folder' if channel=='device' else channel,location)
-        result = pull(remote) if a.cmd == 'pull' else refresh(remote, a.purpose, a.include_prices, a.confirm_overwrite) if a.cmd == 'refresh' else publish(remote, a.purpose, a.include_prices)
+        result = pull(remote, a.unit, a.purpose, a.recipient) if a.cmd == 'pull' else refresh(remote, a.purpose, a.include_prices, a.confirm_overwrite, a.unit, a.recipient) if a.cmd == 'refresh' else publish(remote, a.purpose, a.include_prices, a.unit, a.recipient)
     print(json.dumps(result,ensure_ascii=False,indent=2))
     return 1 if any(x.get('status')=='rejected' for x in result.get('results',[])) else 0
 

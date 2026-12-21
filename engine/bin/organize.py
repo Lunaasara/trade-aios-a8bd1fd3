@@ -8,7 +8,8 @@ import datetime as dt
 import json
 import shutil
 from pathlib import Path
-from customer import ChineseParser
+from customer import ChineseParser, parse_unit_args
+from trade_common import unit_dir, unit_rel
 from trade_common import ROOT, read_document, stamp, digest, inside, unique, copy_new, save_json, main_guard
 
 DESTINATIONS = {'客户': 'trade/clients/原始资料', '产品': 'trade/company-profile/产品资料',
@@ -21,7 +22,11 @@ WORDS = {'客户': ('客户', 'buyer', 'customer', 'contact'), '产品': ('产�
 FIELDS = ['source', 'category', 'destination', 'reason', 'sha256', 'confirmed']
 
 
-def scan(folder):
+def destinations(unit='trade'):
+    prefix = unit_rel(unit, ROOT)
+    return {key: prefix + '/' + value.split('/', 1)[1] for key, value in DESTINATIONS.items()}
+
+def scan(folder, unit='trade'):
     folder = Path(folder).expanduser().resolve()
     if not folder.is_dir():
         raise ValueError('旧文件夹不存在')
@@ -38,9 +43,9 @@ def scan(folder):
         text = (str(p.relative_to(folder)) + '\n' + head).casefold()
         scores = {k: sum(text.count(w) for w in words) for k, words in WORDS.items()}
         cat = max(scores, key=scores.get) if max(scores.values()) else '待定'
-        rows.append(dict(source=str(p), category=cat, destination=DESTINATIONS[cat] + '/' + p.name,
+        rows.append(dict(source=str(p), category=cat, destination=destinations(unit)[cat] + '/' + p.name,
                          reason='文件名与提取文本前30行关键词推测，待主人确认' + ('；' + warning if warning else ''), sha256=digest(p), confirmed='no'))
-    out = inside('trade/原始资料/_归位建议-' + stamp() + '.csv', ROOT / 'trade')
+    out = inside(unit_rel(unit, ROOT) + '/原始资料/_归位建议-' + stamp() + '.csv', unit_dir(unit, ROOT))
     out.parent.mkdir(parents=True, exist_ok=True)
     with out.open('x', newline='', encoding='utf-8-sig') as f:
         w = csv.DictWriter(f, fieldnames=FIELDS); w.writeheader(); w.writerows(rows)
@@ -48,7 +53,7 @@ def scan(folder):
     return out
 
 
-def apply(csvfile, move=False, local_only=False):
+def apply(csvfile, move=False, local_only=False, unit='trade'):
     from adapt_config import scan_path
     if '_待确认隔离' in Path(csvfile).resolve().parts:
         raise ValueError('隔离区清单不得直接归位，请先移出经确认的干净批次')
@@ -66,12 +71,12 @@ def apply(csvfile, move=False, local_only=False):
             raise ValueError('源文件不存在或经过链接：' + str(source))
         if row['category'] not in DESTINATIONS or digest(source) != row['sha256']:
             raise ValueError('分类无效或扫描后源文件改变，请重新扫描：' + str(source))
-        dest = inside(row['destination'], ROOT / 'trade')
+        dest = inside(row['destination'], unit_dir(unit, ROOT))
         if '_待确认隔离' in dest.parts:
             raise ValueError('归位目标不得为隔离区')
         restricted = row['category'] in ('报价', '单证')
         if restricted:
-            base = (ROOT / DESTINATIONS[row['category']]).resolve()
+            base = (ROOT / destinations(unit)[row['category']]).resolve()
             if not local_only or base not in dest.parents:
                 raise ValueError('报价/单证仅可在主人确认后加 --local-only 写入指定本地专用目录')
         elif scan_path(source):
@@ -79,8 +84,8 @@ def apply(csvfile, move=False, local_only=False):
         if source.resolve() == dest or source.resolve() in seen:
             raise ValueError('重复源或源目标相同')
         seen.add(source.resolve()); plans.append((source, dest, row['sha256'], restricted))
-    log = inside('trade/原始资料/_归位日志-' + stamp() + '.json', ROOT / 'trade')
-    record = {'version': 1, 'mode': 'move' if move else 'copy', 'created': stamp(), 'entries': []}
+    log = inside(unit_rel(unit, ROOT) + '/原始资料/_归位日志-' + stamp() + '.json', unit_dir(unit, ROOT))
+    record = {'version': 1, 'unit': unit, 'mode': 'move' if move else 'copy', 'created': stamp(), 'entries': []}
     save_json(log, record)
     for src, dest, sha, restricted in plans:
         # Journal intent before any mutation; recover a partial operation with undo.
@@ -94,7 +99,7 @@ def apply(csvfile, move=False, local_only=False):
         entry['destination'] = str(dst); entry['status'] = 'copied'; save_json(log, record)
         if move:
             # Only remove source via a move after verified copy; no user file is deleted.
-            hold = unique(inside('trade/原始资料/_移动保全/' + log.stem + '/' + src.name, ROOT / 'trade'))
+            hold = unique(inside(unit_rel(unit, ROOT) + '/原始资料/_移动保全/' + log.stem + '/' + src.name, unit_dir(unit, ROOT)))
             hold.parent.mkdir(parents=True, exist_ok=True)
             entry['hold'] = str(hold); save_json(log, record)
             shutil.move(str(src), str(hold))
@@ -103,13 +108,14 @@ def apply(csvfile, move=False, local_only=False):
     return log
 
 
-def undo(logfile):
-    log = inside(logfile, ROOT / 'trade/原始资料')
+def undo(logfile, unit='trade'):
+    log = inside(logfile, unit_dir(unit, ROOT) / '原始资料')
     data = json.loads(log.read_text(encoding='utf-8'))
+    if data.get('unit', 'trade') != unit: raise ValueError('归位日志属于其他业务部')
     for e in reversed(data['entries']):
         if e.get('status') == 'undone':
             continue
-        dst = inside(e['destination'], ROOT / 'trade')
+        dst = inside(e['destination'], unit_dir(unit, ROOT))
         if dst.exists():
             if digest(dst) != e['sha256']:
                 raise ValueError('归位后目标被修改，拒绝撤销：' + str(dst))
@@ -121,11 +127,11 @@ def undo(logfile):
                 shutil.move(str(dst), str(src))
                 e['restored'] = str(src)
             else:
-                archive = unique(inside('trade/原始资料/_撤销/' + log.stem + '/' + dst.name, ROOT / 'trade'))
+                archive = unique(inside(unit_rel(unit, ROOT) + '/原始资料/_撤销/' + log.stem + '/' + dst.name, unit_dir(unit, ROOT)))
                 archive.parent.mkdir(parents=True, exist_ok=True)
                 shutil.move(str(dst), str(archive)); e['archive'] = str(archive)
         if data['mode'] == 'move' and not Path(e['source']).exists() and e.get('hold'):
-            hold = inside(e['hold'], ROOT / 'trade/原始资料/_移动保全')
+            hold = inside(e['hold'], unit_dir(unit, ROOT) / '原始资料/_移动保全')
             if hold.exists() and digest(hold) == e['sha256']:
                 copy_new(hold, Path(e['source']))
         e['status'] = 'undone'; save_json(log, data)
@@ -137,9 +143,10 @@ def main():
     sub.add_parser('scan').add_argument('folder')
     a = sub.add_parser('apply'); a.add_argument('csv'); a.add_argument('--move', action='store_true'); a.add_argument('--local-only', action='store_true', help='主人已确认报价/单证只在本地保留')
     sub.add_parser('undo').add_argument('log')
-    a = p.parse_args()
-    if a.cmd == 'scan': scan(a.folder)
-    elif a.cmd == 'apply': apply(a.csv, a.move, a.local_only)
-    else: undo(a.log)
+    a = parse_unit_args(p)
+    unit = a.unit
+    if a.cmd == 'scan': scan(a.folder, unit=unit)
+    elif a.cmd == 'apply': apply(a.csv, a.move, a.local_only, unit=unit)
+    else: undo(a.log, unit=unit)
 
 if __name__ == '__main__': sys.exit(main_guard(main))

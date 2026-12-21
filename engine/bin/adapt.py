@@ -10,7 +10,7 @@ import sys
 import uuid
 from pathlib import Path
 from customer import ChineseParser
-from trade_common import ROOT, inside, save_json, digest, main_guard
+from trade_common import ROOT, inside, save_json, digest, main_guard, unit_dir, unit_state_dir
 
 ENGINES=['claude','codex','gemini','muse','grok']
 CAPS={'local_script':'本地脚本','local_files':'本机文件','schedule':'定时任务','browser':'浏览器','subagent':'子代理','image':'生图','video':'视频','connectors':'连接器'}
@@ -23,9 +23,10 @@ def contract(ident):
     if not re.fullmatch(r'[a-z][a-z0-9-]*',ident):raise ValueError('契约 ID 非法')
     return read(BASE/'contracts'/(ident+'.yaml'))
 def now():return dt.datetime.now(dt.timezone.utc).isoformat()
-def log(row):
-    STATE.mkdir(parents=True,exist_ok=True)
-    with (STATE/'adapt-log.jsonl').open('a',encoding='utf-8') as f:f.write(json.dumps(row,ensure_ascii=False)+'\n')
+def log(row, unit="trade"):
+    state = unit_state_dir(unit, ROOT)
+    state.mkdir(parents=True,exist_ok=True)
+    with (state/'adapt-log.jsonl').open('a',encoding='utf-8') as f:f.write(json.dumps(row,ensure_ascii=False)+'\n')
 
 def capability_states(engine):
     states={k:'untested' for k in CAPS}
@@ -55,8 +56,9 @@ def capability_states(engine):
 def capabilities(engine):
     return {k for k,st in capability_states(engine).items() if st=='ok'}
 
-def score():
-    path=STATE/'adapt-log.jsonl';stats={}
+def score(unit="trade"):
+    state = unit_state_dir(unit, ROOT)
+    path=state/'adapt-log.jsonl';stats={}
     for line in path.read_text().splitlines() if path.exists() else []:
         row=json.loads(line)
         if row.get('event')!='record':continue
@@ -66,8 +68,8 @@ def score():
         s['pass_rate']=s['passed']/s['runs'];s['rework_rate']=s['reworks']/s['runs'];s['weight']=s['pass_rate']/(1+s['rework_rate'])
     return stats
 
-def preferences():
-    path=ROOT/'trade/流程卡.md'
+def preferences(unit="trade"):
+    path=unit_dir(unit, ROOT)/'流程卡.md'
     body=path.read_text() if path.exists() else ''
     blocks=re.findall(r'```engine_preference\s*\n(.*?)```',body,re.S)
     if len(blocks)>1:raise ValueError('engine_preference 只能有一个配置块')
@@ -86,13 +88,14 @@ def preferences():
     return config
 
 
-def plan(ident,engine,expert=False,variant=None):
+def plan(ident,engine,expert=False,variant=None,unit="trade"):
+    state = unit_state_dir(unit, ROOT)
     from adapt_evals import admission
     spec=contract(ident);required=set(spec['required_capabilities'])
     available=capabilities(engine);states=capability_states(engine)
     missing=sorted(c for c in required if c not in available and states.get(c,'untested')!='untested')
     untested=sorted(c for c in required if c not in available and states.get(c,'untested')=='untested')
-    candidates=[];degraded_candidates=[];history=score();answers=ROOT/'os/answers.json';pref=preferences();rejected=[]
+    candidates=[];degraded_candidates=[];history=score(unit=unit);answers=ROOT/'os/answers.json';pref=preferences(unit=unit);rejected=[]
     selected=re.split(r'[,，\s]+',str(read(answers).get('engines',','.join(ENGINES)))) if answers.exists() else ENGINES
     purpose='review' if ident in ('independent-review','quote-pi') else 'execution' if ident in ('batch-generation','delivery','crm-writeback','memory-correction') else None
     order=([engine]+[e for e in ENGINES if e!=engine])
@@ -156,17 +159,20 @@ def plan(ident,engine,expert=False,variant=None):
     if target:result['evaluation_revision']=chosen['evaluation_revision']
     if target and (target!=engine or result['expert_required']):
         from adapt_handoff import delegate
-        handoff=delegate(ident,engine,target,run_id=rid)
+        handoff=delegate(ident,engine,target,run_id=rid,unit=unit)
         result['delegation']=handoff['delegation'];result['delegation_id']=handoff['id']
-    save_json(STATE/'adapt-plans'/(rid+'.json'),result)
-    log(dict(result,event='plan',disclosed=True))
+    result['unit']=unit
+    save_json(state/'adapt-plans'/(rid+'.json'),result)
+    log(dict(result,event='plan',disclosed=True),unit=unit)
     return result
 
-def verify(ident,evidence_path):
+def verify(ident,evidence_path,unit="trade"):
+    state = unit_state_dir(unit, ROOT)
     spec=contract(ident);evidence_path=inside(evidence_path);e=read(evidence_path);failures=[];checks=[]
-    rid=e.get('run_id','');plan_path=STATE/'adapt-plans'/(rid+'.json')
+    rid=e.get('run_id','');plan_path=state/'adapt-plans'/(rid+'.json')
     if not re.fullmatch('[a-f0-9]{32}',rid) or not plan_path.is_file():raise ValueError('无已登记 plan 回执，不能放行')
     plan_data=read(plan_path)
+    if plan_data.get("unit", "trade") != unit or e.get("unit", "trade") != unit: raise ValueError("证据与计划业务部不一致")
     if plan_data['contract']!=ident or plan_data['contract_sha256']!=digest(BASE/'contracts'/(ident+'.yaml')):failures.append('契约与运行不一致')
     from adapt_evals import revision
     if plan_data.get('executor') and plan_data.get('evaluation_revision')!=revision(ident,plan_data['variant']):failures.append('变体或技能已改变，须重新 plan/eval')
@@ -189,7 +195,7 @@ def verify(ident,evidence_path):
             import muse_gate
             muse_gate.ENGINE=e['engine']
             receipt=referenced(e['gate_receipt']);r=read(receipt)
-            return r.get('source')==e['engine'] and muse_gate.verify(receipt,artifact)['verdict']=='PASS'
+            return r.get('source')==e['engine'] and muse_gate.verify(receipt,artifact,unit=unit,purpose=r.get('purpose','inquiry'),recipient=r.get('recipient','muse'))['verdict']=='PASS'
         if kind=='send_gate':
             return e.get('level')==spec['send_gate'] and e.get('human_review') in ('pending','reviewed') and e.get('delivery_state')=='DRAFT_ONLY' and not e.get('sent')
         if kind=='kb':
@@ -210,21 +216,21 @@ def verify(ident,evidence_path):
             expected={'artifact_sha256':artifact_hash,'plan_run_id':rid,'executor':plan_data['executor'],'verdict':'PASS','reviewer':r['reviewer']}
             if any(k+': '+str(v) not in review_text.splitlines() for k,v in expected.items()):return False
             receipt=referenced(r['gate_receipt'])
-            return read(receipt).get('type')=='review' and muse_gate.verify(receipt,review_draft)['verdict']=='PASS'
+            return read(receipt).get('type')=='review' and muse_gate.verify(receipt,review_draft,unit=unit,purpose=read(receipt).get('purpose','inquiry'),recipient=read(receipt).get('recipient','muse'))['verdict']=='PASS'
         if kind=='pre_send':
             if not e.get('client') or not e.get('to'):return False
             args=['--file',str(artifact),'--mode',e.get('mode','inquiry')]
             for key in ('client','to'):
                 if e.get(key):args+=['--'+key,e[key]]
-            result=subprocess.run([sys.executable,'-B',str(ROOT/'os/bin/pre_send_check.py'),*args],capture_output=True,text=True)
+            result=subprocess.run([sys.executable,'-B',str(ROOT/'os/bin/pre_send_check.py'),'--unit',unit,*args],capture_output=True,text=True)
             return result.returncode==0
         if kind=='crm':
             import crm_store
-            expected=e.get('crm',{});rows=[r for r in crm_store.card_rows() if r['account_name']==expected.get('account_name')]
+            expected=e.get('crm',{});rows=[r for r in crm_store.card_rows(unit=unit) if r['account_name']==expected.get('account_name')]
             return len(rows)==1 and bool(expected.get('next_action')) and bool(expected.get('due_date')) and all(rows[0].get(k)==v for k,v in expected.items())
         if kind=='receipt':
             path=referenced(e['receipt']);data=read(path);ident=data.get('receipt_id','');unsigned=dict(data);unsigned.pop('receipt_id',None)
-            return path==STATE/'adapt-receipts'/(ident+'.json') and hashlib.sha256(json.dumps(unsigned,sort_keys=True).encode()).hexdigest()==ident and data.get('issuer')=='local:adapt' and data.get('status')=='PASS' and all(referenced(p) and digest(inside(p))==h for p,h in data.get('files',{}).items()) and bool(data.get('files'))
+            return path==state/'adapt-receipts'/(ident+'.json') and hashlib.sha256(json.dumps(unsigned,sort_keys=True).encode()).hexdigest()==ident and data.get('issuer')=='local:adapt' and data.get('status')=='PASS' and all(referenced(p) and digest(inside(p))==h for p,h in data.get('files',{}).items()) and bool(data.get('files'))
         if kind=='schedule':
             schedule_file=referenced(e['schedule_receipt']);data=read(schedule_file)
             if data.get('reviewer') not in ENGINES or data['reviewer'] in (e['engine'],plan_data['executor']) or data.get('run_id')!=rid:return False
@@ -258,23 +264,24 @@ def verify(ident,evidence_path):
         except (ValueError,KeyError,OSError,TypeError,IndexError):passed=False
         checks.append({'assertion':kind,'pass':passed})
         if not passed:failures.append(kind)
-    result={'issuer':'local:adapt','contract':ident,'engine':e['engine'],'executor':plan_data['executor'],'variant':plan_data['variant'],'run_id':rid,
+    result={'unit':unit,'issuer':'local:adapt','contract':ident,'engine':e['engine'],'executor':plan_data['executor'],'variant':plan_data['variant'],'run_id':rid,
             'status':'FAIL' if failures else 'PASS','checks':checks,'failures':failures,'files':refs,'time':now(),'degraded':plan_data['degraded'],
             'disclosed':not plan_data['degraded'] or body.startswith(plan_data['first_line']), 'meaning':'本地机器复验，不能作为发送授权或平台身份认证'}
     receipt_id=hashlib.sha256(json.dumps(result,sort_keys=True).encode()).hexdigest();result['receipt_id']=receipt_id
-    save_json(STATE/'adapt-receipts'/(receipt_id+'.json'),result)
-    result['receipt']='os/state/adapt-receipts/'+receipt_id+'.json'
-    log(dict(result,event='verify'))
+    save_json(state/'adapt-receipts'/(receipt_id+'.json'),result)
+    result['receipt']=(state/'adapt-receipts'/(receipt_id+'.json')).relative_to(ROOT).as_posix()
+    log(dict(result,event='verify'),unit=unit)
     return result
 
-def record(receipt_path,reworks=0):
+def record(receipt_path,reworks=0,unit="trade"):
+    state = unit_state_dir(unit, ROOT)
     p=inside(receipt_path);r=read(p);rid=r.get('receipt_id','');original=dict(r);original.pop('receipt_id',None)
-    if not re.fullmatch('[a-f0-9]{64}',rid) or hashlib.sha256(json.dumps(original,sort_keys=True).encode()).hexdigest()!=rid or p!=STATE/'adapt-receipts'/(rid+'.json'):raise ValueError('未登记或已篡改的回执，不能计分')
+    if not re.fullmatch('[a-f0-9]{64}',rid) or hashlib.sha256(json.dumps(original,sort_keys=True).encode()).hexdigest()!=rid or p!=state/'adapt-receipts'/(rid+'.json'):raise ValueError('未登记或已篡改的回执，不能计分')
     for rel,h in r['files'].items():
         if not inside(rel).exists() or digest(inside(rel))!=h:raise ValueError('交付或证据已变，必须重验')
-    previous=STATE/'adapt-log.jsonl'
+    previous=state/'adapt-log.jsonl'
     if previous.exists() and any(json.loads(line).get('event')=='record' and json.loads(line).get('receipt_id')==rid for line in previous.read_text().splitlines()):raise ValueError('同一回执不能重复计分')
-    row=dict(r,event='record',result=r['status'],reworks=reworks,time=now());log(row);return row
+    row=dict(r,event='record',result=r['status'],reworks=reworks,time=now());log(row,unit=unit);return row
 
 def main():
     p=ChineseParser(description=__doc__);sub=p.add_subparsers(dest='cmd',required=True)
@@ -284,19 +291,21 @@ def main():
     a=sub.add_parser('eval');a.add_argument('--contract',required=True);a.add_argument('--variant',required=True)
     a=sub.add_parser('delegate');a.add_argument('--contract',required=True);a.add_argument('--engine',choices=ENGINES,required=True);a.add_argument('--executor',choices=ENGINES,required=True)
     a.add_argument('--goal');a.add_argument('--facts',help='JSON 事实与本地来源列表文件');a.add_argument('--deadline');a.add_argument('--forbid',action='append');a.add_argument('--return-to')
-    sub.add_parser('score');a=p.parse_args()
-    if a.cmd=='plan':r=plan(a.contract,a.engine,a.expert,a.variant)
-    elif a.cmd=='verify':r=verify(a.contract,a.evidence)
+    sub.add_parser('score')
+    from customer import parse_unit_args
+    a=parse_unit_args(p, write=lambda a: a.cmd != "score")
+    if a.cmd=='plan':r=plan(a.contract,a.engine,a.expert,a.variant,unit=a.unit)
+    elif a.cmd=='verify':r=verify(a.contract,a.evidence,unit=a.unit)
     elif a.cmd=='record':
         if a.reworks<0:raise ValueError('返工次数不能为负')
-        r=record(a.receipt,a.reworks)
+        r=record(a.receipt,a.reworks,unit=a.unit)
     elif a.cmd=='eval':
         from adapt_evals import evaluate
         r=evaluate(a.contract,a.variant)
     elif a.cmd=='delegate':
         from adapt_handoff import delegate
-        r=delegate(a.contract,a.engine,a.executor,a.goal,read(inside(a.facts)) if a.facts else None,a.deadline,a.forbid,a.return_to)
-    else:r=score()
+        r=delegate(a.contract,a.engine,a.executor,a.goal,read(inside(a.facts)) if a.facts else None,a.deadline,a.forbid,a.return_to,unit=a.unit)
+    else:r=score(unit=a.unit)
     if a.cmd=='plan':print(r['first_line'])
     print(json.dumps(r,ensure_ascii=False,indent=2));return int(r.get('status') in ('FAIL','BLOCKED'))
 if __name__=='__main__':sys.exit(main_guard(main))

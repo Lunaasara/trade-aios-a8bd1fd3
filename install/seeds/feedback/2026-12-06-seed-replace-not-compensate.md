@@ -3,6 +3,7 @@ reader: 两者
 date: 2026-12-06
 tag: 售后
 status: seed
+scope: global
 ---
 # 纠正卡（种子） · 建议更换不等于免费赔偿
 - 场景：技术判断需要更换部件或整件

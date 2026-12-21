@@ -3,6 +3,7 @@ reader: 两者
 date: 2026-12-06
 tag: 客户沟通
 status: seed
+scope: global
 ---
 # 纠正卡（种子） · 正文要简短，但必要条件不能删
 - 场景：压缩、翻译或润色客户回复时

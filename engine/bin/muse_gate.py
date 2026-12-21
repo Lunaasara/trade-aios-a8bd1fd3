@@ -15,14 +15,14 @@ import kbpack
 ENGINE = 'muse'
 
 
-def setup_status():
+def setup_status(unit='trade', purpose='inquiry', recipient='muse'):
     if ENGINE not in ('muse', 'grok'):
         out = {'status': 'READY', 'hint': '本地脚本能力仍须实测'}
     else:
         engine_setup.configure(ENGINE)
-        out = engine_setup.status()
-    if _kbpack_active():
-        ch_st = kbpack.challenge_status()
+        out = engine_setup.status(unit=unit, purpose=purpose, recipient=recipient)
+    if _kbpack_active(unit=unit, purpose=purpose, recipient=recipient):
+        ch_st = kbpack.challenge_status(unit=unit, purpose=purpose, recipient=recipient)
         if ch_st is not None:
             out = dict(out, challenges=ch_st)
             if ch_st.get('low'):
@@ -54,18 +54,18 @@ COURTESY_PATTERNS = (
 )
 
 
-def _kbpack_manifest_path():
-    return kbpack.KBPACK_DIR / 'manifest.json'
+def _kbpack_manifest_path(unit='trade', purpose='inquiry', recipient='muse'):
+    return pack_path(unit=unit, purpose=purpose, recipient=recipient) / 'manifest.json'
 
 
-def _kbpack_active():
-    return _kbpack_manifest_path().is_file()
+def _kbpack_active(unit='trade', purpose='inquiry', recipient='muse'):
+    return _kbpack_manifest_path(unit=unit, purpose=purpose, recipient=recipient).is_file()
 
 
-def _kbpack_state():
-    if not _kbpack_active():
+def _kbpack_state(unit='trade', purpose='inquiry', recipient='muse'):
+    if not _kbpack_active(unit=unit, purpose=purpose, recipient=recipient):
         return None, None
-    return kbpack.load_manifest(), kbpack.status()
+    return kbpack.load_manifest(unit=unit, purpose=purpose, recipient=recipient), kbpack.status(unit=unit, purpose=purpose, recipient=recipient)
 
 
 def _strip_frontmatter(body):
@@ -192,33 +192,34 @@ def _installed_skills():
     }
 
 
-def _sample_read_proofs(manifest, count=3, exclude=()):
-    return kbpack.sample_read_proofs(manifest, pack_dir=kbpack.KBPACK_DIR, count=count, exclude=exclude,
-                                     require_rules=setup_status()["status"] != "READY")
+def _sample_read_proofs(manifest, count=3, exclude=(), unit='trade', purpose='inquiry', recipient='muse'):
+    return kbpack.sample_read_proofs(manifest, pack_dir=pack_path(unit=unit, purpose=purpose, recipient=recipient), count=count, exclude=exclude,
+                                     require_rules=setup_status(unit=unit, purpose=purpose, recipient=recipient)["status"] != "READY", unit=unit, purpose=purpose, recipient=recipient)
 
 
-def _is_expired(sync=None, kb_st=None):
-    sync = sync_status() if sync is None else sync
+def _is_expired(sync=None, kb_st=None, unit='trade', purpose='inquiry', recipient='muse'):
+    sync = sync_status(unit=unit, purpose=purpose, recipient=recipient) if sync is None else sync
     # 镜像缺 marked_at 或超 26 小时即视为过期；知识库包只按内容漂移判断，不按时间过期。
     return not sync.get('fresh')
 
 
-def context():
-    sync = sync_status()
-    if _kbpack_active():
-        kb_st = kbpack.status()
+def context(unit='trade', purpose='inquiry', recipient='muse'):
+    sync = sync_status(unit=unit, purpose=purpose, recipient=recipient)
+    if _kbpack_active(unit=unit, purpose=purpose, recipient=recipient):
+        kb_st = kbpack.status(unit=unit, purpose=purpose, recipient=recipient)
         if not isinstance(kb_st, dict) or not kb_st.get('status'):
             kb_st = {'status': 'DRIFT', 'reasons': ['知识库包状态为空']}
     else:
         kb_st = None
-    expired = _is_expired(sync, kb_st)
+    expired = _is_expired(sync, kb_st, unit=unit, purpose=purpose, recipient=recipient)
     return {
-        'setup': setup_status()['status'],
+        'scope': export_identity(unit, purpose, recipient),
+        'setup': setup_status(unit=unit, purpose=purpose, recipient=recipient)['status'],
         'fresh': bool(sync['fresh']),
         'expired': expired,
         'kbpack': kb_st,
-        'backlog': backlog()['blocked'],
-        'main': text(ROOT / 'os/state/主表.md'),
+        'backlog': backlog(unit=unit)['blocked'],
+        'main': text(unit_state_dir(unit, root=ROOT) / '主表.md'),
     }
 
 
@@ -475,8 +476,8 @@ def _e01_triggered(prose_body):
     return False
 
 
-def _match_noscript_challenge(b_code, kb_manifest):
-    cpath = BASE / 'challenges.json'
+def _match_noscript_challenge(b_code, kb_manifest, unit='trade', purpose='inquiry', recipient='muse'):
+    cpath = (export_state(unit=unit, purpose=purpose, recipient=recipient) / 'muse-gate') / 'challenges.json'
     if not cpath.is_file() or cpath.is_symlink():
         return None, None, 'CHALLENGE_MISSING:缺少本地预生成抽查题（请先运行 kbpack.py export 导出 challenges.json）'
     try:
@@ -488,7 +489,7 @@ def _match_noscript_challenge(b_code, kb_manifest):
     for item in cdata.get('challenges', []):
         if item.get('code') == b_code:
             if item.get('used'):
-                max_used = kbpack.max_used_challenge_seq(cdata)
+                max_used = kbpack.max_used_challenge_seq(cdata, unit=unit, purpose=purpose, recipient=recipient)
                 unused = sorted(
                     ((kbpack.challenge_seq(it, idx) or 0, it)
                      for idx, it in enumerate(cdata.get('challenges', []), 1)
@@ -515,8 +516,8 @@ def _match_noscript_challenge(b_code, kb_manifest):
     return None, cdata, 'CHALLENGE_INVALID:抽查题码无效或非当前包预生成抽查题（禁止复用固定 NO_CODE/锚点）'
 
 
-def _consume_noscript_challenge(code, receipt_id, draft_sha, used_skill_sentences=None):
-    cpath = BASE / 'challenges.json'
+def _consume_noscript_challenge(code, receipt_id, draft_sha, used_skill_sentences=None, unit='trade', purpose='inquiry', recipient='muse'):
+    cpath = (export_state(unit=unit, purpose=purpose, recipient=recipient) / 'muse-gate') / 'challenges.json'
     if not cpath.is_file() or cpath.is_symlink():
         return
     data = read_json(cpath)
@@ -540,7 +541,7 @@ def _consume_noscript_challenge(code, receipt_id, draft_sha, used_skill_sentence
         write_json(cpath, data)
 
 
-def _verify_boot_frame(boot_line, rid, run, kb_manifest, kb_st, kind='', prose_body='', allow_noscript=False, recomputed_skills=None, used_skill_sentences=None):
+def _verify_boot_frame(boot_line, rid, run, kb_manifest, kb_st, kind='', prose_body='', allow_noscript=False, recomputed_skills=None, used_skill_sentences=None, unit='trade', purpose='inquiry', recipient='muse'):
     failures = []
     boot_skills = {}
 
@@ -550,7 +551,7 @@ def _verify_boot_frame(boot_line, rid, run, kb_manifest, kb_st, kind='', prose_b
 
     if kind in STRICT_KBPACK_TYPES and not kb_manifest:
         fail('KBPACK_MANIFEST_MISSING:缺少知识库包 manifest.json')
-    if (kb_manifest or _kbpack_active() or kb_st is not None) and (not isinstance(kb_st, dict) or kb_st.get('status') != 'READY'):
+    if (kb_manifest or _kbpack_active(unit=unit, purpose=purpose, recipient=recipient) or kb_st is not None) and (not isinstance(kb_st, dict) or kb_st.get('status') != 'READY'):
         fail('KBPACK_DRIFT:当前知识库包已漂移或损坏')
 
     parsed, parse_errs = _parse_boot_line(boot_line)
@@ -576,7 +577,7 @@ def _verify_boot_frame(boot_line, rid, run, kb_manifest, kb_st, kind='', prose_b
         if not kb_manifest:
             fail('KBPACK_MANIFEST_MISSING:缺少知识库包 manifest.json')
         else:
-            matched_challenge, challenge_data, c_err = _match_noscript_challenge(b_code, kb_manifest)
+            matched_challenge, challenge_data, c_err = _match_noscript_challenge(b_code, kb_manifest, unit=unit, purpose=purpose, recipient=recipient)
             if c_err:
                 fail(c_err)
     elif b_rid != rid:
@@ -635,7 +636,7 @@ def _verify_boot_frame(boot_line, rid, run, kb_manifest, kb_st, kind='', prose_b
                         fail('READ_PROOF_MISMATCH:锚点段落不足8字:' + anchor)
                         continue
                     fname = ainfo['file']
-                    p = kbpack.KBPACK_DIR / fname
+                    p = pack_path(unit=unit, purpose=purpose, recipient=recipient) / fname
                     if not p.is_file() or p.is_symlink():
                         fail('READ_PROOF_MISMATCH:读证文件缺失:' + fname)
                         continue
@@ -937,12 +938,17 @@ E02_WRITING_DATE_PREFIX_RE = re.compile(
 )
 
 
-def _is_e02_source_allowed(norm_rel, source, draft_resolved=None):
+def _is_e02_source_allowed(norm_rel, source, draft_resolved=None, unit='trade', purpose='inquiry', recipient='muse'):
     if draft_resolved is not None and source == draft_resolved:
         return False
     if norm_rel.startswith(E02_EXCLUDED_PREFIXES):
         return False
-    return norm_rel in E02_ALLOWED_EXACT or norm_rel.startswith(E02_ALLOWED_PREFIXES)
+    identity = export_identity(unit, purpose, recipient)
+    registered = price_paths(root=ROOT)
+    if source.resolve() in all_price_paths():
+        return purpose == 'quote' and source.resolve() == registered[unit].resolve()
+    current = unit_rel(unit, root=ROOT)
+    return norm_rel == current + '/流程卡.md' or norm_rel.startswith((current + '/company-profile/', current + '/clients/', current + '/knowledge/', 'trade/knowledge/'))
 
 
 def _valid_e02_quote(quote):
@@ -1134,8 +1140,8 @@ def _strip_e02_non_claim_tokens(line, verified_skills=(), valid_anchors=None):
     return clean
 
 
-def evaluate(kind, body, ctx=None, draft_path=None):
-    ctx = context() if ctx is None else ctx
+def evaluate(kind, body, ctx=None, draft_path=None, unit='trade', purpose='inquiry', recipient='muse'):
+    ctx = context(unit=unit, purpose=purpose, recipient=recipient) if ctx is None else ctx
     failures = []
     draft_ref = draft_path or (ctx.get('draft_path') if isinstance(ctx, dict) else None)
     draft_resolved = None
@@ -1164,6 +1170,8 @@ def evaluate(kind, body, ctx=None, draft_path=None):
         meta = frontmatter(body)
     except ValueError:
         meta = {}
+    if any(k in meta and meta[k] != value for k, value, default in (('unit',unit,'trade'),('purpose',purpose,'inquiry'),('recipient',recipient,'muse'))):
+        fail('SCOPE_MISMATCH:草稿业务部、用途或接收方不一致')
     prose = _strip_frontmatter(body)
     boot_line, prose_body = _split_boot_and_body(prose)
 
@@ -1175,9 +1183,9 @@ def evaluate(kind, body, ctx=None, draft_path=None):
         elif not isinstance(kb_st, dict) or kb_st.get('status') != 'READY':
             fail('KBPACK_DRIFT:当前知识库包已漂移或损坏')
 
-    kb_manifest = kbpack.load_manifest() if _kbpack_active() else {}
+    kb_manifest = kbpack.load_manifest(unit=unit, purpose=purpose, recipient=recipient) if _kbpack_active(unit=unit, purpose=purpose, recipient=recipient) else {}
     valid_anchors = set(kb_manifest['anchors']) if isinstance(kb_manifest.get('anchors'), dict) and kb_manifest.get('anchors') else None
-    book = read_json(ROOT / 'os/muse/errorbook.json')['entries']
+    book = scope_book(unit)['entries']
     boot_claim_text, verified_skills = _boot_claim_text_and_skills(boot_line, kb_manifest=kb_manifest, book=book)
     combined_check_text = prose_body + ('\n' + boot_claim_text if boot_claim_text else '')
 
@@ -1229,9 +1237,13 @@ def evaluate(kind, body, ctx=None, draft_path=None):
                 if not source.is_file():
                     continue
                 norm_rel = source.relative_to(ROOT).as_posix()
-                if not _is_e02_source_allowed(norm_rel, source, draft_resolved=draft_resolved):
+                if not _is_e02_source_allowed(norm_rel, source, draft_resolved=draft_resolved, unit=unit, purpose=purpose, recipient=recipient):
                     continue
-                if _valid_e02_quote(quote) and quote in text(source):
+                allowed_text = text(source)
+                if source.resolve() == price_paths(root=ROOT)[unit].resolve():
+                    from pre_send_check import registered_rows
+                    allowed_text = '\n'.join(str(row) for row, _ in registered_rows(allowed_text))
+                if _valid_e02_quote(quote) and quote in allowed_text:
                     evidence += ' ' + quote
             except (OSError, ValueError):
                 continue
@@ -1278,12 +1290,12 @@ def evaluate(kind, body, ctx=None, draft_path=None):
     return failures
 
 
-def _run_path(run_id):
-    return BASE / 'runs' / (run_id + '.json')
+def _run_path(run_id, unit='trade', purpose='inquiry', recipient='muse'):
+    return (export_state(unit=unit, purpose=purpose, recipient=recipient) / 'muse-gate') / 'runs' / (run_id + '.json')
 
 
-def _run_state_path(run_id):
-    return BASE / 'runs' / (run_id + '.state.json')
+def _run_state_path(run_id, unit='trade', purpose='inquiry', recipient='muse'):
+    return (export_state(unit=unit, purpose=purpose, recipient=recipient) / 'muse-gate') / 'runs' / (run_id + '.state.json')
 
 
 def _default_run_state(run):
@@ -1309,8 +1321,8 @@ def _default_run_state(run):
     }
 
 
-def _load_run_state(run_id, run):
-    sp = _run_state_path(run_id)
+def _load_run_state(run_id, run, unit='trade', purpose='inquiry', recipient='muse'):
+    sp = _run_state_path(run_id, unit=unit, purpose=purpose, recipient=recipient)
     state = _default_run_state(run)
     loaded = read_json(sp) if sp.is_file() and not sp.is_symlink() else None
     if not isinstance(loaded, dict):
@@ -1320,8 +1332,8 @@ def _load_run_state(run_id, run):
     return state
 
 
-def _save_run_state(run_id, state):
-    write_json(_run_state_path(run_id), state)
+def _save_run_state(run_id, state, unit='trade', purpose='inquiry', recipient='muse'):
+    write_json(_run_state_path(run_id, unit=unit, purpose=purpose, recipient=recipient), state)
 
 
 def _merged_run_view(run, state):
@@ -1331,35 +1343,37 @@ def _merged_run_view(run, state):
     return merged
 
 
-def valid_run(run_id, kind):
+def valid_run(run_id, kind, unit='trade', purpose='inquiry', recipient='muse'):
     if not re.fullmatch(r'[a-f0-9]{32}', run_id or ''):
         return None
-    p = _run_path(run_id)
+    p = _run_path(run_id, unit=unit, purpose=purpose, recipient=recipient)
     if not p.exists():
         return None
     r = read_json(p)
     if r.get('source', 'muse') != ENGINE or r.get('type') != kind or r.get('run_id') != run_id or age(r.get('started')) > 26:
         return None
-    if r.get('fingerprint') != fingerprint():
+    if r.get('scope', {'unit':'trade','purpose':'inquiry','recipient':'muse'}) != export_identity(unit, purpose, recipient):
+        return None
+    if r.get('fingerprint') != fingerprint(unit=unit, purpose=purpose, recipient=recipient):
         return None
     return r
 
 
-def _load_run_any_type(run_id):
+def _load_run_any_type(run_id, unit='trade', purpose='inquiry', recipient='muse'):
     if not re.fullmatch(r'[a-f0-9]{32}', run_id or ''):
         raise ValueError('运行号格式非法')
-    p = _run_path(run_id)
+    p = _run_path(run_id, unit=unit, purpose=purpose, recipient=recipient)
     if not p.is_file():
         raise ValueError('运行号不存在：' + run_id)
     r = read_json(p)
-    if r.get('source', 'muse') != ENGINE or r.get('run_id') != run_id:
-        raise ValueError('运行号与当前引擎不匹配')
+    if r.get('source', 'muse') != ENGINE or r.get('run_id') != run_id or r.get('scope', {'unit':'trade','purpose':'inquiry','recipient':'muse'}) != export_identity(unit,purpose,recipient):
+        raise ValueError('运行号与当前引擎、业务部、用途或接收方不匹配')
     if age(r.get('started')) > 26:
         raise ValueError('运行已超 26 小时，须重新 start')
     return r, p
 
 
-def _sample_run_skill_challenges(skills=None, extra_exclude=None):
+def _sample_run_skill_challenges(skills=None, extra_exclude=None, unit='trade', purpose='inquiry', recipient='muse'):
     all_files = kbpack._skill_files()
     by_name = {sname: sf for sname, sf in all_files}
     if skills:
@@ -1370,7 +1384,7 @@ def _sample_run_skill_challenges(skills=None, extra_exclude=None):
         target_files = [(s, by_name[s]) for s in req]
     else:
         target_files = all_files
-    hist_path = BASE / 'skill-challenge-history.json'
+    hist_path = (export_state(unit=unit, purpose=purpose, recipient=recipient) / 'muse-gate') / 'skill-challenge-history.json'
     history = read_json(hist_path, default={}) if hist_path.is_file() else {}
     if not isinstance(history, dict):
         history = {}
@@ -1394,18 +1408,18 @@ def _sample_run_skill_challenges(skills=None, extra_exclude=None):
     return sampled
 
 
-def start(kind, skills=None):
+def start(kind, skills=None, unit='trade', purpose='inquiry', recipient='muse'):
     rid = uuid.uuid4().hex
-    ctx = context()
-    kb_manifest, kb_st = _kbpack_state()
+    ctx = context(unit=unit, purpose=purpose, recipient=recipient)
+    kb_manifest, kb_st = _kbpack_state(unit=unit, purpose=purpose, recipient=recipient)
     proofs = []
     code = None
     kb_ver = None
     kb_fp = None
     kb_gen = None
-    skill_challenges = _sample_run_skill_challenges(skills=skills)
+    skill_challenges = _sample_run_skill_challenges(skills=skills, unit=unit, purpose=purpose, recipient=recipient)
     if kb_manifest:
-        proofs = _sample_read_proofs(kb_manifest, count=3)
+        proofs = _sample_read_proofs(kb_manifest, count=3, unit=unit, purpose=purpose, recipient=recipient)
         code = secrets.token_hex(4)
         kb_ver = kb_manifest.get('version', '')
         kb_fp = kb_manifest.get('fingerprint', '')
@@ -1413,14 +1427,15 @@ def start(kind, skills=None):
 
     moment = now()
     record = {
-        'source': ENGINE, 'run_id': rid, 'type': kind, 'started': moment, 'fingerprint': fingerprint(), 'context': ctx,
+        'scope': export_identity(unit, purpose, recipient),
+        'source': ENGINE, 'run_id': rid, 'type': kind, 'started': moment, 'fingerprint': fingerprint(unit=unit, purpose=purpose, recipient=recipient), 'context': ctx,
         'kbpack_version': kb_ver, 'kbpack_fingerprint': kb_fp, 'kbpack_generated_at': kb_gen,
         'random_code': code,
         'read_proof': proofs,
         'skill_challenges': skill_challenges,
     }
-    write_json(_run_path(rid), record)
-    _save_run_state(rid, _default_run_state(record))
+    write_json(_run_path(rid, unit=unit, purpose=purpose, recipient=recipient), record)
+    _save_run_state(rid, _default_run_state(record), unit=unit, purpose=purpose, recipient=recipient)
     must = ['读开工卡与来源', '数字逐项取证', '附过程透明卡', '本地独立 verify', 'L2 标记人工待审']
     if kb_manifest:
         targets_txt = ' '.join(x['anchor'] for x in proofs)
@@ -1433,6 +1448,7 @@ def start(kind, skills=None):
     if ctx.get('expired'):
         must.append('锁定待核：镜像 SYNC-STATUS 缺 marked_at 或超 26 小时，customer/pi/report check 将判 FAIL')
     out = {
+        'scope': export_identity(unit, purpose, recipient),
         'run_id': rid,
         'must': must,
         'commercial_facts': '可取证，仍须核实' if (ctx['fresh'] and not ctx['expired']) else '价格/交期/认证/起订量/球权锁定待核（镜像缺失或超26小时已锁定）',
@@ -1452,6 +1468,7 @@ def start(kind, skills=None):
             'random_code': code,
             'read_proof': proofs,
         })
+    out['must'] = [scoped_rules_text(line,unit,purpose,recipient) for line in out['must']]
     return out
 
 
@@ -1474,9 +1491,9 @@ def _resolve_turn(run, turn=None, advance=True, raise_on_negative=False):
     return passed, warnings, False
 
 
-def reanchor(rid, turn=None, large_file=False, reason=''):
-    run, _ = _load_run_any_type(rid)
-    kb_manifest, kb_st = _kbpack_state()
+def reanchor(rid, turn=None, large_file=False, reason='', unit='trade', purpose='inquiry', recipient='muse'):
+    run, _ = _load_run_any_type(rid, unit=unit, purpose=purpose, recipient=recipient)
+    kb_manifest, kb_st = _kbpack_state(unit=unit, purpose=purpose, recipient=recipient)
     if not kb_manifest:
         raise ValueError('知识库包未构建，无法重锚；先运行 kbpack.py build')
     if not isinstance(kb_st, dict) or kb_st.get('status') != 'READY':
@@ -1484,7 +1501,7 @@ def reanchor(rid, turn=None, large_file=False, reason=''):
     if run.get('kbpack_fingerprint') != kb_manifest.get('fingerprint'):
         raise ValueError('运行记录包指纹与当前知识库包不符，须重新 start')
 
-    state = _load_run_state(rid, run)
+    state = _load_run_state(rid, run, unit=unit, purpose=purpose, recipient=recipient)
     cur_turn, ra_warnings, _ = _resolve_turn(state, turn=turn, advance=True, raise_on_negative=True)
 
     old_code = state.get('active_code') or run.get('random_code')
@@ -1497,7 +1514,7 @@ def reanchor(rid, turn=None, large_file=False, reason=''):
         if item.get('anchor') and item['anchor'] not in inv_anchors:
             inv_anchors.append(item['anchor'])
 
-    sampled = _sample_read_proofs(kb_manifest, count=3, exclude=inv_anchors)
+    sampled = _sample_read_proofs(kb_manifest, count=3, exclude=inv_anchors, unit=unit, purpose=purpose, recipient=recipient)
     if len(sampled) < 3:
         raise ValueError('知识库包剩余可重锚段落不足 3 个')
 
@@ -1508,7 +1525,7 @@ def reanchor(rid, turn=None, large_file=False, reason=''):
             lst = inv_sc.setdefault(sname, [])
             if sc['sentence_index'] not in lst:
                 lst.append(sc['sentence_index'])
-    new_sc = _sample_run_skill_challenges(extra_exclude=inv_sc)
+    new_sc = _sample_run_skill_challenges(extra_exclude=inv_sc, unit=unit, purpose=purpose, recipient=recipient)
 
     code = secrets.token_hex(4)
     moment = now()
@@ -1531,7 +1548,7 @@ def reanchor(rid, turn=None, large_file=False, reason=''):
     state['last_reanchor_turn'] = cur_turn
     state['last_reanchor_at'] = moment
     state['reanchor_fresh_for_large_file'] = True
-    _save_run_state(rid, state)
+    _save_run_state(rid, state, unit=unit, purpose=purpose, recipient=recipient)
     return {
         'status': 'REANCHORED',
         'run_id': rid,
@@ -1548,7 +1565,7 @@ def reanchor(rid, turn=None, large_file=False, reason=''):
     }
 
 
-def _check_runtime_guards(kind, body, rid, run, turn=None, large_file=False, mutate_run=False, allow_noscript=False, warnings=None, recomputed_skills=None, used_skill_sentences=None, run_state=None):
+def _check_runtime_guards(kind, body, rid, run, turn=None, large_file=False, mutate_run=False, allow_noscript=False, warnings=None, recomputed_skills=None, used_skill_sentences=None, run_state=None, unit='trade', purpose='inquiry', recipient='muse'):
     failures = []
 
     def fail(code):
@@ -1557,7 +1574,7 @@ def _check_runtime_guards(kind, body, rid, run, turn=None, large_file=False, mut
 
     if kind == 'heartbeat':
         return failures
-    kb_manifest, kb_st = _kbpack_state()
+    kb_manifest, kb_st = _kbpack_state(unit=unit, purpose=purpose, recipient=recipient)
     prose = _strip_frontmatter(body)
     boot_line, prose_body = _split_boot_and_body(prose)
 
@@ -1568,13 +1585,13 @@ def _check_runtime_guards(kind, body, rid, run, turn=None, large_file=False, mut
             boot_line, rid, active_run, kb_manifest, kb_st,
             kind=kind, prose_body=prose_body, allow_noscript=allow_noscript,
             recomputed_skills=recomputed_skills, used_skill_sentences=used_skill_sentences,
-        )
+        unit=unit, purpose=purpose, recipient=recipient)
         for f in bfails:
             fail(f)
         boot_claim_text, _ = _boot_claim_text_and_skills(
             boot_line,
             kb_manifest=kb_manifest,
-            book=read_json(ROOT / 'os/muse/errorbook.json').get('entries', []),
+            book=scope_book(unit).get('entries', []),
         )
         claim_target = prose_body + ('\n' + boot_claim_text if boot_claim_text else '')
         for f in _check_skill_claims(claim_target, boot_skills):
@@ -1594,7 +1611,7 @@ def _check_runtime_guards(kind, body, rid, run, turn=None, large_file=False, mut
         if large_file and not active_run.get('reanchor_fresh_for_large_file'):
             fail('REANCHOR_EXPIRED:大文件后须运行 reanchor')
         if mutate_run:
-            target_state = run_state if run_state is not None else _load_run_state(rid, run)
+            target_state = run_state if run_state is not None else _load_run_state(rid, run, unit=unit, purpose=purpose, recipient=recipient)
             changed = False
             if target_state.get('turn_count') != cur_turn:
                 target_state['turn_count'] = cur_turn
@@ -1603,15 +1620,15 @@ def _check_runtime_guards(kind, body, rid, run, turn=None, large_file=False, mut
                 target_state['reanchor_fresh_for_large_file'] = False
                 changed = True
             if changed:
-                _save_run_state(rid, target_state)
+                _save_run_state(rid, target_state, unit=unit, purpose=purpose, recipient=recipient)
     return failures
 
 
-def _update_cliche_streak(ratio, hollow_reasons, run_state=None, rid=None):
+def _update_cliche_streak(ratio, hollow_reasons, run_state=None, rid=None, unit='trade', purpose='inquiry', recipient='muse'):
     if run_state is not None:
         prev = int(run_state.get('cliche_streak', 0))
     else:
-        path = BASE / 'cliche-streak.json'
+        path = (export_state(unit=unit, purpose=purpose, recipient=recipient) / 'muse-gate') / 'cliche-streak.json'
         data = read_json(path)
         prev = int(data.get(ENGINE, 0)) if isinstance(data, dict) else 0
 
@@ -1630,9 +1647,9 @@ def _update_cliche_streak(ratio, hollow_reasons, run_state=None, rid=None):
 
     if run_state is not None and rid:
         run_state['cliche_streak'] = streak
-        _save_run_state(rid, run_state)
+        _save_run_state(rid, run_state, unit=unit, purpose=purpose, recipient=recipient)
     else:
-        path = BASE / 'cliche-streak.json'
+        path = (export_state(unit=unit, purpose=purpose, recipient=recipient) / 'muse-gate') / 'cliche-streak.json'
         data = read_json(path)
         if not isinstance(data, dict):
             data = {}
@@ -1641,13 +1658,13 @@ def _update_cliche_streak(ratio, hollow_reasons, run_state=None, rid=None):
     return warnings, failed
 
 
-def rules_readiness(body, kind, run=None, run_state=None, allow_noscript=False):
+def rules_readiness(body, kind, run=None, run_state=None, allow_noscript=False, unit='trade', purpose='inquiry', recipient='muse'):
     """当前交付的开工规矩读证，复用现有帧、抽查、来源与轮次校验；不持久化就绪。"""
     if kind not in TYPES or kind == 'heartbeat':
         return {'verified': False, 'reason': '心跳与未知类型不能作为开工规矩证明'}
     if ENGINE != 'muse':
         return {'verified': False, 'reason': '本路径只验证 Muse；其他引擎保持原判定'}
-    manifest, state = _kbpack_state()
+    manifest, state = _kbpack_state(unit=unit, purpose=purpose, recipient=recipient)
     line, _ = _split_boot_and_body(_strip_frontmatter(body))
     parsed, errors = _parse_boot_line(line)
     if not parsed or errors or not manifest or not isinstance(state, dict) or state.get('status') != 'READY':
@@ -1655,7 +1672,7 @@ def rules_readiness(body, kind, run=None, run_state=None, allow_noscript=False):
     if run is None and not (allow_noscript and parsed['run_id'] == 'NO_RUN'):
         return {'verified': False, 'reason': '缺少当前运行记录'}
     failures = _check_runtime_guards(kind, body, parsed['run_id'], run,
-        mutate_run=False, allow_noscript=allow_noscript, run_state=run_state)
+        mutate_run=False, allow_noscript=allow_noscript, run_state=run_state, unit=unit, purpose=purpose, recipient=recipient)
     proofs = _parse_read_proofs(parsed['fields'].get('读证', ''))
     core_read = any(manifest.get('anchors', {}).get(anchor, {}).get('file') == 'MUSE-CORE.md'
                     and manifest['anchors'][anchor].get('len', 0) >= 30
@@ -1666,28 +1683,28 @@ def rules_readiness(body, kind, run=None, run_state=None, allow_noscript=False):
             'kbpack_fingerprint': manifest.get('fingerprint')}
 
 
-def delivery_context(body, kind, run=None, run_state=None, allow_noscript=False):
-    ctx = context()
+def delivery_context(body, kind, run=None, run_state=None, allow_noscript=False, unit='trade', purpose='inquiry', recipient='muse'):
+    ctx = context(unit=unit, purpose=purpose, recipient=recipient)
     ctx['setup_path'] = 'settings-echo' if ctx['setup'] == 'READY' else None
     if ctx['setup'] == 'AWAITING_SETTINGS_ECHO':
-        proof = rules_readiness(body, kind, run, run_state, allow_noscript)
+        proof = rules_readiness(body, kind, run, run_state, allow_noscript, unit=unit, purpose=purpose, recipient=recipient)
         if proof['verified']:
             ctx['setup'] = 'READY'
             ctx['setup_path'] = 'session-rules-check'
     return ctx
 
 
-def check(kind, draft, rid, turn=None, large_file=False):
+def check(kind, draft, rid, turn=None, large_file=False, unit='trade', purpose='inquiry', recipient='muse'):
     body = Path(draft).read_text(encoding='utf-8')
     warnings = []
-    run = valid_run(rid, kind)
-    run_state = _load_run_state(rid, run) if run else None
-    ctx = delivery_context(body, kind, run, run_state)
-    failures = evaluate(kind, body, ctx=ctx, draft_path=draft)
+    run = valid_run(rid, kind, unit=unit, purpose=purpose, recipient=recipient)
+    run_state = _load_run_state(rid, run, unit=unit, purpose=purpose, recipient=recipient) if run else None
+    ctx = delivery_context(body, kind, run, run_state, unit=unit, purpose=purpose, recipient=recipient)
+    failures = evaluate(kind, body, ctx=ctx, draft_path=draft, unit=unit, purpose=purpose, recipient=recipient)
     if not run:
         failures.append('RUN_UNKNOWN_OR_CHANGED')
     else:
-        for f in _check_runtime_guards(kind, body, rid, run, turn=turn, large_file=large_file, mutate_run=True, warnings=warnings, run_state=run_state):
+        for f in _check_runtime_guards(kind, body, rid, run, turn=turn, large_file=large_file, mutate_run=True, warnings=warnings, run_state=run_state, unit=unit, purpose=purpose, recipient=recipient):
             if f not in failures:
                 failures.append(f)
 
@@ -1695,8 +1712,8 @@ def check(kind, draft, rid, turn=None, large_file=False):
     if kind != 'heartbeat':
         _, prose_body = _split_boot_and_body(_strip_frontmatter(body))
         ratio = effective_info_ratio(prose_body)
-        hollow_reasons = _hollow_transparency_card(prose_body, kb_active=_kbpack_active())
-        cliche_warnings, cliche_fail = _update_cliche_streak(ratio, hollow_reasons, run_state=run_state, rid=rid if run else None)
+        hollow_reasons = _hollow_transparency_card(prose_body, kb_active=_kbpack_active(unit=unit, purpose=purpose, recipient=recipient))
+        cliche_warnings, cliche_fail = _update_cliche_streak(ratio, hollow_reasons, run_state=run_state, rid=rid if run else None, unit=unit, purpose=purpose, recipient=recipient)
         warnings.extend(cliche_warnings)
         if cliche_fail:
             failures.append('CLICHE_FAIL:连续3次套话或空洞透明卡警告升为FAIL')
@@ -1704,7 +1721,7 @@ def check(kind, draft, rid, turn=None, large_file=False):
     if failures:
         res = {
             'source': ENGINE, 'type': kind, 'run_id': rid, 'draft_sha256': sha(body),
-            'fingerprint': fingerprint(), 'time': now(), 'fails': failures,
+            'fingerprint': fingerprint(unit=unit, purpose=purpose, recipient=recipient), 'time': now(), 'fails': failures,
             'warnings': warnings, 'verdict': 'FAIL',
             'meaning': '机器规则未通过，未签发回执',
         }
@@ -1715,7 +1732,8 @@ def check(kind, draft, rid, turn=None, large_file=False):
     run_snapshot = _merged_run_view(run, run_state)
     issued_code = run_snapshot.get('active_code')
     result = {
-        'source': ENGINE, 'type': kind, 'run_id': rid, 'draft_sha256': sha(body), 'fingerprint': fingerprint(),
+        'scope': export_identity(unit, purpose, recipient),
+        'source': ENGINE, 'type': kind, 'run_id': rid, 'draft_sha256': sha(body), 'fingerprint': fingerprint(unit=unit, purpose=purpose, recipient=recipient),
         'run_sha256': sha(json.dumps(run_snapshot, sort_keys=True)),
         'base_run_sha256': sha(json.dumps(run, sort_keys=True)),
         'boot_code': issued_code,
@@ -1728,16 +1746,16 @@ def check(kind, draft, rid, turn=None, large_file=False):
     if ratio is not None:
         result['effective_info_ratio'] = round(ratio, 3)
     result['receipt_id'] = sha(json.dumps(result, sort_keys=True))
-    p = BASE / 'receipts' / (result['receipt_id'] + '.json')
+    p = (export_state(unit=unit, purpose=purpose, recipient=recipient) / 'muse-gate') / 'receipts' / (result['receipt_id'] + '.json')
     write_json(p, result)
     bundle = {'run': run_snapshot, 'receipt': result, 'draft': body, 'setup_path': result['setup_path']}
     out = inside('outbox/delivery-' + result['receipt_id'] + '.md')
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text('---\ncategory: 交付物\nsource: ' + ENGINE + '\ncreated_at: ' + now() + '\n---\n```json\n' + json.dumps(bundle, ensure_ascii=False, indent=2) + '\n```\n', encoding='utf-8')
+    out.write_text('---\ncategory: 交付物\nsource: ' + ENGINE + '\ncreated_at: ' + now() + '\nunit: ' + unit + '\npurpose: ' + purpose + '\nrecipient: ' + recipient + '\n---\n```json\n' + json.dumps(bundle, ensure_ascii=False, indent=2) + '\n```\n', encoding='utf-8')
     return dict(result, receipt=p.relative_to(ROOT).as_posix(), packet=out.relative_to(ROOT).as_posix())
 
 
-def verify_noscript_draft(draft, kind=None):
+def verify_noscript_draft(draft, kind=None, unit='trade', purpose='inquiry', recipient='muse'):
     body = Path(draft).read_text(encoding='utf-8')
     try:
         meta = frontmatter(body)
@@ -1765,21 +1783,21 @@ def verify_noscript_draft(draft, kind=None):
     rid_for_check = 'NO_RUN'
     if b_rid != 'NO_RUN':
         rid_for_check = b_rid
-        run_obj = valid_run(b_rid, kind)
+        run_obj = valid_run(b_rid, kind, unit=unit, purpose=purpose, recipient=recipient)
         if run_obj is not None:
-            run_state = _load_run_state(b_rid, run_obj)
+            run_state = _load_run_state(b_rid, run_obj, unit=unit, purpose=purpose, recipient=recipient)
 
     recomputed_skills = {}
     used_skill_sentences = {}
-    ctx = delivery_context(body, kind, run_obj, run_state, allow_noscript=True)
-    failures = evaluate(kind, body, ctx=ctx, draft_path=draft)
+    ctx = delivery_context(body, kind, run_obj, run_state, allow_noscript=True, unit=unit, purpose=purpose, recipient=recipient)
+    failures = evaluate(kind, body, ctx=ctx, draft_path=draft, unit=unit, purpose=purpose, recipient=recipient)
     if b_rid != 'NO_RUN' and not run_obj:
         failures.append('RUN_UNKNOWN_OR_CHANGED')
-        for f in _check_runtime_guards(kind, body, rid_for_check, None, mutate_run=False, allow_noscript=False, recomputed_skills=recomputed_skills, used_skill_sentences=used_skill_sentences):
+        for f in _check_runtime_guards(kind, body, rid_for_check, None, mutate_run=False, allow_noscript=False, recomputed_skills=recomputed_skills, used_skill_sentences=used_skill_sentences, unit=unit, purpose=purpose, recipient=recipient):
             if f not in failures:
                 failures.append(f)
     else:
-        for f in _check_runtime_guards(kind, body, rid_for_check, run_obj, mutate_run=False, allow_noscript=True, recomputed_skills=recomputed_skills, used_skill_sentences=used_skill_sentences, run_state=run_state):
+        for f in _check_runtime_guards(kind, body, rid_for_check, run_obj, mutate_run=False, allow_noscript=True, recomputed_skills=recomputed_skills, used_skill_sentences=used_skill_sentences, run_state=run_state, unit=unit, purpose=purpose, recipient=recipient):
             if f not in failures:
                 failures.append(f)
 
@@ -1787,7 +1805,7 @@ def verify_noscript_draft(draft, kind=None):
     ratio = None
     if kind != 'heartbeat':
         ratio = effective_info_ratio(prose_body)
-        hollow_reasons = _hollow_transparency_card(prose_body, kb_active=_kbpack_active())
+        hollow_reasons = _hollow_transparency_card(prose_body, kb_active=_kbpack_active(unit=unit, purpose=purpose, recipient=recipient))
         if ratio < 0.5:
             warnings.append(f'CLICHE_WARN:有效信息比 {ratio:.2f} < 0.5')
         if hollow_reasons:
@@ -1796,14 +1814,14 @@ def verify_noscript_draft(draft, kind=None):
     if failures:
         res = {
             'source': ENGINE, 'type': kind, 'run_id': rid_for_check, 'draft_sha256': sha(body),
-            'fingerprint': fingerprint(), 'time': now(), 'fails': failures,
+            'fingerprint': fingerprint(unit=unit, purpose=purpose, recipient=recipient), 'time': now(), 'fails': failures,
             'warnings': warnings, 'verdict': 'FAIL',
             'meaning': '本地机器复算未通过，未签发回执',
         }
         if ratio is not None:
             res['effective_info_ratio'] = round(ratio, 3)
-        if any(f.startswith('CHALLENGE_EXPIRED') for f in failures) and _kbpack_active():
-            ch_st = kbpack.challenge_status(kbpack.load_manifest())
+        if any(f.startswith('CHALLENGE_EXPIRED') for f in failures) and _kbpack_active(unit=unit, purpose=purpose, recipient=recipient):
+            ch_st = kbpack.challenge_status(kbpack.load_manifest(unit=unit, purpose=purpose, recipient=recipient), unit=unit, purpose=purpose, recipient=recipient)
             if ch_st is not None:
                 res['max_used_seq'] = ch_st.get('max_used_seq')
                 res['next_challenge_seq'] = ch_st.get('next_seq')
@@ -1813,8 +1831,9 @@ def verify_noscript_draft(draft, kind=None):
         return res
 
     result = {
+        'scope': export_identity(unit, purpose, recipient),
         'source': ENGINE, 'type': kind, 'run_id': rid_for_check, 'draft_sha256': sha(body),
-        'fingerprint': fingerprint(), 'noscript_recomputed': True, 'time': now(),
+        'fingerprint': fingerprint(unit=unit, purpose=purpose, recipient=recipient), 'noscript_recomputed': True, 'time': now(),
         'setup_path': ctx.get('setup_path'),
         'fails': [], 'warnings': warnings, 'verdict': 'PASS',
         'meaning': '本地机器复算通过并签发回执；仍需人工独立审查',
@@ -1824,7 +1843,7 @@ def verify_noscript_draft(draft, kind=None):
     if ratio is not None:
         result['effective_info_ratio'] = round(ratio, 3)
     result['receipt_id'] = sha(json.dumps(result, sort_keys=True))
-    p = BASE / 'receipts' / (result['receipt_id'] + '.json')
+    p = (export_state(unit=unit, purpose=purpose, recipient=recipient) / 'muse-gate') / 'receipts' / (result['receipt_id'] + '.json')
     write_json(p, result)
     if run_obj is not None:
         run_state['noscript_verified'] = True
@@ -1839,12 +1858,12 @@ def verify_noscript_draft(draft, kind=None):
             for sname, sidx in used_skill_sentences.items():
                 if sidx not in inv_sc.setdefault(sname, []):
                     inv_sc[sname].append(sidx)
-        _save_run_state(b_rid, run_state)
+        _save_run_state(b_rid, run_state, unit=unit, purpose=purpose, recipient=recipient)
     else:
-        _consume_noscript_challenge(parsed['code'], result['receipt_id'], result['draft_sha256'], used_skill_sentences=used_skill_sentences)
+        _consume_noscript_challenge(parsed['code'], result['receipt_id'], result['draft_sha256'], used_skill_sentences=used_skill_sentences, unit=unit, purpose=purpose, recipient=recipient)
     out = dict(result, receipt=p.relative_to(ROOT).as_posix())
-    if run_obj is None and _kbpack_active():
-        ch_st = kbpack.challenge_status(kbpack.load_manifest())
+    if run_obj is None and _kbpack_active(unit=unit, purpose=purpose, recipient=recipient):
+        ch_st = kbpack.challenge_status(kbpack.load_manifest(unit=unit, purpose=purpose, recipient=recipient), unit=unit, purpose=purpose, recipient=recipient)
         if ch_st is not None:
             out['challenges'] = ch_st
             if ch_st.get('low'):
@@ -1852,7 +1871,7 @@ def verify_noscript_draft(draft, kind=None):
     return out
 
 
-def verify(receipt, draft):
+def verify(receipt, draft, unit='trade', purpose='inquiry', recipient='muse'):
     r = read_json(Path(receipt))
     rid = r.get('receipt_id', '')
     hashed = dict(r)
@@ -1860,9 +1879,9 @@ def verify(receipt, draft):
     failures = []
     if not re.fullmatch(r'[a-f0-9]{64}', rid) or sha(json.dumps(hashed, sort_keys=True)) != rid:
         failures.append('RECEIPT_TAMPERED')
-    if read_json(BASE / 'receipts' / (rid + '.json')) != r:
+    if read_json((export_state(unit=unit, purpose=purpose, recipient=recipient) / 'muse-gate') / 'receipts' / (rid + '.json')) != r:
         failures.append('RECEIPT_UNREGISTERED')
-    base_run = valid_run(r.get('run_id'), r.get('type'))
+    base_run = valid_run(r.get('run_id'), r.get('type'), unit=unit, purpose=purpose, recipient=recipient)
     snapshot = r.get('run_snapshot')
     if isinstance(snapshot, dict):
         base_ok = (
@@ -1892,20 +1911,20 @@ def verify(receipt, draft):
     body = Path(draft).read_text(encoding='utf-8')
     if sha(body) != r.get('draft_sha256'):
         failures.append('DRAFT_CHANGED')
-    if fingerprint() != r.get('fingerprint'):
+    if fingerprint(unit=unit, purpose=purpose, recipient=recipient) != r.get('fingerprint'):
         failures.append('CANON_CHANGED')
     if r.get('type') not in TYPES or r.get('verdict') != 'PASS':
         failures.append('INVALID_RECEIPT')
     else:
-        failures += evaluate(r['type'], body, ctx=delivery_context(body, r['type'], run_for_check), draft_path=draft)
+        failures += evaluate(r['type'], body, ctx=delivery_context(body, r['type'], run_for_check, unit=unit, purpose=purpose, recipient=recipient), draft_path=draft, unit=unit, purpose=purpose, recipient=recipient)
         if run_for_check:
-            for f in _check_runtime_guards(r['type'], body, r.get('run_id'), run_for_check, mutate_run=False):
+            for f in _check_runtime_guards(r['type'], body, r.get('run_id'), run_for_check, mutate_run=False, unit=unit, purpose=purpose, recipient=recipient):
                 if f not in failures:
                     failures.append(f)
     return {'verdict': 'FAIL' if failures else 'PASS', 'fails': failures, 'meaning': '本地机器复算；仍需人工独立审查'}
 
 
-def verify_packet(packet):
+def verify_packet(packet, unit='trade', purpose='inquiry', recipient='muse'):
     body = Path(packet).read_text(encoding='utf-8')
     meta = validate_item(body)
     if meta['category'] != '交付物':
@@ -1915,6 +1934,8 @@ def verify_packet(packet):
     r = bundle['receipt']
     draft = bundle['draft']
     failures = []
+    if any(meta.get(k, default) != value for k,value,default in (('unit',unit,'trade'),('purpose',purpose,'inquiry'),('recipient',recipient,'muse'))):
+        failures.append('SCOPE_MISMATCH')
     if meta.get('source') != r.get('source', 'muse') or r.get('source', 'muse') != (run or {}).get('source', 'muse') or meta.get('source') != ENGINE:
         failures.append('SOURCE_MISMATCH')
     data = dict(r)
@@ -1929,23 +1950,23 @@ def verify_packet(packet):
         failures.append('BOOT_CODE_MISMATCH')
     if sha(draft) != r.get('draft_sha256'):
         failures.append('DRAFT_CHANGED')
-    if r.get('fingerprint') != fingerprint() or (run or {}).get('fingerprint') != fingerprint():
+    if r.get('fingerprint') != fingerprint(unit=unit, purpose=purpose, recipient=recipient) or (run or {}).get('fingerprint') != fingerprint(unit=unit, purpose=purpose, recipient=recipient):
         failures.append('CANON_CHANGED')
     if r.get('verdict') != 'PASS' or r.get('type') not in TYPES:
         failures.append('INVALID_RECEIPT')
     else:
-        failures += evaluate(r['type'], draft, ctx=delivery_context(draft, r['type'], run), draft_path=packet)
+        failures += evaluate(r['type'], draft, ctx=delivery_context(draft, r['type'], run, unit=unit, purpose=purpose, recipient=recipient), draft_path=packet, unit=unit, purpose=purpose, recipient=recipient)
         if run or r.get('type') in STRICT_KBPACK_TYPES:
-            for f in _check_runtime_guards(r['type'], draft, r.get('run_id'), run, mutate_run=False):
+            for f in _check_runtime_guards(r['type'], draft, r.get('run_id'), run, mutate_run=False, unit=unit, purpose=purpose, recipient=recipient):
                 if f not in failures:
                     failures.append(f)
     result = {'verdict': 'FAIL' if failures else 'PASS', 'fails': failures, 'receipt_id': rid, 'meaning': '本地证据包复算，记录来自云端交回，未证明平台身份或人工批准'}
-    append(BASE / 'packet-verification.jsonl', dict(result, time=now(), packet_sha256=sha(body)))
+    append((export_state(unit=unit, purpose=purpose, recipient=recipient) / 'muse-gate') / 'packet-verification.jsonl', dict(result, time=now(), packet_sha256=sha(body)))
     return result
 
 
-def selftest():
-    book = read_json(ROOT / 'os/muse/errorbook.json')['entries']
+def selftest(unit='trade', purpose='inquiry', recipient='muse'):
+    book = scope_book(unit)['entries']
     results = []
     ctx = {'fresh': True, 'setup': 'READY', 'backlog': False, 'main': ''}
     sample_base = (
@@ -1965,32 +1986,32 @@ def selftest():
             bad = sample_base.replace('human_review: pending\n', '')
         if entry['id'] == 'E10':
             bad = sample_base.replace('过程透明卡', '交付说明')
-        good = evaluate('customer', sample_base, ctx)
-        caught = evaluate('customer', bad, case)
+        good = evaluate('customer', sample_base, ctx, unit=unit, purpose=purpose, recipient=recipient)
+        caught = evaluate('customer', bad, case, unit=unit, purpose=purpose, recipient=recipient)
         results.append({'id': entry['id'], 'pass': not good and entry['id'] in caught})
     result = {'time': now(), 'passed': sum(r['pass'] for r in results), 'total': len(results), 'results': results}
-    write_json(BASE / 'selftest.json', result)
+    write_json((export_state(unit=unit, purpose=purpose, recipient=recipient) / 'muse-gate') / 'selftest.json', result)
     return result
 
 
-def heartbeat():
-    result = selftest()
+def heartbeat(unit='trade', purpose='inquiry', recipient='muse'):
+    result = selftest(unit=unit, purpose=purpose, recipient=recipient)
     from health import exam_records
-    ch_st = kbpack.challenge_status() if _kbpack_active() else None
+    ch_st = kbpack.challenge_status(unit=unit, purpose=purpose, recipient=recipient) if _kbpack_active(unit=unit, purpose=purpose, recipient=recipient) else None
     data = {
-        'time': now(), 'setup': setup_status(), 'sync': sync_status(), 'backlog': backlog(), 'selftest': result,
-        'receipts': [read_json(p) for p in sorted((BASE / 'receipts').glob('*.json')) if age(read_json(p).get('time')) <= 24],
-        'training_answers': [r for r in exam_records() if age(r.get('time')) <= 168],
+        'time': now(), 'setup': setup_status(unit=unit, purpose=purpose, recipient=recipient), 'sync': sync_status(unit=unit, purpose=purpose, recipient=recipient), 'backlog': backlog(unit=unit), 'selftest': result,
+        'receipts': [read_json(p) for p in sorted(((export_state(unit=unit, purpose=purpose, recipient=recipient) / 'muse-gate') / 'receipts').glob('*.json')) if age(read_json(p).get('time')) <= 24],
+        'training_answers': [r for r in exam_records(unit=unit) if age(r.get('time')) <= 168],
         'training_result': '待独立核验；自测不计正式通过率',
     }
     if ch_st is not None:
         data['challenges'] = ch_st
         if ch_st.get('low'):
             data['reexport_hint'] = ch_st['hint']
-    write_json(STATE / (ENGINE + '-heartbeat.json'), data)
+    write_json(export_state(unit,purpose,recipient) / (ENGINE + '-heartbeat.json'), data)
     out = inside('outbox/heartbeat-' + stamp() + '.md')
     out.parent.mkdir(parents=True, exist_ok=True)
-    body = '---\ncategory: 心跳\nsource: ' + ENGINE + '\ncreated_at: ' + now() + '\n---\n```json\n' + json.dumps(data, ensure_ascii=False, indent=2) + '\n```\n'
+    body = '---\ncategory: 心跳\nsource: ' + ENGINE + '\ncreated_at: ' + now() + '\nunit: ' + unit + '\npurpose: ' + purpose + '\nrecipient: ' + recipient + '\n---\n```json\n' + json.dumps(data, ensure_ascii=False, indent=2) + '\n```\n'
     out.write_text(body, encoding='utf-8')
     ret = {'heartbeat': out.relative_to(ROOT).as_posix(), 'selftest': result}
     if ch_st is not None:
@@ -2025,31 +2046,35 @@ def main():
     for name in ('selftest', 'status', 'heartbeat'):
         sub.add_parser(name)
     for parser in sub.choices.values():
+        parser.add_argument('--unit', default=None)
+        parser.add_argument('--purpose', choices=['inquiry','quote'], default='inquiry')
+        parser.add_argument('--recipient', default='muse')
         parser.add_argument('--engine', choices=['claude', 'codex', 'gemini', 'muse', 'grok'], default='muse')
-    a = p.parse_args()
+    a = parse_export_args(p, write=lambda a: a.cmd != "status")
     global ENGINE
     ENGINE = a.engine
+    export_identity(a.unit, a.purpose, a.recipient)
     if a.cmd == 'start':
-        result = start(a.type, skills=a.skills)
+        result = start(a.type, skills=a.skills, unit=a.unit, purpose=a.purpose, recipient=a.recipient)
     elif a.cmd == 'check':
-        result = check(a.type, a.draft, a.run, turn=a.turn, large_file=a.large_file)
+        result = check(a.type, a.draft, a.run, turn=a.turn, large_file=a.large_file, unit=a.unit, purpose=a.purpose, recipient=a.recipient)
     elif a.cmd == 'reanchor':
-        result = reanchor(a.run, turn=a.turn, large_file=a.large_file, reason=a.reason)
+        result = reanchor(a.run, turn=a.turn, large_file=a.large_file, reason=a.reason, unit=a.unit, purpose=a.purpose, recipient=a.recipient)
     elif a.cmd == 'verify':
         if a.packet:
-            result = verify_packet(a.packet)
+            result = verify_packet(a.packet, unit=a.unit, purpose=a.purpose, recipient=a.recipient)
         elif a.receipt and a.draft:
-            result = verify(a.receipt, a.draft)
+            result = verify(a.receipt, a.draft, unit=a.unit, purpose=a.purpose, recipient=a.recipient)
         elif a.draft:
-            result = verify_noscript_draft(a.draft, kind=a.type)
+            result = verify_noscript_draft(a.draft, kind=a.type, unit=a.unit, purpose=a.purpose, recipient=a.recipient)
         else:
             raise ValueError('verify 需要 --packet、--receipt 与 --draft，或 态:降(无脚本) 的 --draft')
     elif a.cmd == 'selftest':
-        result = selftest()
+        result = selftest(unit=a.unit, purpose=a.purpose, recipient=a.recipient)
     elif a.cmd == 'status':
-        result = setup_status()
+        result = setup_status(unit=a.unit, purpose=a.purpose, recipient=a.recipient)
     else:
-        result = heartbeat()
+        result = heartbeat(unit=a.unit, purpose=a.purpose, recipient=a.recipient)
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return int(result.get('verdict') == 'FAIL' or result.get('status') in ('DRIFT', 'AWAITING_SETTINGS_ECHO', 'MANAGED_SETTINGS_FALLBACK', 'MANAGED_SETTINGS_OUTSIDE_CHANGED') or ('total' in result and result['passed'] != result['total']))
 

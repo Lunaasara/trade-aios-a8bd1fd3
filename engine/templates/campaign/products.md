@@ -13,7 +13,7 @@ owner: 原维护者
 
 # 产品线
 
-> 一个客户可能有多条产品线，目标市场、买家角色、话术常常不同。**仍只开一个客户目录**（同一付款方、同一批发送账号、同一个去重池、同一套合规约束），用本文件按产品线拆维度，不要给同一客户开多个 `trade/campaigns/<slug>/`。
+> 一个客户可能有多条产品线，目标市场、买家角色、话术常常不同。**仍只开一个客户目录**（同一付款方、同一批发送账号、同一个去重池、同一套合规约束），用本文件按产品线拆维度，不要给同一客户开多个 `<当前业务部目录>/campaigns/<slug>/`。
 
 ## ID 关系
 
@@ -25,8 +25,8 @@ owner: 原维护者
 
 查询关系：
 
-1. 先用客户 ID 找客户目录：`trade/campaigns/<client-slug>/`。
-2. 再读产品总表：`trade/campaigns/<client-slug>/products.md`。
+1. 先用客户 ID 找客户目录：`<当前业务部目录>/campaigns/<client-slug>/`。
+2. 再读产品总表：`<当前业务部目录>/campaigns/<client-slug>/products.md`。
 3. 从产品总表找到产品 ID 和产品索引路径：`products/<product-id>/index.md`。
 4. 进入单产品索引看已开发客群、campaign、模板计划、效果和下一步。
 
@@ -34,7 +34,7 @@ owner: 原维护者
 
 ## 放置边界
 
-客户相关产品资料和日志都留在 `trade/campaigns/<client-slug>/` 内，但职责不同：
+客户相关产品资料和日志都留在 `<当前业务部目录>/campaigns/<client-slug>/` 内，但职责不同：
 
 | 层级 | 文件 | 放什么 | 不放什么 |
 |---|---|---|---|
@@ -63,7 +63,7 @@ owner: 原维护者
 每个正在开发的产品都要有一个产品索引；仅在 `products.md` 里登记、还没有实际开发动作的备选产品，可以先不建完整索引。
 
 ```text
-trade/campaigns/<client-slug>/products/<product-id>/index.md
+<当前业务部目录>/campaigns/<client-slug>/products/<product-id>/index.md
 ```
 
 创建方式：复制 `products/_template/index.md`，把产品 ID、ICP、campaign、标签/视图、模板/计划、发送效果、收件箱反馈和下一步填进去。

@@ -1,23 +1,25 @@
+这套模板让多家 AI 共用你的工作规矩，按业务部保存资料；日常工作从原有 AI 入口开始。
+
 ```text
 入口：电脑 AI / Muse / 手机
-  ↓ 控制塔：规则・技能・工具・记忆・状态・收件门
-  ↓ 外贸舱：公司档案・客户总表・开发项目・知识・成品・原件
+  ↓ 总经办：规则・技能・工具・记忆・状态・收件门
+  ↓ 业务部：公司档案・客户总表・开发项目・知识・成品・原件
   ↓ 五家座位：Claude / Codex / Gemini / Muse / Grok
 ```
 [系统架构介绍版（给人看）](docs/系统架构-介绍版.html) · [完整架构全景（技术版）](docs/ARCHITECTURE.html) · [文字版](docs/ARCHITECTURE.md)
 
 # Sharon AIOS · 外贸通用版
 
-读者：两者。版本：`0.3.2-trade`。
+读者：两者。版本：`0.4.0-trade`。
 
 > 作者：Sharon ｜ 版权所有 © 2026 Sharon ｜ 仅限获得作者分享的本人自用，禁止转售、用于售卖课程或二次分发，详见 [LICENSE](LICENSE)。
 
-一套离线安装的外贸 AI 工作模板。一个控制塔管理规则、记忆和工具，一个外贸舱保存业务资料；默认配置 Claude、Codex、Gemini、Muse、Grok 五家（主人可取消不用的，Cursor 可选），共用同一份规则正本，其中 Grok 支持命令行与 App/bot 两种形态。安装不表示已登录平台、已接通邮箱或具备发送权限。
+一套离线安装的外贸 AI 工作模板。一个总经办管理规则、记忆和工具，一个主业务部保存业务资料；默认配置 Claude、Codex、Gemini、Muse、Grok 五家（主人可取消不用的，Cursor 可选），共用同一份规则正本，其中 Grok 支持命令行与 App/bot 两种形态。安装不表示已登录平台、已接通邮箱或具备发送权限。
 
 ```text
 实例/
 ├── AGENTS.md · CLAUDE.md · GEMINI.md · MUSE.md · GROKBOT.md
-├── os/                 控制塔
+├── os/                 总经办
 │   ├── kernel/         frontdoor.md 是唯一前门正本
 │   ├── skills/         技能正本，五家引擎按各自入口链接、复制或镜像读取
 │   ├── bin/ · tests/   工具与自检
@@ -25,7 +27,7 @@
 │   ├── state/          主表.md：主线、待办、决定一张表
 │   ├── inbox/          pending/ 投递，receipts/ 收编回执
 │   └── local/          本机私密覆盖
-└── trade/              外贸舱
+└── trade/              主业务部
     ├── company-profile/ · clients/
     ├── campaigns/      开发项目，含 _template/
     ├── knowledge/ · outputs/
@@ -33,7 +35,7 @@
     └── 流程卡.md
 ```
 
-安装包里的 `engine/` 存模板规则、技能、工具、通用知识；实例里的 `os/` 与 `trade/` 接收安装结果。默认不设个人舱，只用一个外贸舱。可选多业务部下一版提供，本版不创建多个业务部。
+安装包里的 `engine/` 存模板规则、技能、工具、通用知识；实例里的 `os/` 与 `trade/` 接收安装结果。默认不设个人舱，只有主业务部 trade/。可选多业务部已提供，仅面向有电脑、有本地正本的实例；不开第二部就不生成登记表。
 
 首次安装需要 Python 3.9+，只装到尚不存在的新目录，不动已有文件夹；任何一步会改到现有内容，先停下来问：
 
@@ -112,3 +114,9 @@ python3 -B tests/verify_upgrade.py
 自维护命令：`python3 os/bin/health.py`、`python3 os/bin/health.py --fix`、`python3 os/bin/grow.py weekly`、`python3 os/bin/grow.py monthly`。安全修复只改可再生派生物；成长建议仍待主人确认。可选 `schedule.py enable growth` 与 `schedule.py enable prune`，不会随旧三个任务默认启用。
 
 离线真实升级验收可运行 `python3 -B tests/verify_upgrade.py --baseline /path/to/offline-0.2-package`；不提供旧发布包时执行新装、布局迁移及个人文件升级保护检查，不冒充真实旧版升级。
+
+## 新增业务部（0.4.0 已提供，可选）
+
+日常照旧使用；确实有两条独立业务时再新增业务部，AI 写入前必须先弄清当前在做哪一部。
+
+单部用户不用增加设置。新增、停用与修复让 AI 按[业务部技术附录](docs/UNITS.md)执行；停用部的业务工具全部拒绝运行，只能通过 `unit lookup` 查看客户最小信息。

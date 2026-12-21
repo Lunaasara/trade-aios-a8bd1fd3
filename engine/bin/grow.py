@@ -8,17 +8,21 @@ import datetime as dt
 import re
 from health import exam_records
 from muse_common import *
-from trade_common import main_guard, unique
+from trade_common import main_guard, unique, unit_dir, unit_state_dir, scoped_entries
+from customer import parse_unit_args
+from correction import _cards
 
 
-def weekly():
+def weekly(unit="trade"):
+    state = unit_state_dir(unit, ROOT)
     since=dt.datetime.now().timestamp()-7*86400
-    cards=[p for p in (ROOT/'os/memory/feedback').glob('*.md') if p.stat().st_mtime>=since]
-    exams=[r for r in exam_records() if age(r.get('time'))<=168]
+    cards=[p for p in _cards(unit=unit) if p.stat().st_mtime>=since]
+    exams=[r for r in exam_records(unit=unit) if age(r.get('time'))<=168]
     failed=[r for r in exams if r.get('result')=='fail']
-    previous=read_json(STATE/'grow-weekly.json');book=read_json(ROOT/'os/muse/errorbook.json').get('entries',[])
+    previous=read_json(state/'grow-weekly.json');book=scoped_entries(read_json(ROOT/'os/muse/errorbook.json').get('entries',[]),unit,ROOT)
     new=[e for e in book if previous.get('errors',{}).get(e['id'])!=sha(json.dumps(e,sort_keys=True))]
-    hb=read_json(STATE/'muse-heartbeat-received.json') or read_json(STATE/'muse-heartbeat.json')
+    heartbeat_state=export_state(unit,'inquiry','muse')
+    hb=read_json(heartbeat_state/'muse-heartbeat-received.json') or read_json(heartbeat_state/'muse-heartbeat.json')
     lines=['# 成长周报（读者：两者）','','状态：候选，待主人确认；自报不等于已学会。','','## 学到了什么']
     lines+=['- 新增或变动纠正卡：'+p.name+'；来源 hash '+sha(p.read_bytes()) for p in cards] or ['- 本周没有新纠正证据。']
     for p in cards:
@@ -36,25 +40,26 @@ def weekly():
     lines+=['- '+e['id']+' 建议：'+e['answer']+'；用题目“'+e['question']+'”验收。' for e in new]
     from adapt import score
     lines+=['','## 跨引擎变体质量（仅建议，不自动改规则）']
-    for name,row in score().items():
+    for name,row in score(unit=unit).items():
         lines.append('- '+name+'：通过率 '+format(row['pass_rate'],'.0%')+'；返工率 '+format(row['rework_rate'],'.0%')+('；建议复核变体，plan 已降权' if row['weight']<0.7 else ''))
     body='\n'.join(lines)+'\n'; date=dt.date.today().isoformat()
-    out=inside('trade/outputs/成长周报-'+date+'.md');out.parent.mkdir(parents=True,exist_ok=True)
+    out=inside(unit_dir(unit, ROOT)/'outputs'/('成长周报-'+date+'.md'));out.parent.mkdir(parents=True,exist_ok=True)
     if out.exists() and out.read_text(encoding='utf-8')!=body:out=unique(out)
     out.write_text(body,encoding='utf-8')
     # 同一输入建议只投一次；用原证据指纹去重，不用生成时间。
-    h=sha(body);ident='growth-'+h[:20];folder=inside('os/inbox/pending/'+ident)
+    h=sha(unit+'\0'+body);ident='growth-'+h[:20];folder=inside('os/inbox/pending/'+ident)
     if not folder.exists():
         folder.mkdir(parents=True);payload=folder/'payload.md'
         payload.write_text('---\ncategory: 规则建议\nsource: local\ncreated_at: '+now()+'\nstatus: pending-owner\n---\n'+body,encoding='utf-8')
-        write_json(folder/'meta.json',{'id':ident,'source':'local-growth','category':'规则建议','created_at':now(),'time':stamp(),'status':'pending','payload':'payload.md','original_name':out.name,'sha256':sha(payload.read_bytes()),'requires_owner_confirmation':True})
-    write_json(STATE/'grow-weekly.json',{'time':now(),'errors':{e['id']:sha(json.dumps(e,sort_keys=True)) for e in book}})
-    append(STATE/'growth-log.jsonl',{'time':now(),'report':out.relative_to(ROOT).as_posix(),'correction_count':len(list((ROOT/'os/memory/feedback').glob('*.md'))),'exam_pass_rate':sum(r.get('result')=='pass' for r in exams)/len(exams) if exams else None})
+        write_json(folder/'meta.json',{'id':ident,'unit':unit,'source':'local-growth','category':'规则建议','created_at':now(),'time':stamp(),'status':'pending','payload':'payload.md','original_name':out.name,'sha256':sha(payload.read_bytes()),'requires_owner_confirmation':True})
+    write_json(state/'grow-weekly.json',{'time':now(),'errors':{e['id']:sha(json.dumps(e,sort_keys=True)) for e in book}})
+    append(state/'growth-log.jsonl',{'time':now(),'report':out.relative_to(ROOT).as_posix(),'correction_count':len(_cards(unit=unit)),'exam_pass_rate':sum(r.get('result')=='pass' for r in exams)/len(exams) if exams else None})
     return {'report':out.relative_to(ROOT).as_posix(),'proposal':ident,'status':'待主人确认'}
 
-def monthly():
-    hits=read_json(STATE/'correction-hits.json'); groups={}; stale=[]
-    for p in (ROOT/'os/memory/feedback').glob('*.md'):
+def monthly(unit="trade"):
+    state = unit_state_dir(unit, ROOT)
+    hits=read_json(state/'correction-hits.json'); groups={}; stale=[]
+    for p in _cards(unit=unit):
         last=hits.get(p.name)
         baseline=last or dt.datetime.fromtimestamp(p.stat().st_mtime,dt.timezone.utc).isoformat()
         if age(baseline)>=90*24:stale.append({'card':p.name,'status':'待复核','reason':'90 天无已登记命中' if last else '无命中登记，卡已超过 90 天；不能推断从未使用'})
@@ -65,13 +70,13 @@ def monthly():
         for value in re.findall(r'(?m)^(?:expires|review_by|valid_until):\s*(\d{4}-\d{2}-\d{2})',text(p)):
             if value<dt.date.today().isoformat():expired.append(p.relative_to(ROOT).as_posix())
     result={'time':now(),'review_candidates':stale,'merge_suggestions':duplicates,'expired_knowledge':expired,'status':'仅建议，不删除或改写原卡'}
-    write_json(STATE/'growth-review-candidates.json',result)
-    out=unique(inside('trade/outputs/月度修剪-'+dt.date.today().isoformat()+'.md'));out.parent.mkdir(parents=True,exist_ok=True)
+    write_json(state/'growth-review-candidates.json',result)
+    out=unique(inside(unit_dir(unit, ROOT)/'outputs'/('月度修剪-'+dt.date.today().isoformat()+'.md')));out.parent.mkdir(parents=True,exist_ok=True)
     out.write_text('# 月度修剪（读者：两者）\n\n```json\n'+json.dumps(result,ensure_ascii=False,indent=2)+'\n```\n',encoding='utf-8')
     return dict(result,report=out.relative_to(ROOT).as_posix())
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('cmd',choices=['weekly','monthly']);a=p.parse_args()
-    print(json.dumps(weekly() if a.cmd=='weekly' else monthly(),ensure_ascii=False,indent=2))
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('cmd',choices=['weekly','monthly']);a=parse_unit_args(p)
+    print(json.dumps(weekly(unit=a.unit) if a.cmd=='weekly' else monthly(unit=a.unit),ensure_ascii=False,indent=2))
 
 if __name__=='__main__':sys.exit(main_guard(main))

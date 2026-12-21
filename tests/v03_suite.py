@@ -286,11 +286,14 @@ def suite(t,work):
     # 导出许可变更后只放开指定 price-tiers。
     a=read(inst/'os/answers.json');a['muse_can_read_prices']='是';write_json(inst/'os/answers.json',a)
     t.expect('旧价目开关不沿用询盘包',run('muse_bridge','publish','--channel','folder','--remote',remote));t.verify('询盘包无价目','trade/company-profile/price-tiers.md' not in read(remote/'mirror.json')['files'])
+    t.expect('未批准价目拒绝报价导出',run('muse_bridge','publish','--channel','folder','--remote',remote,'--purpose','quote','--include-prices'),1)
+    (inst/'trade/company-profile/price-tiers.md').write_text(t.approved_prices(),encoding='utf-8')
     t.expect('单独报价用途显式导出',run('muse_bridge','publish','--channel','folder','--remote',remote,'--purpose','quote','--include-prices'));t.verify('仅独立报价包出现价目','trade/company-profile/price-tiers.md' in read(remote/'quote-mirror.json')['files'])
     # 符号链接攻击不能损害外部文件。
     victim=work/'victim';victim.write_text('unchanged');(remote/'mirror.json.writing').symlink_to(victim)
     t.expect('固定临时名链接不被跟随',run('muse_bridge','publish','--channel','folder','--remote',remote));t.verify('远端临时链接未伤外部',victim.read_text()=='unchanged')
     target=inst/'os/muse/zero-install/knowledge-1.md'
+    target.parent.mkdir(parents=True,exist_ok=True)
     if target.exists():target.unlink()
     target.symlink_to(victim);run('health','--fix');t.verify('health 拒绝包内链接越界',victim.read_text()=='unchanged')
     target.unlink()

@@ -102,6 +102,8 @@ python3 os/bin/muse_bridge.py publish --channel folder --remote /path/to/private
 
 询盘包为 mirror.json，报价包为 quote-mirror.json；两包即使放在同一 remote 目录，文件访问能力也没有隔离。报价包不能通过 refresh 写入询盘工作副本，独立报价会话只读取其明确限定的资料范围。
 
+非默认业务部或接收方的镜像按 `mirrors/<接收方>/<业务部>/<用途>.json` 存放；主部 trade＋muse 仍沿用 mirror.json/quote-mirror.json。存在业务部登记表或指定非默认范围时，`refresh` 确认后仅新增独立资料快照并回读，不覆盖共享画像、错题本和业务原件；返回 `runtime_ready: false`，不推进开工门就绪状态。快照不是可运行实例，多部工具仍须在本地正本运行，不能把下载成功当成 Muse 已接通。
+
 GitHub 模式的绝对目录参数仅为离线 transport 模拟测试，不表示远端已连接。实时 GitHub 与 Muse 设置/定时能力需要安装者现场验证，本包不预填验收结论。
 
 六类 frontmatter：报告、学习记录、规则建议、知识卡、交付物、心跳；source 固定 muse，created_at 使用带时区的 ISO 时间。学习记录另有 owner_quote、scene，缺一拒收并记理由。pull 仅投递 pending，不合并正本。学习记录的原话真实性由本地复核，机器只检查结构。
@@ -191,3 +193,19 @@ check 同时生成 outbox 交付证据包（正文、start 记录、回执）。
 融合规则、资料对照与价格用途边界见 [融合式接入](MERGE-FIRST.md)。
 
 本地托管工具只维护实例根文件，管不到 ~/.claude 等其他位置；容量检查须由主人提供平台上限并传 --max-chars 或 --max-bytes，未传不检查上限。块外正常编辑可在完整备份后更新或剥离，当前块外内容保留并成为新基线。写后核验失败自动还原本次备份与旧登记，并明确报错；云端能力仍待验证。
+
+## 多业务部与融合式接入一起用
+
+先定业务部，再把同一组 `--unit <业务部代号> --purpose inquiry或quote --recipient <接收方代号>` 显式传给 kbpack、engine_setup、muse_bridge 和 muse_gate；运行号、开工读证、抽查题、导出和交付回执必须匹配同一组范围，不能拿 A 部就绪替 B 部、拿询盘包替报价包。总经办的设置和托管块仍只有一份；切业务部不会重写已有设置，默认零写入、异常退回独立文件的规矩照旧。
+
+以下虚构 B 部已由本地 `unit add` 建好。生成知识包与状态查询只在本地执行；发布到远端仍须遵守现有授权和通道规则。
+
+```bash
+python3 os/bin/kbpack.py build --unit b --purpose inquiry --recipient muse
+python3 os/bin/kbpack.py export --unit b --purpose inquiry --recipient muse --to /path/to/b-inquiry-upload
+python3 os/bin/engine_setup.py status --unit b --purpose inquiry --recipient muse --draft /path/to/b-draft.md
+```
+
+B 部询盘包在 `os/muse/packs/muse/b/inquiry/`；同部报价另用 `quote`，不同接收方换代号。默认主部 trade＋inquiry＋muse 继续兼容 `os/muse/kbpack/`；主部 mirror.json/quote-mirror.json 保留，其他部镜像清单按 `mirrors/<接收方>/<业务部>/<用途>.json` 区分。按工具返回的实际路径加载，不能沿用其他部固定路径。独立报价发布还须明确 `--purpose quote --include-prices`，只放本部获批价目；任何部价目不进询盘包。纯云端无本地正本仍不支持新增业务部，先用产品线标签。
+
+默认范围补题后可再次导出到原目录，前提是目录只含同范围本包已知文件；不同业务部、用途、接收方使用独立空目录。停用部所有业务工具拒绝运行，仅 `unit lookup` 提供客户最小查询。详见[业务部附录](UNITS.md)。

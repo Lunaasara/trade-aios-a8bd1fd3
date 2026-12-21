@@ -10,9 +10,9 @@ import json
 import re
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
-from customer import ChineseParser
+from customer import ChineseParser, parse_unit_args
 from pre_send_check import registered_rows, price_text, matching_price_rows
-from trade_common import ROOT, inside, unique, safe_name, main_guard
+from trade_common import ROOT, inside, unique, safe_name, main_guard, unit_dir
 
 
 def scalar(s):
@@ -76,7 +76,9 @@ def qty_matches(condition, qty):
     return qty == n
 
 
-def make(order):
+def make(order, unit="trade"):
+    unit_dir(unit)
+    if order.get("unit", unit) != unit: raise ValueError("订单业务部与当前任务不一致")
     aliases = {'客户':'customer','型号':'model','数量':'quantity','单价':'unit_price','币种':'currency','术语':'terms','付款':'payment','有效期':'valid_until'}
     order = {aliases.get(k,k):v for k,v in order.items()}
     for k in ('customer','currency','terms','payment','valid_until'):
@@ -87,7 +89,7 @@ def make(order):
     if expiry < dt.date.today(): raise ValueError('订单有效期已过')
     raw_items = order.get('items', [order])
     if not isinstance(raw_items, list) or not raw_items: raise ValueError('items 必须为非空列表')
-    rows = list(registered_rows(price_text())); items = []
+    rows = list(registered_rows(price_text(unit=unit))); items = []
     for raw in raw_items:
         raw = {aliases.get(k,k):v for k,v in raw.items()}
         model = safe_name(raw['model']); qty = number(raw['quantity'], True); price = number(raw['unit_price'], True)
@@ -124,7 +126,7 @@ def make(order):
     deposit = money(total * percent / 100); balance = total - deposit
     for k,v in [('deposit', deposit), ('balance', balance)]:
         if k in order and number(order[k]) != v: raise ValueError(k + ' 与独立复算不符')
-    outdir = inside('trade/outputs/quotes/' + customer, ROOT / 'trade'); outdir.mkdir(parents=True, exist_ok=True)
+    outdir = inside(unit_dir(unit) / 'outputs/quotes' / customer, unit_dir(unit)); outdir.mkdir(parents=True, exist_ok=True)
     stem = str(dt.date.today()) + '-' + safe_name(items[0][0]); base = outdir / stem
     n = 0
     while True:
@@ -187,6 +189,6 @@ def make(order):
 
 
 def main():
-    p=ChineseParser(description=__doc__); p.add_argument('order'); a=p.parse_args(); make(load_order(a.order))
+    p=ChineseParser(description=__doc__); p.add_argument('order'); a=parse_unit_args(p); make(load_order(a.order),unit=a.unit)
 
 if __name__ == '__main__': sys.exit(main_guard(main))

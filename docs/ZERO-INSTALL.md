@@ -192,3 +192,7 @@
   - 交互安装：`git clone <模板仓地址> && cd trade-aios-template && python3 install/setup.py --target ~/TradeOS`
   - 跳过提问直接按示例配置安装：`--answers examples/trade-answers.example.json`
 - **后续升级**：在电脑上重新拉取最新仓库代码后，在安装命令后面加上 `--upgrade` 参数运行；升级只会更新系统自带的方法层，不会覆盖你保存在本地的公司档案和纠正记录。
+
+## 多业务部边界
+
+0.4.0 可选多业务部仅支持有电脑、有本地正本的实例。零安装纯云端不执行 `unit add`，先用标签区分产品线；不声称本地业务部、读证明或权限隔离已接通。所有业务部价目均不得加入询盘知识包。

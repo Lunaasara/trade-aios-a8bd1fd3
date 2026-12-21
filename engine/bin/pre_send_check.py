@@ -10,6 +10,7 @@ from decimal import Decimal
 from email.utils import getaddresses
 from pathlib import Path
 from customer import ChineseParser, find_card, single_line
+from trade_common import unit_dir, unit_rel, price_paths
 
 ROOT = Path(__file__).resolve().parents[2]
 PROFILE = ROOT / 'trade' / 'company-profile'
@@ -23,8 +24,8 @@ NUMBER = r'\d+(?:,\d{3})*(?:\.\d+)?'
 DOMAIN = r'(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}'
 
 
-def profile_text(filename):
-    path = PROFILE / filename
+def profile_text(filename, unit='trade'):
+    path = unit_dir(unit, root=ROOT) / 'company-profile' / filename
     return path.read_text(encoding='utf-8') if path.exists() else ''
 
 
@@ -97,32 +98,26 @@ def matching_price_rows(model, currency, value, rows):
             and (currency, value) in values]
 
 
-def price_text():
-    """只在 quote 模式调用；相对路径以实例根为基准，失败不回退旧价目。"""
-    answers = ROOT / 'os/answers.json'
-    config = json.loads(answers.read_text(encoding='utf-8')) if answers.exists() else {}
-    value = config.get('price_file', 'trade/company-profile/price-tiers.md')
-    if not isinstance(value, str) or not value.strip():
-        raise ValueError('price_file 必须为非空路径')
-    path = Path(value).expanduser()
-    if not path.is_absolute():
-        path = ROOT / path
-    return path.read_text(encoding='utf-8')
+def price_text(unit='trade'):
+    """只在 quote 模式打开当前业务部登记价目；失败不回退其他部。"""
+    unit_dir(unit, root=ROOT)
+    return price_paths(root=ROOT)[unit].read_text(encoding='utf-8')
 
 
-def check(text, client=None, recipients=(), mode='inquiry'):
+def check(text, client=None, recipients=(), mode='inquiry', unit='trade'):
+    unit_dir(unit, root=ROOT)
     findings = []
     def add(gate, level, message):
         findings.append({'gate': gate, 'level': level, 'message': message})
     data = None
     if recipients and client:
         try:
-            _, data, _ = find_card(client)
+            _, data, _ = find_card(client, unit=unit)
         except ValueError as exc:
             add(1, 'REVIEW', str(exc))
     elif recipients:
         add(1, 'REVIEW', '提供了收件人但没有客户名称，请用 --client 指定客户卡')
-    basics = profile_text('company-basics.md')
+    basics = profile_text('company-basics.md', unit=unit)
     own = set()
     for line in basics.splitlines():
         match = re.match(r'^\s*(?:[-*]\s*)?(?:\*\*)?我方域名\s*[:：](.*)', line)
@@ -156,7 +151,7 @@ def check(text, client=None, recipients=(), mode='inquiry'):
     else:
         # 只在报价模式打开价目；数字、数量或其他型号的价格均不能单独作依据。
         try:
-            rows = list(registered_rows(price_text()))
+            rows = list(registered_rows(price_text(unit=unit)))
         except (OSError, UnicodeError, ValueError, TypeError, AttributeError):
             rows = []
             add(2, 'REVIEW', '配置的 price_file 无法读取或配置无效；未回退默认价目，请核对路径与文件')
@@ -168,7 +163,7 @@ def check(text, client=None, recipients=(), mode='inquiry'):
                     add(2, 'REVIEW', '未找到同一行型号、币种与价格匹配的有效已批记录；演示标记、批准状态、有效期及适用条件缺项均须复核：' + label)
         if detected:
             add(2, 'INFO', '仅做同行文本匹配；配置、数量档、贸易条件、有效期与批准状态仍须人审')
-    products = profile_text('product-master.md')
+    products = profile_text('product-master.md', unit=unit)
     for model in sorted(set(re.findall(r'\b[A-Za-z][A-Za-z0-9]*(?:[-‐‑–][A-Za-z0-9]+)+\b', text))):
         if not any(c.isdigit() for c in model) or model.upper() in ABBREVIATIONS:
             continue
@@ -179,7 +174,7 @@ def check(text, client=None, recipients=(), mode='inquiry'):
     for phrase in CLICHES:
         if re.search(r'\b' + re.escape(phrase) + r'\b', normalized):
             add(3, 'REVIEW', '请改掉英文套话：' + phrase)
-    caliber = profile_text('caliber-table.md')
+    caliber = profile_text('caliber-table.md', unit=unit)
     in_forbidden = False
     for line in caliber.splitlines():
         if re.match(r'^##\s+', line):
@@ -207,7 +202,7 @@ def check(text, client=None, recipients=(), mode='inquiry'):
     ]
     for pattern, message in business:
         if re.search(pattern, text, re.I):
-            add(3, 'REVIEW', message)
+            add(3, 'REVIEW', message.replace('trade/', unit_rel(unit, root=ROOT) + '/'))
 
     commitments = [r'\bguarantee\w*\b', r'\bexclusive\b', r'\bsole\s+agent\b',
                    r'\bwe\s+(?:promise|commit)\b', r'\bfree\s+of\s+charge\b',
@@ -239,7 +234,9 @@ def main(argv=None):
     parser.add_argument('--client', type=single_line, help='客户名称或域名')
     parser.add_argument('--to', help='收件邮箱，多个用逗号分隔')
     parser.add_argument('--json', action='store_true', help='输出机器可读结果，说明仍用中文')
-    a = parser.parse_args(argv)
+    parser.add_argument('--unit', default=None, help='当前业务部代号')
+    from customer import parse_unit_args
+    a = parse_unit_args(parser, argv, write=False)
     try:
         text = Path(a.file).read_text(encoding='utf-8') if a.file else a.text
     except (OSError, UnicodeError):
@@ -250,8 +247,8 @@ def main(argv=None):
     if (a.to is not None and not recipients) or any(not re.fullmatch(r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@" + DOMAIN, address, re.I) for address in recipients):
         parser.error('收件邮箱格式不正确，请填写完整地址，多个用逗号分隔')
     try:
-        result = check(text, a.client, recipients, a.mode)
-    except (OSError, UnicodeError):
+        result = check(text, a.client, recipients, a.mode, unit=a.unit)
+    except (OSError, UnicodeError, ValueError):
         result = {'status': 'NEEDS-REVIEW', 'checks': [{'gate': 0, 'level': 'BLOCK', 'message': '无法读取客户或公司档案，请检查权限与 UTF-8 编码'}]}
     if a.json:
         print(json.dumps(result, ensure_ascii=False, indent=2))

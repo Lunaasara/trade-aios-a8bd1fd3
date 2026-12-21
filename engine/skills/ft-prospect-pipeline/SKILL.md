@@ -4,21 +4,26 @@ description: AI 客户开发流水线；用于 SDR、挖客户、登记台、审
 ---
 # AI 客户开发流水线
 
+## 当前业务部（开工先定）
+
+先按 `os/kernel/routing.md` 定业务部，再用 `python3 os/bin/unit.py path <业务部代号>` 解析目录。本文 `<当前业务部目录>/` 均替换为解析结果；单部恒等 `trade/`。业务工具每次显式传 `--unit <业务部代号>`，交接保留业务部与用途，不改全局当前部。公司知识库固定 `trade/knowledge/`；只读本部专属卡及全公司适用纠正，不读其他部客户或价目。纯云端无本地正本不执行 `unit add`。
+
+
 读者：AI。先读 `os/kernel/trade-rules.md`、流程卡、公司事实与客户动态。没有浏览器就输出检查清单；无依据不填分、不编联系人、不把计划当已执行。潜客名单的正式名称为「客户登记台」。
 
 ## 开工先做
 
 先 `python3 os/bin/adapt.py plan --contract delivery --engine <自己>`，按输出变体执行；交付前 `python3 os/bin/adapt.py verify --contract delivery --evidence <证据文件>`。上专家触发加 --expert，取本引擎可用的独立调用方法。
 
-执行第四反射；必跑 `python3 os/bin/kb_lookup.py "客户开发" --layer all -n 5`。
+执行第四反射；必跑 `python3 os/bin/kb_lookup.py --unit <业务部代号> "客户开发" --layer all -n 5`。
 市场边界未定调 `ft-market-research`；主体核验在③b/⑤条件触发调 `ft-prospect-diligence`，不在开工无条件调用。先取静态上下文（company-profile、ICP、knowledge），再取动态上下文（客户卡、登记台、最近往来、监控信号）。本技能负责串联，不替代各技能专业核验。
 
 入口：明确做 SDR 八主步（含③b联系人瀑布子步）直入本技能；混合/模糊请求先 `ft-sales-router` 定性分流。脚本仓内在 `engine/bin/`、安装后在 `os/bin/`，下文以 `os/bin/` 记。
 
 | 步骤 | 调技能/脚本 | 输入→产出 | 停手条件 | 降级（无浏览器/无付费/无联系人） |
 |---|---|---|---|---|
-| ① ICP 定位 | `ft-customer-development` Step1；市场边界未定先 `ft-market-research` | company-profile+历史成交→`trade/campaigns/<项目>/icp.md`（规模/市场/场景/排除，每条注依据，未知标假设） | 档案缺产品/型号/MOQ/交期四项先 `intake`；排除不清 | 无浏览器只用内部档案，外部项标假设 |
-| ② 搜索策略 | `ft-customer-development` Step2 种子反推词库；渠道选型参 `ft-market-research` 源族 | ICP+种子客户官网→`trade/campaigns/<项目>/search-strategy.md`（词库/搜索式/主渠道/排除词） | 只有产品名无客户角色；依赖未授权付费源 | 无浏览器只出词库标待执行不报命中；无付费限公开源，付费源显名剔除 |
+| ① ICP 定位 | `ft-customer-development` Step1；市场边界未定先 `ft-market-research` | company-profile+历史成交→`<当前业务部目录>/campaigns/<项目>/icp.md`（规模/市场/场景/排除，每条注依据，未知标假设） | 档案缺产品/型号/MOQ/交期四项先 `intake`；排除不清 | 无浏览器只用内部档案，外部项标假设 |
+| ② 搜索策略 | `ft-customer-development` Step2 种子反推词库；渠道选型参 `ft-market-research` 源族 | ICP+种子客户官网→`<当前业务部目录>/campaigns/<项目>/search-strategy.md`（词库/搜索式/主渠道/排除词） | 只有产品名无客户角色；依赖未授权付费源 | 无浏览器只出词库标待执行不报命中；无付费限公开源，付费源显名剔除 |
 | ③ 多渠道搜客 | `ft-customer-development` Step2 执行；`registry.py add` 唯一写入口。分支：社媒线索→`ft-social-acquisition`（只草稿本人操作）；展会名单→`ft-trade-show`；授权批量→`laifaxin-leadgen`（过其硬门）。`ft-alibaba-ops`/`b2b-platforms`/`ft-website-growth` 非搜客不调 | 搜索式→登记台候选行（公司+官网+主体锚+来源+日期），候选不冒充合格 | 无域名/询盘原文/邮箱后缀任一锚不入册；目录/海关数据不直导群发 | 无浏览器只收主人名单/名录入册标待核；无付费量小如实报不凑数；无联系人照常入册 |
 | ③b 联系人瀑布 | `ft-prospect-diligence` 决策链段 | 候选行→联系人+验证状态。公开源按可信度串联：官网团队页→展会/协会名录→工商登记→职业档案公开页→媒体/招聘→命中可信即停（通用邮箱只记录标职能邮箱，不在瀑布中外发转介），逐源记来源/日期/置信 | 格式推断须同域≥3 已知邮箱一致且只标未验证，永不进可发收件人；不编人名 | 无联系人停在公司层，⑥改 route-finding 型、⑦只出无收件人骨架 |
 | ④ 批量评分 | 五维判分：产品匹配/客户类型/市场匹配/企业规模/合作潜力各0–2等权合计10，A≥8、B5–7、C≤4；`registry.py update` 写分（自动算等级）、`gate` 核双门、`stats` 看过门率 | 候选+证据→Fit 分+逐项依据+等级。评分等级/价值档/温度三字段禁混用 | 任一维无依据整行不写分只记待核（脚本要求五维全填+依据）；双门未过不进审信 | 证据不足不凑分；无联系人可评分但触达门必不过 |
@@ -81,10 +86,10 @@ Mail Group＝主邮件＋补邮件＋价值邮件，可用于A级或展后热线
 专家留痕：<匹配谁/用了哪条判据/改了哪一处，或未触发>
 
 ## 交接：写回 CRM 总表
-所有已确认进展用 `python3 os/bin/customer.py update "<客户名>" --set current_stage=<阶段> --evidence "<本次阶段证据>" --set next_action="<具体动作>" --set due_date=<YYYY-MM-DD> --set ball=<us或them> --set risk_blocker="<风险>" --set evidence_locator="<证据位置>"`；真实互动用 customer.py log 并记录 last_meaningful_touch。开发登记用 registry.py update。阶段＝线索→询盘→已报价→样品→谈判→成交→复购，另有流失/休眠；无阶段证据拒绝上移。草稿阶段只 customer.py note，不更新阶段或真实互动。技能不得直接改表格文件；脚本负责客户卡、总表与同步冲突。
+所有已确认进展用 `python3 os/bin/customer.py --unit <业务部代号> update "<客户名>" --set current_stage=<阶段> --evidence "<本次阶段证据>" --set next_action="<具体动作>" --set due_date=<YYYY-MM-DD> --set ball=<us或them> --set risk_blocker="<风险>" --set evidence_locator="<证据位置>"`；真实互动用 customer.py log 并记录 last_meaningful_touch。开发登记用 registry.py update。阶段＝线索→询盘→已报价→样品→谈判→成交→复购，另有流失/休眠；无阶段证据拒绝上移。草稿阶段只 customer.py note，不更新阶段或真实互动。技能不得直接改表格文件；脚本负责客户卡、总表与同步冲突。
 
 ### Muse 每日 SDR 挖掘如何进客户登记台
-Muse（及 Grok App）不得直接修改本地 `trade/clients/客户登记台.csv` 或 XLSX 表格，必须走收件门导入链路：
+Muse（及 Grok App）不得直接修改本地 `<当前业务部目录>/clients/客户登记台.csv` 或 XLSX 表格，必须走收件门导入链路：
 1. Muse 每日按 ICP 挖掘与背调，产出客户登记台新增/更新行（带来源、主体锚与合规 frontmatter，`source: muse`）。
 2. 投入云端 `outbox/`，本地运行 `python3 os/bin/cloud_bridge.py pull` 拉取到 `os/inbox/pending/`。
-3. 核验来源与字段后，在本地逐行运行 `python3 os/bin/registry.py add/update` 导入客户登记台（脚本校验双门、邮箱状态与冲突，禁止手工直接改表；registry 无 import 命令）。
+3. 核验来源与字段后，在本地逐行运行 `python3 os/bin/registry.py --unit <业务部代号> add/update` 导入客户登记台（脚本校验双门、邮箱状态与冲突，禁止手工直接改表；registry 无 import 命令）。

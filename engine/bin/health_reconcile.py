@@ -8,7 +8,7 @@ import re
 import shutil
 import uuid
 from pathlib import Path
-from trade_common import ROOT, inside, digest, save_json
+from trade_common import ROOT, inside, digest, save_json, unit_dir, unit_state_dir
 from muse_common import STATE, now, append, read_json
 
 
@@ -20,8 +20,8 @@ class FailCheck(Exception):
     """检查明确失败且无法自动修复。"""
 
 
-def backup(paths, label):
-    folder=inside(STATE/'reconcile-backups'/(label+'-'+uuid.uuid4().hex))
+def backup(paths, label, unit="trade"):
+    folder=inside(unit_state_dir(unit, ROOT)/'reconcile-backups'/(label+'-'+uuid.uuid4().hex))
     manifest={}
     for raw in paths:
         p=inside(raw);rel=p.relative_to(ROOT).as_posix()
@@ -34,9 +34,9 @@ def backup(paths, label):
     return folder.relative_to(ROOT).as_posix()
 
 
-def pending(key, detail):
+def pending(key, detail, unit="trade"):
     import hashlib
-    ident='reconcile-'+hashlib.sha256(key.encode()).hexdigest()[:20]
+    ident='reconcile-'+hashlib.sha256((unit+":"+key).encode()).hexdigest()[:20]
     folder=inside(ROOT/'os/inbox/pending'/ident)
     meta=read_json(folder/'meta.json')
     if meta.get('status') in ('pending','processing'):return folder.relative_to(ROOT).as_posix()
@@ -44,13 +44,13 @@ def pending(key, detail):
         ident+='-'+uuid.uuid4().hex[:8];folder=inside(ROOT/'os/inbox/pending'/ident)
     folder.mkdir(parents=True)
     save_json(folder/'payload.json',{'check':key,'reason':detail,'next':'核对来源并补回执；不自动修改业务事实或权限','time':now()})
-    save_json(folder/'meta.json',{'id':ident,'source':'local:health','type':'reconcile','status':'pending',
+    save_json(folder/'meta.json',{'id':ident,'source':'local:health','type':'reconcile','unit':unit,'status':'pending',
              'time':now(),'created_at':now(),'payload':'payload.json','original_name':ident+'.json',
              'sha256':digest(folder/'payload.json')})
     return folder.relative_to(ROOT).as_posix()
 
 
-def observe(name, specs):
+def observe(name, specs, unit="trade"):
     import sync_engines as sync
     import engine_setup
     if name=='entries':
@@ -92,12 +92,12 @@ def observe(name, specs):
         raise SkipCheck(engine+' 本地渲染已就绪，尚未完成外部平台设置回显（AWAITING_SETTINGS_ECHO）')
     if name=='crm':
         import crm_store as crm
-        if not (ROOT/'trade/clients').is_dir():raise SkipCheck('缺少客户目录 trade/clients')
-        if crm.table_changes():raise ValueError('CRM 表有未同步编辑；保留原件，需三方合并后写回')
-        if crm.load_state().get('conflicts'):raise ValueError('CRM 有未处理冲突')
-        cards={crm.key(r):r for r in crm.card_rows()}
-        expected=crm.load_state().get('baseline',{})
-        return crm.TABLE.exists() and cards==expected,'客户卡与总表共同基线'
+        if not (unit_dir(unit,ROOT)/'clients').is_dir():raise SkipCheck('缺少客户目录 trade/clients')
+        if crm.table_changes(unit=unit):raise ValueError('CRM 表有未同步编辑；保留原件，需三方合并后写回')
+        if crm.load_state(unit=unit).get('conflicts'):raise ValueError('CRM 有未处理冲突')
+        cards={crm.key(r):r for r in crm.card_rows(unit=unit)}
+        expected=crm.load_state(unit=unit).get('baseline',{})
+        return crm.table_path(unit).exists() and cards==expected,'客户卡与总表共同基线'
     if name=='send_gate':
         answers_path=ROOT/'os/answers.json'
         if not answers_path.is_file():raise SkipCheck('缺少 os/answers.json')
@@ -134,7 +134,7 @@ def observe(name, specs):
     raise FailCheck('未知期望检查：'+name)
 
 
-def repair(name, detail):
+def repair(name, detail, unit="trade"):
     import sync_engines as sync
     if name=='entries':
         saved=backup([ROOT/rel for rel in detail],name)
@@ -160,11 +160,12 @@ def repair(name, detail):
         engine_setup.render();return saved
     if name=='crm':
         import crm_store as crm
-        with crm.write_lock():
-            ok,_=observe('crm',[])
+        with crm.write_lock(unit=unit):
+            ok,_=observe('crm',[],unit=unit)
             if ok:return None
-            saved=backup([crm.TABLE,crm.TABLE.with_suffix('.xlsx'),crm.TABLE.with_suffix('.rules.json'),crm.STATE],name)
-            crm.refresh_view()
+            table=crm.table_path(unit)
+            saved=backup([table,table.with_suffix('.xlsx'),table.with_suffix('.rules.json'),crm.state_path(unit)],name,unit=unit)
+            crm.refresh_view(unit=unit)
         return saved
     if name=='send_gate':
         saved=backup([STATE/'send-gates.json'],name);save_json(inside(STATE/'send-gates.json'),detail);return saved
@@ -185,16 +186,17 @@ def repair(name, detail):
     raise ValueError('没有安全修复方法')
 
 
-def reconcile():
+def reconcile(unit="trade"):
     import adapt
     import fcntl
-    lock=inside(STATE/'reconcile.lock');lock.parent.mkdir(parents=True,exist_ok=True)
+    lock=inside(unit_state_dir(unit,ROOT)/'reconcile.lock');lock.parent.mkdir(parents=True,exist_ok=True)
     with lock.open('a') as stream:
         fcntl.flock(stream,fcntl.LOCK_EX)
-        return _reconcile(adapt)
+        return _reconcile(adapt,unit=unit)
 
 
-def _reconcile(adapt):
+def _reconcile(adapt,unit="trade"):
+    state=unit_state_dir(unit,ROOT)
     specs=[adapt.contract(p.stem) for p in sorted(adapt.BASE.joinpath('contracts').glob('*.yaml'))]
     results={};contracts=[]
     for spec in specs:
@@ -204,11 +206,11 @@ def _reconcile(adapt):
             if name in results:continue
             record={'check':name,'time':now(),'status':'OK','repaired':False}
             try:
-                ok,detail=observe(name,specs);record['observed']=detail
+                ok,detail=observe(name,specs,unit=unit);record['observed']=detail
                 if not ok:
-                    record['backup']=repair(name,detail);record['repaired']=True
+                    record['backup']=repair(name,detail,unit=unit);record['repaired']=True
                     try:
-                        ok,detail=observe(name,specs);record['readback']=detail
+                        ok,detail=observe(name,specs,unit=unit);record['readback']=detail
                     except SkipCheck as exc:
                         raise ValueError(str(exc))
                     if not ok:raise FailCheck('本地修复后仍未通过：'+str(detail))
@@ -219,8 +221,8 @@ def _reconcile(adapt):
                 record.update(status='FAIL',reason=str(exc))
             except (OSError,ValueError,KeyError,TypeError) as exc:
                 record.update(status='PENDING',reason=str(exc))
-                record['inbox']=pending(name,str(exc))
-            append(inside(STATE/'reconcile-log.jsonl'),record);results[name]=record
+                record['inbox']=pending(name,str(exc),unit=unit)
+            append(inside(state/'reconcile-log.jsonl'),record);results[name]=record
         statuses=[results[n]['status'] for n in checks]
         if 'FAIL' in statuses:cstatus='FAIL'
         elif 'PENDING' in statuses:cstatus='PENDING'
@@ -238,5 +240,5 @@ def _reconcile(adapt):
     elif contracts and all(s=='SKIPPED' for s in cstatuses):overall='SKIPPED'
     else:overall='PASS'
     report={'time':now(),'status':overall,'contracts':contracts,'checks':list(results.values())}
-    save_json(inside(STATE/'reconcile-latest.json'),report)
+    save_json(inside(state/'reconcile-latest.json'),report)
     return report

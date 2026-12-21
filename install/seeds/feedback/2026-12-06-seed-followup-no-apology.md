@@ -3,6 +3,7 @@ reader: 两者
 date: 2026-12-06
 tag: 客户沟通
 status: seed
+scope: global
 ---
 # 纠正卡（种子） · 普通跟进不开场道歉
 - 场景：展后、开发信或报价后的日常跟进

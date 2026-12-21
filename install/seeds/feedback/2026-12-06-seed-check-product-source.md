@@ -3,6 +3,7 @@ reader: 两者
 date: 2026-12-06
 tag: 产品事实
 status: seed
+scope: global
 ---
 # 纠正卡（种子） · 产品事实先查原件再升级
 - 场景：客户问常见参数、材料或适用范围

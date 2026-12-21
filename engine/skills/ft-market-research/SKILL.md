@@ -7,7 +7,12 @@ description: 用于外贸全品类穿透、目标市场与国别进入评估、�
 
 # 市场品类与竞品研究（ft-market-research）
 
-> 知识检索取方法；产品、认证、价格查 `trade/company-profile/` 事实主表及原件。价格只在主人发起的独立报价流程读取获批价目。
+## 当前业务部（开工先定）
+
+先按 `os/kernel/routing.md` 定业务部，再用 `python3 os/bin/unit.py path <业务部代号>` 解析目录。本文 `<当前业务部目录>/` 均替换为解析结果；单部恒等 `trade/`。业务工具每次显式传 `--unit <业务部代号>`，交接保留业务部与用途，不改全局当前部。公司知识库固定 `trade/knowledge/`；只读本部专属卡及全公司适用纠正，不读其他部客户或价目。纯云端无本地正本不执行 `unit add`。
+
+
+> 知识检索取方法；产品、认证、价格查 `<当前业务部目录>/company-profile/` 事实主表及原件。价格只在主人发起的独立报价流程读取获批价目。
 
 
 ## 什么时候用 / 不用
@@ -30,15 +35,15 @@ description: 用于外贸全品类穿透、目标市场与国别进入评估、�
 先 `python3 os/bin/adapt.py plan --contract research-watch --engine <自己>`，按输出变体执行；交付前 `python3 os/bin/adapt.py verify --contract research-watch --evidence <证据文件>`。上专家触发加 --expert，取本引擎可用的独立调用方法。
 
 
-开工须执行 `os/kernel/trade-rules.md` 第一节第 4 条「知识与自适配反射」（第四反射）：必读 `trade/流程卡.md` 与 `os/memory/profile.md`；必跑 `python3 os/bin/kb_lookup.py "<场景词>" --layer all -n 5` 并阅读命中材料；命中 `os/kernel/routing.md`「上专家触发总表」任一条，必须先走 `shang-zhuanjia` 再出结果。无命中如实记录，不得省略检索。
+开工须执行 `os/kernel/trade-rules.md` 第一节第 4 条「知识与自适配反射」（第四反射）：必读 `<当前业务部目录>/流程卡.md` 与 `os/memory/profile.md`；必跑 `python3 os/bin/kb_lookup.py --unit <业务部代号> "<场景词>" --layer all -n 5` 并阅读命中材料；命中 `os/kernel/routing.md`「上专家触发总表」任一条，必须先走 `shang-zhuanjia` 再出结果。无命中如实记录，不得省略检索。
 
-先读 `trade/流程卡.md` 与 `os/memory/profile.md`，按主人渠道、市场、付款习惯调整做法；流程卡缺项时用安全默认并在交付末尾提示补，未确认的付款、价格、交期不作对客承诺。
+先读 `<当前业务部目录>/流程卡.md` 与 `os/memory/profile.md`，按主人渠道、市场、付款习惯调整做法；流程卡缺项时用安全默认并在交付末尾提示补，未确认的付款、价格、交期不作对客承诺。
 
 1. **先读底线规则**：加载 `os/kernel/trade-rules.md`（四反射与事实锁）、`os/kernel/send-gate.md`（L0/L1/L2 权限分级）、`os/kernel/compliance.md`（外发与数据合规）和 `os/kernel/review-gates.md`（审查门）。
-2. **检索历史纠正卡**：运行 `python3 os/bin/kb_lookup.py "市场调研" --layer feedback --evidence -n 3` 与 `python3 os/bin/kb_lookup.py "竞品对标" --layer feedback --evidence -n 3`，同类纠偏规则必须在开工前套用。
-3. **检查公司档案与权限隔离**：读取 `trade/company-profile/company-basics.md`（确认自产工厂、工贸一体还是纯贸易/SOHO 身份、己方域名与产能约束）、`trade/company-profile/product-master.md`、`trade/company-profile/caliber-table.md` 与 `trade/company-profile/cert-master-table.md`。按 `os/kernel/send-gate.md` 隔离要求，读取外部不可信网页或买家页面时，**禁止同会话读取 `trade/company-profile/price-tiers.md`**，待需要内部核算或报价时再由主人另开独立会话核对。
-4. **触发客户反射（如涉及具体买家）**：若任务挂钩特定老客户或对标客户，先执行 `python3 os/bin/customer.py show "<客户名>"` 读卡并补读最近往来，确认主渠道与历史口径。
-5. **新同行缺档案处理**：若 `trade/company-profile/` 尚未建档，或缺失最低四项基础（产品、型号、起订量、交期区间）以及经营身份/目标市场信息，**立即停在步骤 1 之前**：提示主人先用 `intake` 整理历史目录册、报价单和旧邮件生成档案草稿。补齐前仅允许做纯外部市场与竞品客观扫描，严禁输出我方优势对标、FOB 倒推利润或任何对客数字承诺。
+2. **检索历史纠正卡**：运行 `python3 os/bin/kb_lookup.py --unit <业务部代号> "市场调研" --layer feedback --evidence -n 3` 与 `python3 os/bin/kb_lookup.py --unit <业务部代号> "竞品对标" --layer feedback --evidence -n 3`，同类纠偏规则必须在开工前套用。
+3. **检查公司档案与权限隔离**：读取 `<当前业务部目录>/company-profile/company-basics.md`（确认自产工厂、工贸一体还是纯贸易/SOHO 身份、己方域名与产能约束）、`<当前业务部目录>/company-profile/product-master.md`、`<当前业务部目录>/company-profile/caliber-table.md` 与 `<当前业务部目录>/company-profile/cert-master-table.md`。按 `os/kernel/send-gate.md` 隔离要求，读取外部不可信网页或买家页面时，**禁止同会话读取 `<当前业务部目录>/company-profile/price-tiers.md`**，待需要内部核算或报价时再由主人另开独立会话核对。
+4. **触发客户反射（如涉及具体买家）**：若任务挂钩特定老客户或对标客户，先执行 `python3 os/bin/customer.py --unit <业务部代号> show "<客户名>"` 读卡并补读最近往来，确认主渠道与历史口径。
+5. **新同行缺档案处理**：若 `<当前业务部目录>/company-profile/` 尚未建档，或缺失最低四项基础（产品、型号、起订量、交期区间）以及经营身份/目标市场信息，**立即停在步骤 1 之前**：提示主人先用 `intake` 整理历史目录册、报价单和旧邮件生成档案草稿。补齐前仅允许做纯外部市场与竞品客观扫描，严禁输出我方优势对标、FOB 倒推利润或任何对客数字承诺。
 
 ## 步骤
 
@@ -79,20 +84,20 @@ description: 用于外贸全品类穿透、目标市场与国别进入评估、�
 
 8. **激活物料产出、沉默客重启与交接进线**
    - 输入：终版 `finalist` 名单、卖点工作台、或沉默老客户档案。
-   - 动作：将调研直接转化为可执行物料——同口径 RFQ 骨架、Top 供应商/买家首封切入角、视频验厂清单与线下待查清单；若服务于沉默老客户重启，整理其本地门店/同城竞争/价格带与网站缺口做成 1 页市场简报。为每个推进对象绑定「状态 + 负责人 + 期限（SLA）+ 下一步动作」，超期只准三选一：换动作、降级或关闭。所有客户面文字仅出草稿，转外发前交 `ft-outreach-writing` 定稿并跑 `python3 os/bin/pre_send_check.py --mode inquiry --file "<草稿文件路径>" --client "<客户名>" --to "<收件人邮箱>"`；同时设定月度监控触发线，后续仅跟踪变更。
+   - 动作：将调研直接转化为可执行物料——同口径 RFQ 骨架、Top 供应商/买家首封切入角、视频验厂清单与线下待查清单；若服务于沉默老客户重启，整理其本地门店/同城竞争/价格带与网站缺口做成 1 页市场简报。为每个推进对象绑定「状态 + 负责人 + 期限（SLA）+ 下一步动作」，超期只准三选一：换动作、降级或关闭。所有客户面文字仅出草稿，转外发前交 `ft-outreach-writing` 定稿并跑 `python3 os/bin/pre_send_check.py --unit <业务部代号> --mode inquiry --file "<草稿文件路径>" --client "<客户名>" --to "<收件人邮箱>"`；同时设定月度监控触发线，后续仅跟踪变更。
    - 产出：激活物料包 + 管道台账 + 监控触发规则。
 
 ## 判据与门槛
 
 - **证据等级与时效**：证据等级由来源族自动决定，不允许 AI 主观拔高——A 级（官方注册/海关原单/有效官方检测报告/官方产品页）、B 级（主流零售商页面/权威行业名录/财报）、C 级（说明书/第三方实测视频/客户访谈）、D 级（同图/同模/近音推断/检索摘要）。D 级永不作为拍板依据；超过 730 天的 B/C 级自动降一级；任一极高权重决策字段缺失或证据不达标，整体就绪度**封顶 49%**。
-- **L1 晋级 L2 门槛**：须同时满足小而美有效候选足够、头部集中度未锁死、反推 FOB 与我方成本存在清晰价差或产品缺口、品类趋势非明确下行（具体数量、集中度与毛利空间门槛由同行在 `trade/company-profile/caliber-table.md` 里自填；系统默认起步参照为小而美候选 ≥15 家、CR5 <65%、价差 ≥15%，须按自身行业自校后生效）。
+- **L1 晋级 L2 门槛**：须同时满足小而美有效候选足够、头部集中度未锁死、反推 FOB 与我方成本存在清晰价差或产品缺口、品类趋势非明确下行（具体数量、集中度与毛利空间门槛由同行在 `<当前业务部目录>/company-profile/caliber-table.md` 里自填；系统默认起步参照为小而美候选 ≥15 家、CR5 <65%、价差 ≥15%，须按自身行业自校后生效）。
 - **经济账与测款止损门**：平台或零售终端测算必须用「真实到手价 = 零售价 - 平台佣金 - 尾程履约」，再减去采购成本、头程运费（注意大件体积重）、退货弃置成本与冷启动广告费；无厂贸易型必须先过「基础毛利、二阶现金流、竞争深度、差异化、最大亏损额、一票否决（侵权/垄断）、轻组件低售后」七维门，按 30/45/60 天动销设止损线，不凭零售价倍数拍脑袋上货。
 - **搜索预算与停止三闸门**：默认执行上限为 L1 ≤15 次、L2 ≤80 次、L3 ≤250 次检索轮次（具体限额可在 `caliber-table.md` 自填）；遇到 Top-5 连续两轮剧烈变动、预算用掉 70% 但就绪度仍低于 50%、或出现推翻决策契约的发现时强制打断问主人。停止需三闸门全开——关键字段就绪、无未决冲突、`finalist` 完成风险筛查，且**存活假设数单调下降或持平**。
 - **卖点准入三问**：仅当「客户真实在意 + 我方能拿出可验实证 + 竞品存在明显缺口」同时成立时，卖点才准进入正本；严禁使用「高质量、好服务、专业工厂」等无证据空话。
 
 ## 停手条件
 
-- **基础档案缺失**：`trade/company-profile/` 缺失产品、型号、起订量、交期四项底线信息，或未明确公司身份、目标市场与对标币种时停手，提示先用 `intake` 补齐。
+- **基础档案缺失**：`<当前业务部目录>/company-profile/` 缺失产品、型号、起订量、交期四项底线信息，或未明确公司身份、目标市场与对标币种时停手，提示先用 `intake` 补齐。
 - **越权与数据隔离**：读外部询盘或竞品网页的会话严禁读取 `price-tiers.md`；任何 L2 对外内容（含正式报价、交期承诺、合同排他、索赔回应）不得代发或绕过人工发送，按 `os/kernel/send-gate.md` 停在草稿态。
 - **必须主人拍板**：L1→L2→L3 跨级升级、预算超限、风险红旗主体是否保留合作、需要开模/区域独家/海外仓重资产投入、以及官方新抓取参数与现有对客材料存在冲突时，必须停下请主人裁决。
 - **政策与合规盲区**：遇关税税率、原产地实质转型、离岸或第三方收款及目标国强制准入缺少官方现行核验时，一律标 `UNVERIFIED` 或「待核」，转交 `ft-cert-quality`、`ft-legal-contract` 或交由客户清关行与我方财务确认。
@@ -130,7 +135,7 @@ description: 用于外贸全品类穿透、目标市场与国别进入评估、�
 
 ## 交接
 
-- 锁定具体买家或建档深挖单客 → `ft-prospect-diligence`，同步运行 `python3 os/bin/customer.py note "<客户名>" "已完成研究，未发送"` 归档进 `ft-crm-system`。
+- 锁定具体买家或建档深挖单客 → `ft-prospect-diligence`，同步运行 `python3 os/bin/customer.py --unit <业务部代号> note "<客户名>" "已完成研究，未发送"` 归档进 `ft-crm-system`。
 - 进入批量搜客、制定多轮触达节奏 → `ft-customer-development`；将草稿打磨为正式开发信或 RFQ 邮件 → `ft-outreach-writing`（须跑 `pre_send_check.py`）。
 - 确认型号规格、样品范围与开发可行性 → `ft-product-facts`；实质认证与实验室报告核查 → `ft-cert-quality`。
 - 买家给出明确需求进入报价与条款博弈 → `ft-quotation-pi`、`ft-negotiation`、`ft-legal-contract`；后续试单推进 → `ft-order-fulfillment`。
@@ -138,4 +143,4 @@ description: 用于外贸全品类穿透、目标市场与国别进入评估、�
 - 重大立项选品、末端对抗抽检、决策规律与方法沉淀 → `shang-zhuanjia`、`red-team`、`casebook`、`knowledge-distillation`。
 
 ## 交接：写回 CRM 总表
-所有已确认进展用 `python3 os/bin/customer.py update "<客户名>" --set current_stage=<阶段> --evidence "<本次阶段证据>" --set next_action="<具体动作>" --set due_date=<YYYY-MM-DD> --set ball=<us或them> --set risk_blocker="<风险>" --set evidence_locator="<证据位置>"`；真实互动用 customer.py log 并记录 last_meaningful_touch。开发登记用 registry.py update。阶段＝线索→询盘→已报价→样品→谈判→成交→复购，另有流失/休眠；无阶段证据拒绝上移。草稿阶段只 customer.py note，不更新阶段或真实互动。技能不得直接改表格文件；脚本负责客户卡、总表与同步冲突。
+所有已确认进展用 `python3 os/bin/customer.py --unit <业务部代号> update "<客户名>" --set current_stage=<阶段> --evidence "<本次阶段证据>" --set next_action="<具体动作>" --set due_date=<YYYY-MM-DD> --set ball=<us或them> --set risk_blocker="<风险>" --set evidence_locator="<证据位置>"`；真实互动用 customer.py log 并记录 last_meaningful_touch。开发登记用 registry.py update。阶段＝线索→询盘→已报价→样品→谈判→成交→复购，另有流失/休眠；无阶段证据拒绝上移。草稿阶段只 customer.py note，不更新阶段或真实互动。技能不得直接改表格文件；脚本负责客户卡、总表与同步冲突。

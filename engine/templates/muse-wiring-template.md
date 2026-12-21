@@ -34,7 +34,7 @@
 | 覆盖点 | 母本原做法 | 云端映射（连接器 / 草稿） | 优先方 |
 |---|---|---|---|
 | 输入与取证 | 本机读取本地库或桌面导出 | 主人粘贴全文/截图 + 只读连接器（标完整性） | 接线层 |
-| 事实与价格源 | 读取 `trade/company-profile/` 本地活文件 | 读取云端镜像事实表（受 26h 新鲜度门约束；默认不读价目） | 接线层（路径）/ 母本（判据） |
+| 事实与价格源 | 读取 `<当前业务部目录>/company-profile/` 本地活文件 | 读取云端镜像事实表（受 26h 新鲜度门约束；默认不读价目） | 接线层（路径）/ 母本（判据） |
 | 外发动作 | L2 人审后由主人发出 | 恒定停在草稿代码块，`human_review: pending`，永不代发 | 接线层（恒定） |
 | 写回台账 | 调用本地脚本写入客户卡/总表 | 生成「卡面更新草稿 + 记录草稿」经 `outbox/` 回传收件门 | 接线层 |
 
@@ -71,10 +71,10 @@
 
 | 覆盖点 | 母本原做法（`os/skills/ft-chat-reply/SKILL.md`） | Muse 云端映射 | 优先方 |
 |---|---|---|---|
-| 客户识别（第一步） | 运行 `python3 os/bin/customer.py show` 查本地卡，无卡则 `new` | 检索云端镜像 `trade/clients/`；查无且确为真实往来时只出「新建客户卡草稿」（含 14 项对话现状卡），不写活库 | 接线层 |
+| 客户识别（第一步） | 运行 `python3 os/bin/customer.py --unit <业务部代号> show` 查本地卡，无卡则 `new` | 检索云端镜像 `<当前业务部目录>/clients/`；查无且确为真实往来时只出「新建客户卡草稿」（含 14 项对话现状卡），不写活库 | 接线层 |
 | 通读全史（第二步） | 本地导出完整聊天线程 + 查本地邮箱 | 以主人粘贴的完整聊天记录/截图为主；有只读邮件连接器时查关联往来并记录 `truncated` 标志，不可用时显名标「邮件盲区未核」 | 接线层 |
-| 事实锁与价格（第三步） | 核对 `trade/company-profile/` 四表；询盘阶段不读价目 | 读镜像公司档案（受 26h 新鲜度门约束）；默认不导出 `price-tiers.md`，旧 PI 单价永不复用，缺项标「待核」 | 接线层（路径）/ 母本（判据） |
-| 纠正检索（开工先做） | 运行 `python3 os/bin/kb_lookup.py` 查反馈层 | 有脚本则实跑并附路径；无脚本时直读知识库包与镜像 `os/memory/feedback/`，标明检索范围 | 接线层 |
+| 事实锁与价格（第三步） | 核对 `<当前业务部目录>/company-profile/` 四表；询盘阶段不读价目 | 读镜像公司档案（受 26h 新鲜度门约束）；默认不导出 `price-tiers.md`，旧 PI 单价永不复用，缺项标「待核」 | 接线层（路径）/ 母本（判据） |
+| 纠正检索（开工先做） | 运行 `python3 os/bin/kb_lookup.py --unit <业务部代号>` 查反馈层 | 有脚本则实跑并附路径；无脚本时直读知识库包与镜像 `os/memory/feedback/`，标明检索范围 | 接线层 |
 | 发送与人审（第六步） | L2 逐封人审，主人亲手在官方客户端发送 | **恒定只出草稿代码块**，`level: L2`、`human_review: pending`；即使收到口头要求也永不代发、不碰桌面客户端 | 接线层（恒定） |
 | 写回台账（第七步） | 运行 `customer.py note / log / promise` 写本地卡与台账 | 无活库写权：输出「对话现状卡更新草稿 + 触点/承诺待录草稿」投 `outbox/`，主人确认已发后由本地收编写入 | 接线层 |
 
@@ -95,7 +95,7 @@
    - 短准推一步起草 → 回读母本 §「第五步：按“短、准、推一步”原则起草草稿」（1–2 短句、最多 1 问、守封闭清单）；
    - 防过期复核 → 出稿前重读本轮贴入的最后 3 条消息，如有新消息先刷新现状卡草稿再重拟。
 3. **交付校验**：
-   - 草稿送检：`python3 os/bin/pre_send_check.py --mode inquiry --file "<草稿路径>" --client "<客户名>"`（云端有脚本时运行；无脚本标「未跑本地预检，待本地复核」）。
+   - 草稿送检：`python3 os/bin/pre_send_check.py --unit <业务部代号> --mode inquiry --file "<草稿路径>" --client "<客户名>"`（云端有脚本时运行；无脚本标「未跑本地预检，待本地复核」）。
    - 过交付门：`python3 os/bin/muse_gate.py check --type customer --draft "<交付件路径>" --run "<run_id>"`，把 `receipt_id` 放内部说明末尾（绝不进客户正文），并随 `outbox/` 交付证据包回交本地 `verify`。
 
 #### 5. 交付输出样例（虚构五金工具厂场景，非真实；开工帧字段格式以 `os/muse/kbpack/boot-checklist.md` 为唯一正本）
@@ -116,7 +116,7 @@ Got it, thanks for confirming the CD-20 sample interest. I'll check the latest d
 过程透明卡
 读了什么：os/muse/kbpack/MUSE.md〔K-MUSE-001〕；os/skills/ft-chat-reply/SKILL.md（步骤一至七）；镜像客户卡 Demo Trading LLC（虚构）
 做了什么：核对本轮贴入 6 条 WhatsApp 记录，按母本第五步起草 2 句英文草稿并留 1 个推进问题
-证据：型号 CD-20 来自 trade/company-profile/product-master.md；邮箱连接器未启用，标「邮件盲区未核」
+证据：型号 CD-20 来自 <当前业务部目录>/company-profile/product-master.md；邮箱连接器未启用，标「邮件盲区未核」
 未核实项：具体发样排期与运费口径待核（镜像未含最新排产表）；待本地 pre_send_check 与主人确认后亲手发送
 
 待回写草稿（主人发出后再记入本地）
@@ -124,3 +124,17 @@ Got it, thanks for confirming the CD-20 sample interest. I'll check the latest d
 - 错题复核：已对照错题 E01,E02,E06,E10,E11,E12,E20,E31
 - 交付门回执：<由 muse_gate.py check 生成，仅放此处不进 draft>
 ```
+
+## 多业务部与融合式接入一起用
+
+先定业务部，再把同一组 `--unit <业务部代号> --purpose inquiry或quote --recipient <接收方代号>` 显式传给 kbpack、engine_setup、muse_bridge 和 muse_gate；运行号、开工读证、抽查题、导出和交付回执必须匹配同一组范围，不能拿 A 部就绪替 B 部、拿询盘包替报价包。总经办的设置和托管块仍只有一份；切业务部不会重写已有设置，默认零写入、异常退回独立文件的规矩照旧。
+
+以下虚构 B 部已由本地 `unit add` 建好。生成知识包与状态查询只在本地执行；发布到远端仍须遵守现有授权和通道规则。
+
+```bash
+python3 os/bin/kbpack.py build --unit b --purpose inquiry --recipient muse
+python3 os/bin/kbpack.py export --unit b --purpose inquiry --recipient muse --to /path/to/b-inquiry-upload
+python3 os/bin/engine_setup.py status --unit b --purpose inquiry --recipient muse --draft /path/to/b-draft.md
+```
+
+B 部询盘包在 `os/muse/packs/muse/b/inquiry/`；同部报价另用 `quote`，不同接收方换代号。默认主部 trade＋inquiry＋muse 继续兼容 `os/muse/kbpack/`；主部 mirror.json/quote-mirror.json 保留，其他部镜像清单按 `mirrors/<接收方>/<业务部>/<用途>.json` 区分。按工具返回的实际路径加载，不能沿用其他部固定路径。独立报价发布还须明确 `--purpose quote --include-prices`，只放本部获批价目；任何部价目不进询盘包。纯云端无本地正本仍不支持新增业务部，先用产品线标签。

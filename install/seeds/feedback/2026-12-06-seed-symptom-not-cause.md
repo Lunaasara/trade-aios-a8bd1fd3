@@ -3,6 +3,7 @@ reader: 两者
 date: 2026-12-06
 tag: 售后
 status: seed
+scope: global
 ---
 # 纠正卡（种子） · 失效现象不直接证明根因
 - 场景：看到损坏照片、报错或异常表现

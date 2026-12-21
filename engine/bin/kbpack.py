@@ -11,7 +11,8 @@ import re
 import secrets
 import shutil
 from pathlib import Path
-from muse_common import ROOT, inside, now, read_json, sha, write_json
+from muse_common import ROOT, inside, now, read_json, sha, write_json, pack_path, export_state, export_identity, scope_book, parse_export_args, challenge_ledger_rel, all_price_paths, scoped_rules_text
+from trade_common import unit_rel, price_paths
 from trade_common import main_guard
 
 KBPACK_DIR = ROOT / 'os/muse/kbpack'
@@ -53,6 +54,7 @@ FILE_ABBR = {
     'presentation-standard.md': 'PS',
     'boot-checklist.md': 'BC',
     '我的系统配置.md': 'AC',
+    'approved-prices.md': 'QP',
 }
 
 
@@ -75,13 +77,15 @@ def _skill_files():
     return out
 
 
-def collect_sources():
+def collect_sources(unit='trade', purpose='inquiry', recipient='muse'):
     """收集知识库包依赖的全部源文件及其 sha256，用于 DRIFT 判定。"""
+    export_identity(unit, purpose, recipient)
+    rel_unit = unit_rel(unit, root=ROOT)
     src = {}
     for _, rel in RULE_SOURCES:
         p = ROOT / rel
         src[rel] = sha(inside(p).read_bytes()) if p.is_file() else 'MISSING'
-    for rel in ('os/kernel/presentation.md', 'os/muse/presentation-standard.md', 'os/muse/errorbook.json', 'trade/我的系统配置.md', 'trade/流程卡.md', 'VERSION'):
+    for rel in ('os/kernel/presentation.md', 'os/muse/presentation-standard.md', 'os/muse/errorbook.json', rel_unit + '/我的系统配置.md', rel_unit + '/流程卡.md', 'VERSION'):
         p = ROOT / rel
         src[rel] = sha(inside(p).read_bytes()) if p.is_file() else 'MISSING'
     for rel in DESIGN_SYSTEM_FILES:
@@ -91,6 +95,14 @@ def collect_sources():
     for _, sf in _skill_files():
         rel = sf.relative_to(ROOT).as_posix()
         src[rel] = sha(inside(sf).read_bytes())
+    src['os/muse/errorbook.json'] = sha(json.dumps(scope_book(unit), sort_keys=True, ensure_ascii=False))
+    registered_prices = price_paths(root=ROOT)
+    for rel in src:
+        if (ROOT / rel).resolve() in all_price_paths():
+            raise ValueError('价目路径与公共规则或配置文件重叠，拒绝打包')
+    if purpose == 'quote':
+        price = registered_prices[unit]
+        src['approved-price-source'] = sha(price.read_bytes()) if price.is_file() else 'MISSING'
     return src
 
 
@@ -328,8 +340,9 @@ def extract_anchors(name, raw_text):
     return {anchor: clean for anchor, (clean, _) in extract_anchor_blocks(name, raw_text).items()}
 
 
-def sample_read_proofs(manifest, pack_dir=KBPACK_DIR, count=3, exclude=(), require_rules=False):
+def sample_read_proofs(manifest, pack_dir=None, count=3, exclude=(), require_rules=False, unit='trade', purpose='inquiry', recipient='muse'):
     """随机抽取读证锚点，跳过含 | / ｜ / \" / `、段首被「；」「;」「，」截断后不足 8 字的段、表格、代码块及少于 8 字的段。"""
+    pack_dir = pack_path(unit, purpose, recipient) if pack_dir is None else pack_dir
     anchors_meta = manifest.get('anchors', {})
     if not anchors_meta:
         return []
@@ -713,7 +726,7 @@ def sample_skill_challenges(skill_files=None, exclude=None):
     return out
 
 
-def render_boot_checklist(version, sample_proofs=None, sample_skill_sha12=None, sample_skill_quote=None):
+def render_boot_checklist(version, sample_proofs=None, sample_skill_sha12=None, sample_skill_quote=None, unit='trade', purpose='inquiry', recipient='muse'):
     proofs = sample_proofs or [
         ('〔K-MC-001〕', 'Muse 硬核卡（读者：AI）'),
         ('〔K-TR-001〕', '外贸四反射与事实锁（读者：AI）'),
@@ -763,8 +776,8 @@ def _pack_fingerprint(version, files_meta):
     return sha(json.dumps(payload, sort_keys=True))
 
 
-def build():
-    src = collect_sources()
+def build(unit='trade', purpose='inquiry', recipient='muse'):
+    src = collect_sources(unit=unit, purpose=purpose, recipient=recipient)
     required_missing = [
         rel for _, rel in RULE_SOURCES if src.get(rel) == 'MISSING'
     ] + [
@@ -779,11 +792,20 @@ def build():
     for target_name, rel in RULE_SOURCES:
         raw_contents[target_name] = inside(ROOT / rel).read_text(encoding='utf-8')
     from adapt_config import export_config
-    raw_contents['我的系统配置.md'] = export_config(ROOT)
+    raw_contents['我的系统配置.md'] = export_config(ROOT, unit=unit)
     raw_contents['skills-index.md'] = render_skills_index()
-    raw_contents['errorbook.json'] = inside(ROOT / 'os/muse/errorbook.json').read_text(encoding='utf-8')
+    raw_contents['errorbook.json'] = json.dumps(scope_book(unit), ensure_ascii=False, indent=2)
     raw_contents['presentation-standard.md'] = render_presentation_standard()
 
+    if purpose == 'quote':
+        from pre_send_check import registered_rows
+        raw_price = price_paths(root=ROOT)[unit].read_text(encoding='utf-8')
+        approved = list(registered_rows(raw_price))
+        if not approved:
+            raise ValueError('本部没有有效已批价目；报价包不导出未批或过期价格')
+        headings = [line for line in raw_price.splitlines() if '型号/配置' in line and '批准状态' in line]
+        raw_contents['approved-prices.md'] = '# 本部有效已批价目\n\n' + '\n'.join(headings[:1] + [str(row) for row, _ in approved]) + '\n'
+    raw_contents = {name:scoped_rules_text(body,unit,purpose,recipient) for name,body in raw_contents.items()}
     anchored_bytes = {}
     anchors_meta = {}
     prefix20_map = {}
@@ -808,20 +830,31 @@ def build():
         sample_proofs=sample_proofs,
         sample_skill_sha12=sample_skill_sha12,
         sample_skill_quote=sample_skill_quote,
-    )
+    unit=unit, purpose=purpose, recipient=recipient)
+    boot_raw = ('资料范围：业务部=' + unit + '；用途=' + purpose + '；接收方=' + recipient + '。每次调用工具须显式传相同 --unit、--purpose、--recipient。\n\n' + boot_raw).replace('trade/流程卡.md', unit_rel(unit, root=ROOT) + '/流程卡.md').replace('trade/我的系统配置.md', unit_rel(unit, root=ROOT) + '/我的系统配置.md').replace('outbox/used-challenges.md', challenge_ledger_rel(unit,purpose,recipient))
+    boot_raw = scoped_rules_text(boot_raw,unit,purpose,recipient)
     boot_rendered, boot_anchors, _ = _inject_md_anchors('boot-checklist.md', boot_raw)
     anchored_bytes['boot-checklist.md'] = boot_rendered.encode('utf-8')
     anchors_meta.update(boot_anchors)
 
-    pack_dir = inside(KBPACK_DIR)
+    pack_dir = inside(pack_path(unit=unit, purpose=purpose, recipient=recipient))
     pack_dir.mkdir(parents=True, exist_ok=True)
-    # 清理不再属于本次清单的旧打包文件，避免残留旧文件干扰读证。
+    # 隐藏文件不参与包；其他旧文件移存保留，避免阻塞后续补题与重建。
     expected_names = set(anchored_bytes) | {'manifest.json'}
+    archived = []
+    archive_dir = None
     for existing in list(pack_dir.iterdir()):
         if existing.is_symlink():
             raise ValueError('知识库包目录禁止符号链接：' + existing.name)
-        if existing.is_file() and existing.name not in expected_names:
-            existing.unlink()
+        if existing.name.startswith('.'):
+            continue
+        if existing.name not in expected_names:
+            if archive_dir is None:
+                archive_dir = inside(ROOT / 'os/muse/kbpack-旧文件' / dt.datetime.now().strftime('%Y%m%dT%H%M%S%f'))
+                archive_dir.mkdir(parents=True, exist_ok=False)
+            saved = archive_dir / existing.name
+            shutil.move(str(existing), str(saved))
+            archived.append(saved.relative_to(ROOT).as_posix())
 
     files_meta = {}
     for name in sorted(anchored_bytes):
@@ -840,6 +873,7 @@ def build():
     fp = _pack_fingerprint(version, files_meta)
     manifest = {
         'schema': 2,
+        'scope': export_identity(unit, purpose, recipient),
         'version': version,
         'generated_at': generated_at,
         'fingerprint': fp,
@@ -856,11 +890,12 @@ def build():
         'fingerprint': fp,
         'files': files_meta,
         'anchor_count': len(anchors_meta),
+        'archived': archived,
     }
 
 
-def load_manifest():
-    p = KBPACK_DIR / 'manifest.json'
+def load_manifest(unit='trade', purpose='inquiry', recipient='muse'):
+    p = pack_path(unit=unit, purpose=purpose, recipient=recipient) / 'manifest.json'
     if not p.is_file() or p.is_symlink():
         return {}
     try:
@@ -930,12 +965,12 @@ def parse_used_challenges_ledger(raw_text):
     return entries
 
 
-def max_used_challenge_seq(cdata=None):
+def max_used_challenge_seq(cdata=None, unit='trade', purpose='inquiry', recipient='muse'):
     """计算已用题号最大值（综合本地 challenges.json、已同步台账与工作区台账）。"""
     max_seq = 0
-    if cdata is None and CHALLENGES_STATE.is_file():
+    if cdata is None and (export_state(unit=unit, purpose=purpose, recipient=recipient) / 'muse-gate/challenges.json').is_file():
         try:
-            cdata = read_json(CHALLENGES_STATE)
+            cdata = read_json((export_state(unit=unit, purpose=purpose, recipient=recipient) / 'muse-gate/challenges.json'))
         except (OSError, ValueError):
             cdata = None
     cur_fp = ''
@@ -947,16 +982,16 @@ def max_used_challenge_seq(cdata=None):
                 s = challenge_seq(item, idx)
                 if isinstance(s, int):
                     max_seq = max(max_seq, s)
-    if USED_LEDGER_STATE.is_file():
+    if (export_state(unit=unit, purpose=purpose, recipient=recipient) / 'muse-gate/used-challenges.json').is_file():
         try:
-            ldata = read_json(USED_LEDGER_STATE)
+            ldata = read_json((export_state(unit=unit, purpose=purpose, recipient=recipient) / 'muse-gate/used-challenges.json'))
             if isinstance(ldata, dict) and (not cur_fp or not ldata.get('kbpack_fingerprint') or ldata.get('kbpack_fingerprint') == cur_fp):
                 for s in ldata.get('seqs', []):
                     if isinstance(s, int):
                         max_seq = max(max_seq, s)
         except (OSError, ValueError):
             pass
-    local_ledger = ROOT / USED_LEDGER_REL
+    local_ledger = ROOT / USED_LEDGER_REL if (unit, purpose, recipient) == ('trade', 'inquiry', 'muse') else export_state(unit, purpose, recipient) / 'used-challenges.md'
     if local_ledger.is_file() and not local_ledger.is_symlink():
         try:
             for e in parse_used_challenges_ledger(local_ledger.read_text(encoding='utf-8')):
@@ -967,13 +1002,13 @@ def max_used_challenge_seq(cdata=None):
     return max_seq
 
 
-def challenge_status(manifest=None):
+def challenge_status(manifest=None, unit='trade', purpose='inquiry', recipient='muse'):
     """统计本地抽查题剩余情况；当已导出且剩余少于 5 题时给出重导出提示。"""
-    manifest = load_manifest() if manifest is None else manifest
-    if not manifest or not CHALLENGES_STATE.is_file():
+    manifest = load_manifest(unit=unit, purpose=purpose, recipient=recipient) if manifest is None else manifest
+    if not manifest or not (export_state(unit=unit, purpose=purpose, recipient=recipient) / 'muse-gate/challenges.json').is_file():
         return None
     try:
-        cdata = read_json(CHALLENGES_STATE)
+        cdata = read_json((export_state(unit=unit, purpose=purpose, recipient=recipient) / 'muse-gate/challenges.json'))
     except (OSError, ValueError):
         return None
     if not isinstance(cdata, dict):
@@ -993,7 +1028,7 @@ def challenge_status(manifest=None):
     total = len(items)
     used = sum(1 for item in items if item.get('used') or item.get('claimed'))
     remaining = total - used
-    max_used = max_used_challenge_seq(cdata)
+    max_used = max_used_challenge_seq(cdata, unit=unit, purpose=purpose, recipient=recipient)
     unused_seqs = sorted(
         s for s in (challenge_seq(it, idx) for idx, it in enumerate(items, 1) if not it.get('used') and not it.get('claimed'))
         if isinstance(s, int)
@@ -1016,17 +1051,20 @@ def challenge_status(manifest=None):
     }
 
 
-def sync_used_challenges_ledger(raw_text, source=USED_LEDGER_REL):
+def sync_used_challenges_ledger(raw_text, source=USED_LEDGER_REL, unit='trade', purpose='inquiry', recipient='muse'):
     """将云端 outbox/used-challenges.md 台账同步回本地抽查题已用状态。"""
     entries = parse_used_challenges_ledger(raw_text)
-    manifest = load_manifest()
+    manifest = load_manifest(unit=unit, purpose=purpose, recipient=recipient)
     cur_fp = str(manifest.get('fingerprint') or '') if manifest else ''
     cur_fp12 = cur_fp[:12]
+    if (unit,purpose,recipient) != ('trade','inquiry','muse'):
+        if source != challenge_ledger_rel(unit,purpose,recipient) or not cur_fp12 or any(e['fp12'] != cur_fp12 for e in entries):
+            raise ValueError('非默认范围台账必须使用本部用途接收方专名，逐行包含当前包指纹前12位')
     relevant = [e for e in entries if not e['fp12'] or not cur_fp12 or e['fp12'] == cur_fp12]
     seq_dates = {}
     for e in relevant:
         seq_dates[e['seq']] = e['date']
-    write_json(USED_LEDGER_STATE, {
+    write_json((export_state(unit=unit, purpose=purpose, recipient=recipient) / 'muse-gate/used-challenges.json'), {
         'kbpack_fingerprint': cur_fp,
         'updated_at': now(),
         'source': source,
@@ -1034,8 +1072,8 @@ def sync_used_challenges_ledger(raw_text, source=USED_LEDGER_REL):
         'seqs': sorted(seq_dates),
     })
     newly_marked = []
-    if CHALLENGES_STATE.is_file():
-        cdata = read_json(CHALLENGES_STATE)
+    if (export_state(unit=unit, purpose=purpose, recipient=recipient) / 'muse-gate/challenges.json').is_file():
+        cdata = read_json((export_state(unit=unit, purpose=purpose, recipient=recipient) / 'muse-gate/challenges.json'))
         if isinstance(cdata, dict) and (not cur_fp or cdata.get('kbpack_fingerprint') == cur_fp):
             for idx, item in enumerate(cdata.get('challenges', []), 1):
                 s = challenge_seq(item, idx)
@@ -1050,8 +1088,8 @@ def sync_used_challenges_ledger(raw_text, source=USED_LEDGER_REL):
                     newly_marked.append(s)
             cdata['ledger_max_seq'] = max(int(cdata.get('ledger_max_seq', 0) or 0), max(seq_dates, default=0))
             cdata['updated_at'] = now()
-            write_json(CHALLENGES_STATE, cdata)
-    ch_st = challenge_status(manifest) if manifest else None
+            write_json((export_state(unit=unit, purpose=purpose, recipient=recipient) / 'muse-gate/challenges.json'), cdata)
+    ch_st = challenge_status(manifest, unit=unit, purpose=purpose, recipient=recipient) if manifest else None
     out = {
         'synced_seqs': sorted(seq_dates),
         'newly_marked': sorted(newly_marked),
@@ -1064,21 +1102,25 @@ def sync_used_challenges_ledger(raw_text, source=USED_LEDGER_REL):
     return out
 
 
-def status():
-    if KBPACK_DIR.is_symlink():
+def status(unit='trade', purpose='inquiry', recipient='muse'):
+    if pack_path(unit=unit, purpose=purpose, recipient=recipient).is_symlink():
         return {'status': 'DRIFT', 'reasons': ['kbpack 目录为符号链接']}
-    manifest = load_manifest()
+    manifest = load_manifest(unit=unit, purpose=purpose, recipient=recipient)
     if not manifest or not isinstance(manifest.get('files'), dict) or not isinstance(manifest.get('anchors'), dict) or not manifest.get('files') or not manifest.get('anchors'):
         return {'status': 'DRIFT', 'reasons': ['缺少或损坏 os/muse/kbpack/manifest.json']}
 
     reasons = []
+    if manifest.get('scope', {'unit':'trade','purpose':'inquiry','recipient':'muse'}) != export_identity(unit, purpose, recipient):
+        reasons.append('包业务部、用途或接收方不一致')
     files_meta = manifest.get('files', {})
     anchors_meta = manifest.get('anchors', {})
     expected_names = set(files_meta) | {'manifest.json'}
-    if KBPACK_DIR.exists():
-        for entry in sorted(KBPACK_DIR.iterdir()):
+    if pack_path(unit=unit, purpose=purpose, recipient=recipient).exists():
+        for entry in sorted(pack_path(unit=unit, purpose=purpose, recipient=recipient).iterdir()):
             if entry.is_symlink():
                 reasons.append('包内存在符号链接：' + entry.name)
+            elif entry.name.startswith('.'):
+                continue
             elif entry.is_file() and entry.name not in expected_names:
                 reasons.append('包内存在未登记文件：' + entry.name)
             elif entry.is_dir():
@@ -1088,7 +1130,7 @@ def status():
 
     actual_anchors_by_file = {}
     for name, info in sorted(files_meta.items()):
-        p = KBPACK_DIR / name
+        p = pack_path(unit=unit, purpose=purpose, recipient=recipient) / name
         if not p.is_file() or p.is_symlink():
             reasons.append('缺失或非普通文件：' + name)
             continue
@@ -1116,7 +1158,7 @@ def status():
     if manifest.get('fingerprint') != expected_fp:
         reasons.append('整包指纹与文件清单不一致')
 
-    current_sources = collect_sources()
+    current_sources = collect_sources(unit=unit, purpose=purpose, recipient=recipient)
     recorded_sources = manifest.get('sources', {})
     if 'MISSING' in current_sources.values():
         missing = sorted(k for k, v in current_sources.items() if v == 'MISSING')
@@ -1136,7 +1178,7 @@ def status():
         'fresh': not reasons,
         'expired': False,
     }
-    ch_st = challenge_status(manifest)
+    ch_st = challenge_status(manifest, unit=unit, purpose=purpose, recipient=recipient)
     if ch_st is not None:
         out['challenges'] = ch_st
         if ch_st.get('low'):
@@ -1144,7 +1186,7 @@ def status():
     return out
 
 
-def _historic_max_seq(existing_state):
+def _historic_max_seq(existing_state, unit='trade', purpose='inquiry', recipient='muse'):
     """跨指纹的历史最大题号：旧题包、已同步台账、工作区台账（不看指纹）。"""
     m = 0
     if isinstance(existing_state, dict):
@@ -1153,15 +1195,15 @@ def _historic_max_seq(existing_state):
             s = challenge_seq(item, idx)
             if isinstance(s, int):
                 m = max(m, s)
-    if USED_LEDGER_STATE.is_file():
+    if (export_state(unit=unit, purpose=purpose, recipient=recipient) / 'muse-gate/used-challenges.json').is_file():
         try:
-            ldata = read_json(USED_LEDGER_STATE)
+            ldata = read_json((export_state(unit=unit, purpose=purpose, recipient=recipient) / 'muse-gate/used-challenges.json'))
             for s in (ldata.get('seqs', []) if isinstance(ldata, dict) else []):
                 if isinstance(s, int):
                     m = max(m, s)
         except (OSError, ValueError):
             pass
-    local_ledger = ROOT / USED_LEDGER_REL
+    local_ledger = ROOT / USED_LEDGER_REL if (unit, purpose, recipient) == ('trade', 'inquiry', 'muse') else export_state(unit, purpose, recipient) / 'used-challenges.md'
     if local_ledger.is_file() and not local_ledger.is_symlink():
         try:
             for e in parse_used_challenges_ledger(local_ledger.read_text(encoding='utf-8')):
@@ -1171,11 +1213,11 @@ def _historic_max_seq(existing_state):
     return m
 
 
-def _generate_export_challenges(manifest, batch_size=CHALLENGE_BATCH_SIZE):
+def _generate_export_challenges(manifest, batch_size=CHALLENGE_BATCH_SIZE, unit='trade', purpose='inquiry', recipient='muse'):
     fp = manifest.get('fingerprint', '')
     ver = manifest.get('version', '')
     generated_now = now()
-    existing_state = read_json(CHALLENGES_STATE, default={})
+    existing_state = read_json((export_state(unit=unit, purpose=purpose, recipient=recipient) / 'muse-gate/challenges.json'), default={})
     if isinstance(existing_state, dict) and existing_state.get('kbpack_fingerprint') == fp:
         all_records = list(existing_state.get('challenges', []))
         ledger_max_seq = int(existing_state.get('ledger_max_seq', 0) or 0)
@@ -1187,7 +1229,7 @@ def _generate_export_challenges(manifest, batch_size=CHALLENGE_BATCH_SIZE):
         # 换了知识库包指纹：题号不归零，接着历史最大题号往后编（全局单调），
         # 否则云端旧台账里不带指纹的「1 | 日期」会误命中新包同号题。
         all_records = []
-        ledger_max_seq = _historic_max_seq(existing_state)
+        ledger_max_seq = _historic_max_seq(existing_state, unit=unit, purpose=purpose, recipient=recipient)
         consumed_skill_sentences = {}
     used_codes = {str(item.get('code', '')) for item in all_records}
     for idx, item in enumerate(all_records, 1):
@@ -1211,7 +1253,7 @@ def _generate_export_challenges(manifest, batch_size=CHALLENGE_BATCH_SIZE):
                 prev_skill_pick[sname] = sc['sentence_index']
     new_batch = []
     for _ in range(batch_size):
-        proofs = sample_read_proofs(manifest, pack_dir=KBPACK_DIR, count=3, require_rules=True)
+        proofs = sample_read_proofs(manifest, pack_dir=None, count=3, require_rules=True, unit=unit, purpose=purpose, recipient=recipient)
         if len(proofs) < 3:
             raise ValueError('知识库包可用抽查段落不足 3 个，无法生成 challenges.json')
         skill_challenges = {}
@@ -1253,8 +1295,9 @@ def _generate_export_challenges(manifest, batch_size=CHALLENGE_BATCH_SIZE):
             'read_proof': proofs,
             'skill_challenges': skill_challenges,
         })
-    write_json(CHALLENGES_STATE, {
+    write_json((export_state(unit=unit, purpose=purpose, recipient=recipient) / 'muse-gate/challenges.json'), {
         'schema': 1,
+        'scope': export_identity(unit, purpose, recipient),
         'kbpack_version': ver,
         'kbpack_fingerprint': fp,
         'updated_at': generated_now,
@@ -1264,33 +1307,63 @@ def _generate_export_challenges(manifest, batch_size=CHALLENGE_BATCH_SIZE):
     })
     return {
         'schema': 1,
+        'scope': export_identity(unit, purpose, recipient),
         'kbpack_version': ver,
         'kbpack_fingerprint': fp,
         'kbpack_fingerprint_12': fp[:12],
         'generated_at': generated_now,
         'seq_start': new_batch[0]['seq'] if new_batch else 0,
         'seq_end': new_batch[-1]['seq'] if new_batch else 0,
-        'usage': '无脚本平台每次开工前先读 outbox/used-challenges.md（每行一个题号与日期，如 1 | 2026-12-07），按 seq 连续题号顺序取最大已用题号之后的下一道未用题，用后立即追加到 outbox/used-challenges.md；填 [BOOT|NO_RUN|<版本>|<包指纹前12位>|<code>]，按 read_proof 的 3 个锚点摘录原文前 20 字（含「；」「;」「，」时只取首个分隔符前部分），并按 skill_challenges 给出的目标技能名与前 6 字定位提示 hint 在对应 SKILL.md 找到整句（不要求数「第几句」；正文可抽句少于 3 句时降级引用该技能「什么时候用」节的首句；同一技能句子可在不同题中复用，只禁止同一道题重复使用）摘录前 20 字填入 <技能名>@待算="<该句前20字>"；每题一次性，本地 muse_gate.py verify 通过后作废。',
+        'usage': ('非默认范围每行必须第三列记录当前包指纹前12位；台账文件：' + challenge_ledger_rel(unit,purpose,recipient) + '。无脚本平台每次开工前先读 ' + challenge_ledger_rel(unit,purpose,recipient) + '（每行一个题号与日期，如 1 | 2026-12-07），按 seq 连续题号顺序取最大已用题号之后的下一道未用题，用后立即追加到 outbox/used-challenges.md；填 [BOOT|NO_RUN|<版本>|<包指纹前12位>|<code>]，按 read_proof 的 3 个锚点摘录原文前 20 字（含「；」「;」「，」时只取首个分隔符前部分），并按 skill_challenges 给出的目标技能名与前 6 字定位提示 hint 在对应 SKILL.md 找到整句（不要求数「第几句」；正文可抽句少于 3 句时降级引用该技能「什么时候用」节的首句；同一技能句子可在不同题中复用，只禁止同一道题重复使用）摘录前 20 字填入 <技能名>@待算="<该句前20字>"；每题一次性，本地 muse_gate.py verify 通过后作废。'),
         'challenges': new_batch,
     }
 
 
-def export_pack(to_dir):
-    st = status()
+def export_pack(to_dir, unit='trade', purpose='inquiry', recipient='muse'):
+    st = status(unit=unit, purpose=purpose, recipient=recipient)
     if st['status'] != 'READY':
         raise ValueError('知识库包未就绪（' + st['status'] + '）：' + '；'.join(st.get('reasons', [])))
-    manifest = load_manifest()
+    manifest = load_manifest(unit=unit, purpose=purpose, recipient=recipient)
     raw_dst = Path(to_dir).expanduser()
     if any(p.is_symlink() for p in (raw_dst, *raw_dst.parents)):
         raise ValueError('导出目标路径不得经过符号链接')
     dst = raw_dst.resolve()
-    pack_resolved = KBPACK_DIR.resolve()
+    pack_resolved = pack_path(unit=unit, purpose=purpose, recipient=recipient).resolve()
     if dst == pack_resolved or pack_resolved in dst.parents or dst in pack_resolved.parents:
         raise ValueError('导出目标不得与 os/muse/kbpack 重叠')
+    archived = []
+    if dst.exists() and any(dst.iterdir()):
+        identity = export_identity(unit, purpose, recipient)
+        default_identity = {'unit': 'trade', 'purpose': 'inquiry', 'recipient': 'muse'}
+        if identity != default_identity:
+            raise ValueError('导出目录含未知文件或不是默认范围；不同业务部、用途或接收方不可混装旧文件')
+        try:
+            previous = json.loads((dst / 'manifest.json').read_text(encoding='utf-8'))
+        except (OSError, ValueError) as exc:
+            raise ValueError('重导出须有可核对范围的 manifest.json，原目录已保留') from exc
+        # 0.3.2 只支持默认范围，旧 manifest 未写 scope。
+        if not isinstance(previous, dict) or previous.get('scope', default_identity) != identity:
+            raise ValueError('导出目录 manifest 的资料范围不同，原目录已保留')
+        previous_files = previous.get('files', {})
+        if not isinstance(previous_files, (dict, list)) or not all(isinstance(name, str) for name in previous_files):
+            raise ValueError('导出目录 manifest 的 files 格式异常，原目录已保留')
+        known_names = set(manifest['files']) | set(previous_files) | {'manifest.json', 'challenges.json'}
+        existing = [p for p in dst.iterdir() if not p.name.startswith('.')]
+        if any(p.is_symlink() or not p.is_file() or p.name not in known_names for p in existing):
+            raise ValueError('导出目录含未知文件，原目录已保留')
+        current_names = set(manifest['files']) | {'manifest.json', 'challenges.json'}
+        obsolete = [p for p in existing if p.name not in current_names]
+        if obsolete:
+            archive_dir = dst / ('.kbpack-previous-' + dt.datetime.now().strftime('%Y%m%dT%H%M%S%f'))
+            archive_dir.mkdir(exist_ok=False)
+            for old in obsolete:
+                saved = archive_dir / old.name
+                old.rename(saved)
+                archived.append(str(saved))
     dst.mkdir(parents=True, exist_ok=True)
     copied = []
     for name in list(sorted(manifest['files'])) + ['manifest.json']:
-        src = inside(KBPACK_DIR / name)
+        src = inside(pack_path(unit=unit, purpose=purpose, recipient=recipient) / name)
         target = dst / name
         if target.is_symlink():
             raise ValueError('导出目标文件为符号链接：' + name)
@@ -1298,7 +1371,7 @@ def export_pack(to_dir):
         if sha(target.read_bytes()) != sha(src.read_bytes()):
             raise ValueError('导出回读校验失败：' + name)
         copied.append(name)
-    challenges_payload = _generate_export_challenges(manifest)
+    challenges_payload = _generate_export_challenges(manifest, unit=unit, purpose=purpose, recipient=recipient)
     challenges_target = dst / 'challenges.json'
     if challenges_target.is_symlink():
         raise ValueError('导出目标文件为符号链接：challenges.json')
@@ -1312,6 +1385,7 @@ def export_pack(to_dir):
         'to': str(dst),
         'count': len(copied),
         'files': copied,
+        'archived': archived,
         'challenges_count': len(challenges_payload['challenges']),
         'version': manifest.get('version'),
         'fingerprint': manifest.get('fingerprint'),
@@ -1326,13 +1400,17 @@ def main():
     sub.add_parser('status')
     exp = sub.add_parser('export')
     exp.add_argument('--to', required=True)
-    a = p.parse_args()
+    for parser in sub.choices.values():
+        parser.add_argument('--unit', default=None)
+        parser.add_argument('--purpose', choices=['inquiry', 'quote'], default='inquiry')
+        parser.add_argument('--recipient', default='muse')
+    a = parse_export_args(p, write=lambda a: a.cmd != "status")
     if a.cmd == 'build':
-        result = build()
+        result = build(unit=a.unit, purpose=a.purpose, recipient=a.recipient)
     elif a.cmd == 'status':
-        result = status()
+        result = status(unit=a.unit, purpose=a.purpose, recipient=a.recipient)
     else:
-        result = export_pack(a.to)
+        result = export_pack(a.to, unit=a.unit, purpose=a.purpose, recipient=a.recipient)
     print(json.dumps(result, ensure_ascii=False, indent=2))
     return 1 if result.get('status') == 'DRIFT' else 0
 
