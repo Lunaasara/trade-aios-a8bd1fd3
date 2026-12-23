@@ -559,6 +559,12 @@ def adopt(source):
     write_json(STATE/'SYNC-STATUS.json',state)
     return {'adopted':len(candidates),'authority':'本地唯一正本','cloud_action':'云端停止写正本；改 cloud-copy 后刷新镜像；未确认停写前不得双边作业'}
 
+def remember_channel(channel):
+    """主人明确指定通道并发布成功后记下选择，收件才会去取；以后改回 none 就停用。"""
+    path=inside('os/answers.json'); data=read_json(path)
+    if channel in ('github','folder') and data and data.get('muse_channel','none')=='none':
+        data['muse_channel']=channel; write_json(path,data)
+
 def main():
     p=argparse.ArgumentParser(description=__doc__); sub=p.add_subparsers(dest='cmd',required=True)
     for cmd in ('publish','pull','refresh'):
@@ -592,12 +598,12 @@ def main():
         result=adopt(a.source)
     else:
         state=sync_status(); channel=a.channel or answers().get('muse_channel','none')
-        if channel=='none' and state.get('authority')!='cloud-copy': channel=state.get('channel') or 'none'
         if channel=='none': raise ValueError('Muse 桥未启用；问答 muse_channel 默认 none，配置后再运行')
         location=a.remote or state.get('remote')
         if not location: raise ValueError('首次运行须 --remote 主人私有仓或网盘目录')
         remote=Remote('folder' if channel=='device' else channel,location)
         result = pull(remote, a.unit, a.purpose, a.recipient) if a.cmd == 'pull' else refresh(remote, a.purpose, a.include_prices, a.confirm_overwrite, a.unit, a.recipient) if a.cmd == 'refresh' else publish(remote, a.purpose, a.include_prices, a.unit, a.recipient)
+    if a.cmd=='publish' and a.purpose=='inquiry': remember_channel(a.channel)
     print(json.dumps(result,ensure_ascii=False,indent=2))
     return 1 if any(x.get('status')=='rejected' for x in result.get('results',[])) else 0
 

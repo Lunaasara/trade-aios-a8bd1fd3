@@ -331,9 +331,7 @@ def collect_channels(known, background=False):
     from muse_common import export_state
     config = read_json(inside(ROOT / 'os/answers.json'))
     primary = read_json(inside(ROOT / 'os/state/SYNC-STATUS.json'))
-    # 安装时没选通道、之后由主人让 AI 接通中转的，以最近一次成功发布为准。
     channel = config.get('muse_channel', 'none')
-    if channel == 'none' and primary.get('authority') != 'cloud-copy': channel = primary.get('channel') or 'none'
     if channel not in ('folder', 'github'):
         return 0, []
     new, errors = 0, []

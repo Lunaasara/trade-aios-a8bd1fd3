@@ -75,6 +75,8 @@ class RelayTests(unittest.TestCase):
         note = f['给Muse的说明.md'].decode(); head = note.split('```text\n')[1].split('\n```')[0]
         g.commit({**f, 'outbox/客户 分析.md': head.replace('正文', '虚构买家分析').encode()})
         import contextlib
+        self.assertEqual(self.r.collect_channels(self.r.known_content()), (0, []))  # 没接通或已停用就不取
+        self.b.remember_channel('github')
         with contextlib.redirect_stdout(io.StringIO()): new, errors = self.r.collect_channels(self.r.known_content())
         self.assertEqual((new, errors), (1, []))
         self.assertTrue(any('虚构买家分析' in p.read_text(encoding='utf-8') for p in (self.inst / 'os/inbox/pending').glob('*/payload.md')))
