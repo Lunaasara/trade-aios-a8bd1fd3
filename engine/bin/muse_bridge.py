@@ -12,6 +12,8 @@ import shutil
 import subprocess
 import urllib.request
 import urllib.error
+import urllib.parse
+import hashlib
 from pathlib import PurePosixPath
 from muse_common import *
 from trade_common import main_guard, digest
@@ -68,6 +70,30 @@ def permitted(rel, prices=False, unit='trade', purpose='inquiry', recipient='mus
     if rel == (unit_state_dir(unit, root=ROOT) / '主表.md').relative_to(ROOT).as_posix(): return True
     return rel in EXACT or any(rel.startswith(prefix) for prefix in ALLOWED if not prefix.startswith('trade/'))
 
+MUSE_NOTE='给Muse的说明.md'
+MUSE_NOTE_TEXT = """# 给 Muse 的说明
+
+读者：Muse。这个私有仓是中转站，正本在主人的电脑里。
+
+1. 先读 `MUSE.md`，再按它的指引读 `os/`（规矩和技能）与 `trade/`（公司资料和知识）。`mirror.json` 是给程序用的，不用读。
+2. 除 `outbox/` 外，不改、不删仓库里的任何文件。
+3. 写好的东西每份存成一个新文件，直接放在 `outbox/` 里，不建子文件夹、不覆盖旧文件。
+4. 每个文件开头照这个格式写，时间换成当时的真实时间：
+
+```text
+---
+category: 交付物
+source: muse
+created_at: 2026-01-01T09:00:00+08:00
+---
+正文
+```
+
+`category` 只能是：报告、学习记录、规则建议、知识卡、交付物、心跳。学习记录还要加 `owner_quote`（主人原话）和 `scene`（场景）。
+5. 不写客户邮箱、电话、底价和密码。
+6. 放进 `outbox/` 只算交件。主人在电脑上点头才入库，之前不要说「已入库」或「已同步」。
+"""
+
 class Remote:
     def __init__(self, channel, location):
         self.channel=channel; self.location=location
@@ -81,11 +107,11 @@ class Remote:
             if self.root==ROOT or ROOT in self.root.parents or self.root in ROOT.parents: raise ValueError('通道目录不得与实例重叠')
             self.root.mkdir(parents=True,exist_ok=True)
         else:
-            repo=self.api('')
+            repo=self.api(''); self.branch=repo.get('default_branch') or 'main'
             if not repo.get('private'): raise ValueError('只允许主人自己的私有仓；公开仓拒绝发布')
             user=self.api('/user',global_path=True)
             if repo.get('owner',{}).get('login') != user.get('login'): raise ValueError('仓库必须属于当前凭证主人')
-    def api(self,path,method='GET',data=None,global_path=False):
+    def api(self,path,method='GET',data=None,global_path=False,raw=False):
         token=os.environ.get('GITHUB_TOKEN')
         if not token:
             try:
@@ -96,16 +122,18 @@ class Remote:
             if not token:
                 raise ValueError('无法取得 GitHub 登录凭证；请在终端运行 gh auth login，或临时提供 GITHUB_TOKEN。凭证不会写进文件。')
         url='https://api.github.com'+(path if global_path else '/repos/'+self.location+path)
-        req=urllib.request.Request(url,method=method,headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','User-Agent':'trade-os'}, data=None if data is None else json.dumps(data).encode())
-        with urllib.request.urlopen(req,timeout=30) as response: return json.load(response)
+        req=urllib.request.Request(url,method=method,headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github.raw+json' if raw else 'application/vnd.github+json','User-Agent':'trade-os'}, data=None if data is None else json.dumps(data).encode())
+        with urllib.request.urlopen(req,timeout=90) as response: return response.read() if raw else json.load(response)
+    @staticmethod
+    def contents(rel): return '/contents/'+urllib.parse.quote(rel)  # 中文、空格文件名须编码
     def read(self,rel):
         safe_rel(rel)
         if self.local:
             p=self.root/rel
             if any(x.is_symlink() for x in (p,*p.parents)): raise ValueError('通道文件禁止符号链接')
             return p.read_bytes()
-        data=self.api('/contents/'+rel)
-        return base64.b64decode(data['content'],validate=False)
+        # 超过 1MB 时普通读取会返回空内容，必须按原始字节取。
+        return self.api(self.contents(rel),raw=True)
     def write(self,rel,data):
         safe_rel(rel)
         if self.local:
@@ -117,13 +145,49 @@ class Remote:
             temp.replace(p)
         else:
             old={}
-            try: old=self.api('/contents/'+rel)
+            try: old=self.api(self.contents(rel))
             except urllib.error.HTTPError as exc:
                 if exc.code!=404: raise
             payload={'message':'Update explicit mirror file','content':base64.b64encode(data).decode()}
             if 'sha' in old: payload['sha']=old['sha']
-            self.api('/contents/'+rel,'PUT',payload)
+            self.api(self.contents(rel),'PUT',payload)
         if self.read(rel)!=data: raise ValueError('远端回读校验失败')
+    def tree(self, sha_):
+        data=self.api('/git/trees/'+sha_+'?recursive=1')
+        if data.get('truncated'): raise ValueError('中转仓文件过多，无法完整核对；请改用专用的新私有仓')
+        return {r['path']:r['sha'] for r in data['tree'] if r['type']=='blob'}
+    def write_plain(self, files, listing):
+        """一次提交写入可直接阅读的文件；只删自己上次写过的，不碰 outbox 和主人其他文件。"""
+        ref='/git/ref/heads/'+urllib.parse.quote(self.branch)
+        try: head=self.api(ref)['object']['sha']
+        except urllib.error.HTTPError as exc:
+            if exc.code not in (404,409): raise
+            self.write('README.md','# 中转仓\n\n请保持私有。\n'.encode('utf-8')); head=self.api(ref)['object']['sha']
+        base=self.api('/git/commits/'+head)['tree']['sha']; current=self.tree(base)
+        previous=json.loads(self.read(listing)) if listing in current else {}
+        blob=lambda data: hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()
+        clash=[p for p in files if p in current and previous.get(p)!=current[p] and current[p]!=blob(files[p])]
+        if clash: raise ValueError('中转仓里这些文件不是本系统上次写的，未覆盖：'+'、'.join(clash[:5])+'。请换一个专用的空私有仓，或先人工核对')
+        listed=json.dumps({p:blob(d) for p,d in sorted(files.items())},ensure_ascii=False,indent=1).encode('utf-8')
+        wanted={**files,listing:listed}
+        entries=[]
+        for path,data in wanted.items():
+            if current.get(path)==blob(data): continue
+            row={'path':path,'mode':'100644','type':'blob'}
+            try:
+                if len(data)>500000: raise ValueError('大文件单独上传')
+                row['content']=data.decode('utf-8')
+            except ValueError: row['sha']=self.api('/git/blobs','POST',{'content':base64.b64encode(data).decode(),'encoding':'base64'})['sha']
+            entries.append(row)
+        entries+=[{'path':p,'mode':'100644','type':'blob','sha':None} for p in previous if p not in wanted and current.get(p)==previous[p]]
+        if not entries: return 0
+        tree=base
+        for i in range(0,len(entries),100): tree=self.api('/git/trees','POST',{'base_tree':tree,'tree':entries[i:i+100]})['sha']
+        after=self.tree(tree)
+        if any(after.get(p)!=blob(d) for p,d in wanted.items()): raise ValueError('中转仓回读校验失败，未更新')
+        commit=self.api('/git/commits','POST',{'message':'Update readable mirror','tree':tree,'parents':[head]})['sha']
+        self.api('/git/refs/heads/'+urllib.parse.quote(self.branch),'PATCH',{'sha':commit,'force':False})
+        return len(entries)
     def items(self):
         if self.local:
             folder=self.root/'outbox'
@@ -192,7 +256,12 @@ def publish(remote, purpose='inquiry', include_prices=False, unit='trade', recip
     moment=now()
     manifest={'schema':2,'scope':export_identity(unit,purpose,recipient),'purpose':purpose,'marked_at':moment,'files':files,'hashes':{k:sha(base64.b64decode(v)) for k,v in files.items()},'prices':prices}
     encoded=json.dumps(manifest,ensure_ascii=False).encode()
-    remote.write(scope['manifest'],encoded)
+    if not remote.local and purpose=='inquiry' and unit=='trade' and recipient=='muse':
+        plain={k:base64.b64decode(v) for k,v in files.items()}
+        plain[MUSE_NOTE]=MUSE_NOTE_TEXT.encode('utf-8')
+        plain[scope['manifest']]=encoded
+        remote.write_plain(plain,'mirror-files.json')
+    else: remote.write(scope['manifest'],encoded)
     if purpose == 'inquiry':
         state.update(marked_at=moment,channel=remote.channel,remote=remote.location,mirror_sha256=sha(encoded),exported=len(files))
         if state.get('trial'): state['backup_exported_at']=moment
@@ -500,6 +569,7 @@ def main():
         result=adopt(a.source)
     else:
         state=sync_status(); channel=a.channel or answers().get('muse_channel','none')
+        if channel=='none' and state.get('authority')!='cloud-copy': channel=state.get('channel') or 'none'
         if channel=='none': raise ValueError('Muse 桥未启用；问答 muse_channel 默认 none，配置后再运行')
         location=a.remote or state.get('remote')
         if not location: raise ValueError('首次运行须 --remote 主人私有仓或网盘目录')

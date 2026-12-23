@@ -100,6 +100,26 @@ Windows：打开 PowerShell，粘贴这一行（首版，尚未在真 Windows �
 8. **配置变更→重导出→重传**：`trade/我的系统配置.md` 修改并 check 通过后，重新 build/export 知识库、上传到新建的知识库或独立版本位置，把新指纹作为候选交给主人；配了镜像还要重新发布并刷新。断点中记清尚待上传的步骤。未重传不能说 Muse 已采用新配置。
 9. 旧云端实例升级保留原 authority，不静默翻转正本；可按下文 adopt 接管到本人电脑并核对双方原件。收回完成后云端只交件、不再作正本；体检报告正本位置和接管记录，仍须核对云端停写证据。
 
+## 用自己的 GitHub 私有仓中转（完整流程）
+
+思路：本人电脑是唯一正本；私有仓只是中转站；Muse 读副本、交新文件。每个人用自己账号下新建的专用私有仓，不用作者的仓，也不和别人共用。
+
+1. 本地 AI 先装好系统。检查 `gh`；没有就征得主人同意后安装。登录由主人本人在 `gh auth login` 打开的网页里完成，不向主人要密码或令牌。
+2. 主人同意后建专用私有仓，再发布（把账号换成主人的）：
+
+```bash
+gh repo create trade-relay --private --add-readme
+python3 os/bin/kbpack.py build
+python3 os/bin/muse_bridge.py publish --channel github --remote 主人账号/trade-relay
+```
+
+3. 主人在 Muse 里连接 GitHub，只授权这一个仓库，允许读写。Muse 只有读权限时，改为下载文件后拖入 `Muse交件/`。
+4. 主人对 Muse 说：读这个仓库，先读「给Muse的说明.md」。Muse 按说明读资料，写好的文件只放 `outbox/`。
+5. 收件：主人说「收一下 Muse 的交件」，本地 AI 运行 `python3 os/bin/receive.py collect`；主人双击收件逐份确认才入库。
+6. 更新：本地资料改了，重跑第 2 步后两行；Muse 下次开工重新读。
+
+发布会自动排除价目、客户档案、回答文件和凭证；公开仓或别人的仓直接拒绝。仓库里不是本系统写的文件不覆盖。接口流程已用仿真 GitHub 测试；真实 Muse 账号的读写授权仍须本人当场核对。
+
 ## 两地镜像与交件
 
 `cloud-copy` 工作副本必须选择 `github` 或 `folder` 通道（不能选 `none`；`device` 仅用于本地设备配对补充直写，不替代两地镜像通道）。显式 `cloud-only` 仅兼容旧答案，不是新安装推荐。安装实例后在实例根执行。`--remote owner/private-repo` 使用 GitHub API，凭证优先从 GITHUB_TOKEN 环境变量取；后台没有此变量时运行 `gh auth token` 临时取用，只留在进程内存，不落盘、不进日志或 plist，核对私有仓且归当前凭证主人；不执行 git。首次显式选择通道后，后续可省 remote；问答 none 时仍不启用桥。仓内只更新明确的 mirror.json，云端只新增 outbox/*.md（Muse 标 `source: muse`，Grok App 标 `source: grok`）。API 权限失败保留原件并报告。
