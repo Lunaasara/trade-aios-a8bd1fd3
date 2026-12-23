@@ -22,6 +22,8 @@ ALLOWED = ('os/kernel/', 'os/skills/', 'os/profile/', 'os/bin/', 'os/muse/', 'os
            'trade/knowledge/', 'trade/company-profile/')
 EXACT = ('os/memory/profile.md', 'trade/流程卡.md', 'trade/我的系统配置.md', 'os/state/主表.md', 'VERSION', 'MUSE.md', 'GROKBOT.md', 'AGENTS.md', 'CLAUDE.md', 'GEMINI.md', 'os/memory/engine-capabilities.md')
 SENSITIVE = re.compile(r'(?i)(secret|credential|password|token|\.env|\.pem|\.key|id_rsa|price|pricing|成本|底价|价目)')
+# 主人自己放进来的资料：名字像价格的、以及看不出有没有价格的表格和文档，一律留在本地。
+OWNER_PRICE = re.compile(r'(?i)(报价|价格|单价|售价|出厂价|底价|利润|折扣|quot|cost|margin|discount|\.(xlsx?|xlsm|csv|tsv|numbers|et|pdf|docx?|pptx?|zip|rar|7z|png|jpe?g|webp|heic)$)')
 SECRET = re.compile(
     r'-----BEGIN (?:[A-Z0-9 -]+ )?PRIVATE KEY-----'
     r'|(?<![A-Za-z0-9_-])sk-(?:proj-|ant-)?(?=[A-Za-z0-9_-]*[0-9A-Z])[A-Za-z0-9_-]{16,}'
@@ -40,6 +42,12 @@ def safe_rel(rel):
     if not rel or p.is_absolute() or '..' in p.parts or '\\' in rel or str(p)!=rel: raise ValueError('非法相对路径')
     return rel
 
+def held_back(rel):
+    return rel.startswith(('trade/company-profile/', 'trade/knowledge/', 'units/')) and bool(SENSITIVE.search(rel) or OWNER_PRICE.search(rel)) and rel not in shipped()
+
+def shipped():
+    return read_json(ROOT / 'os/.installed-hashes.json')
+
 def permitted(rel, prices=False, unit='trade', purpose='inquiry', recipient='muse'):
     safe_rel(rel)
     export_identity(unit, purpose, recipient)
@@ -53,6 +61,7 @@ def permitted(rel, prices=False, unit='trade', purpose='inquiry', recipient='mus
         return bool(prices and purpose == 'quote')
     if rel.endswith(('.new', '.pyc')) or SENSITIVE.search(rel): return False
     if rel.startswith(('os/muse/export/', 'os/grok/export/', 'os/muse/zero-install/', 'os/muse/kbpack-旧文件/')): return False
+    if purpose != 'quote' and held_back(rel): return False
     if purpose == 'quote':
         return (rel in {current + '/company-profile/' + name for name in
                        ('company-basics.md', 'product-master.md', 'caliber-table.md', 'cert-master-table.md')}
@@ -165,6 +174,12 @@ class Remote:
             self.write('README.md','# 中转仓\n\n请保持私有。\n'.encode('utf-8')); head=self.api(ref)['object']['sha']
         base=self.api('/git/commits/'+head)['tree']['sha']; current=self.tree(base)
         previous=json.loads(self.read(listing)) if listing in current else {}
+        if not isinstance(previous,dict) or any(not re.fullmatch('[0-9a-f]{40}',str(v)) for v in previous.values()): raise ValueError('中转仓的 '+listing+' 不是本系统写的，未覆盖；请换一个专用的空私有仓')
+        # 旧版只留下 mirror.json、没有清单；核对结构确认是本系统写的才接着用。
+        if not previous and 'mirror.json' in current:
+            try: old=json.loads(self.read('mirror.json'))
+            except ValueError: old={}
+            if isinstance(old,dict) and {'schema','marked_at','hashes','files'}<=set(old): previous={'mirror.json':current['mirror.json']}
         blob=lambda data: hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest()
         clash=[p for p in files if p in current and previous.get(p)!=current[p] and current[p]!=blob(files[p])]
         if clash: raise ValueError('中转仓里这些文件不是本系统上次写的，未覆盖：'+'、'.join(clash[:5])+'。请换一个专用的空私有仓，或先人工核对')
@@ -179,7 +194,7 @@ class Remote:
                 row['content']=data.decode('utf-8')
             except ValueError: row['sha']=self.api('/git/blobs','POST',{'content':base64.b64encode(data).decode(),'encoding':'base64'})['sha']
             entries.append(row)
-        entries+=[{'path':p,'mode':'100644','type':'blob','sha':None} for p in previous if p not in wanted and current.get(p)==previous[p]]
+        entries+=[{'path':p,'mode':'100644','type':'blob','sha':None} for p in previous if p not in wanted and not p.startswith('outbox/') and current.get(p)==previous[p]]
         if not entries: return 0
         tree=base
         for i in range(0,len(entries),100): tree=self.api('/git/trees','POST',{'base_tree':tree,'tree':entries[i:i+100]})['sha']
@@ -193,11 +208,12 @@ class Remote:
             folder=self.root/'outbox'
             if folder.is_symlink(): raise ValueError('outbox 禁止符号链接')
             return ['outbox/'+p.name for p in sorted(folder.iterdir()) if p.is_file() or p.is_symlink()] if folder.exists() else []
-        try: rows=self.api('/contents/outbox')
+        # 按整棵文件树取，避免目录接口超过 1000 件时漏收。
+        try: head=self.api('/git/ref/heads/'+urllib.parse.quote(self.branch))['object']['sha']
         except urllib.error.HTTPError as exc:
-            if exc.code==404:return []
+            if exc.code in (404,409):return []
             raise
-        return [r['path'] for r in rows if r['type']=='file']
+        return sorted(p for p in self.tree(self.api('/git/commits/'+head)['tree']['sha']) if p.startswith('outbox/') and p.count('/')==1)
 
 
 def approved_price_bytes(path):
@@ -260,7 +276,12 @@ def publish(remote, purpose='inquiry', include_prices=False, unit='trade', recip
         plain={k:base64.b64decode(v) for k,v in files.items()}
         plain[MUSE_NOTE]=MUSE_NOTE_TEXT.encode('utf-8')
         plain[scope['manifest']]=encoded
-        remote.write_plain(plain,'mirror-files.json')
+        for attempt in range(4):
+            try: remote.write_plain(plain,'mirror-files.json'); break
+            except urllib.error.HTTPError as exc:
+                # Muse 恰好同时交件：取最新版本重来，绝不强推。
+                if exc.code not in (409,422): raise
+                if attempt==3: raise ValueError('中转仓正被同时写入，本次没有更新，也没有丢件；请过一分钟再试')
     else: remote.write(scope['manifest'],encoded)
     if purpose == 'inquiry':
         state.update(marked_at=moment,channel=remote.channel,remote=remote.location,mirror_sha256=sha(encoded),exported=len(files))
@@ -268,7 +289,8 @@ def publish(remote, purpose='inquiry', include_prices=False, unit='trade', recip
     else:
         state['quote_export'] = {'marked_at': moment, 'sha256': sha(encoded), 'files': len(files)}
     write_json(export_state(unit,purpose,recipient)/'SYNC-STATUS.json',state)
-    return {'unit':unit,'recipient':recipient,'published':len(files),'purpose':purpose,'prices':prices,'notice':scope['notice'],'manifest':scope['manifest'],'marked_at':moment,'transport':'local-simulation' if remote.local and remote.channel=='github' else remote.channel,'sha256':sha(encoded)}
+    kept=sorted(p.relative_to(ROOT).as_posix() for p in ROOT.rglob('*') if p.is_file() and not p.is_symlink() and not p.name.startswith('.') and held_back(p.relative_to(ROOT).as_posix())) if purpose=='inquiry' else []
+    return {'unit':unit,'recipient':recipient,'kept_local':kept,'published':len(files),'purpose':purpose,'prices':prices,'notice':scope['notice'],'manifest':scope['manifest'],'marked_at':moment,'transport':'local-simulation' if remote.local and remote.channel=='github' else remote.channel,'sha256':sha(encoded)}
 
 def pull(remote, unit='trade', purpose='inquiry', recipient='muse', content_hashes=None, skip_other_units=False):
     export_identity(unit, purpose, recipient)
@@ -386,7 +408,8 @@ def refresh(remote, purpose='inquiry', include_prices=False, confirm_overwrite=F
     retired=[]
     for rel,h in old.items():
         if rel not in mirror['files']:
-            if not (permitted(rel,True,unit,'quote',recipient) or permitted(rel,False,unit,purpose,recipient)): raise ValueError('历史镜像清单越界')
+            if not (permitted(rel,True,unit,'quote',recipient) or permitted(rel,False,unit,purpose,recipient)
+                    or held_back(safe_rel(rel))): raise ValueError('历史镜像清单越界')  # 旧版发过、现改留本地的可撤回
             target=inside(rel)
             if target.is_file() and sha(target.read_bytes())!=h: raise ValueError('撤回项已被工作副本修改，请先处理冲突：'+rel)
             if target.is_file(): retired.append(target)

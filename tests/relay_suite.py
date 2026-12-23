@@ -10,7 +10,7 @@ sha1 = lambda d: hashlib.sha1(b'blob %d\0' % len(d) + d).hexdigest()
 
 class GitHub:
     def __init__(self, empty=False):
-        self.blobs, self.trees, self.commits, self.head, self.private, self.n = {}, {}, {}, None, True, 0
+        self.blobs, self.trees, self.commits, self.head, self.private, self.n, self.busy = {}, {}, {}, None, True, 0, 0
         if not empty: self.commit({'README.md': b'mine'})
     def key(self): self.n += 1; return 'k%d' % self.n
     def commit(self, files):
@@ -38,6 +38,7 @@ class GitHub:
             rows = [{'path': p, 'type': 'file'} for p in files if p.startswith(rel + '/')]
             return rows or self.fail(404)
         if path.startswith('/git/ref/'): return {'object': {'sha': self.head}} if self.head else self.fail(409)
+        if path.startswith('/git/refs/') and self.busy: self.busy -= 1; self.commit({**self.files, 'outbox/同时交.md': b'x'}); self.fail(422)
         if path.startswith('/git/refs/'): self.head = data['sha']; return {}
         if path == '/git/blobs': return {'sha': self.put(base64.b64decode(data['content']))}
         if path == '/git/trees':
@@ -81,6 +82,33 @@ class RelayTests(unittest.TestCase):
         self.b.publish(self.b.Remote('github', 'demo/relay')); self.assertIn('trade/knowledge/临时卡.md', g.files)
         extra.unlink(); self.b.publish(self.b.Remote('github', 'demo/relay'))
         self.assertNotIn('trade/knowledge/临时卡.md', g.files); self.assertIn('outbox/客户 分析.md', g.files); self.assertIn('README.md', g.files)
+
+    def test_prices_and_office_files_stay_local(self):
+        names = ['trade/company-profile/2026报价单.md', 'trade/knowledge/价格表.csv', 'trade/company-profile/产品.xlsx']
+        for n in names: (self.inst / n).write_text('虚构', encoding='utf-8')
+        try:
+            g = self.hub(); out = self.b.publish(self.b.Remote('github', 'demo/relay'))
+            for n in names: self.assertNotIn(n, g.files); self.assertIn(n, out['kept_local'])
+        finally:
+            for n in names: (self.inst / n).unlink()
+
+    def test_old_copy_can_retire_held_back_file(self):
+        out = Path(self.box.name).resolve() / '通道'; self.b.publish(self.b.Remote('folder', str(out)))
+        status = self.inst / 'os/state/SYNC-STATUS.json'; before = status.read_bytes(); old = self.inst / 'trade/knowledge/旧产品.pdf'; old.write_bytes(b'x')
+        ledger = self.inst / 'os/state/muse-mirror-files.json'
+        try:
+            status.write_text(json.dumps({**json.loads(before), 'authority': 'cloud-copy'}), encoding='utf-8')
+            ledger.write_text(json.dumps({'files': {'trade/knowledge/旧产品.pdf': hashlib.sha256(b'x').hexdigest()}}), encoding='utf-8')
+            plan = self.b.refresh(self.b.Remote('folder', str(out))); self.assertIn('trade/knowledge/旧产品.pdf', plan['retire'])
+        finally: status.write_bytes(before); old.unlink(); ledger.unlink()
+
+    def test_busy_repo_keeps_new_item(self):
+        g = self.hub(); g.busy = 2; self.b.publish(self.b.Remote('github', 'demo/relay'))
+        self.assertIn('outbox/同时交.md', g.files); self.assertIn('MUSE.md', g.files)
+
+    def test_old_leftover_manifest_can_continue(self):
+        g = self.hub(); g.commit({'mirror.json': json.dumps({'schema': 2, 'marked_at': 'x', 'hashes': {}, 'files': {}}).encode()})
+        self.b.publish(self.b.Remote('github', 'demo/relay')); self.assertIn('MUSE.md', g.files)
 
     def test_empty_repo(self):
         g = self.hub(empty=True); self.b.publish(self.b.Remote('github', 'demo/relay')); self.assertIn('MUSE.md', g.files)
