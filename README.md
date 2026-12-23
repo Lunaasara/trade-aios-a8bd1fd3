@@ -107,6 +107,12 @@ python3 -B tests/verify_upgrade.py
 s=$(curl -fsSL <作者发的链接>/raw/main/install.sh) && sh -c "$s" trade <链接里的 账号/仓库名> || echo "没有装成。上面没有中文说明时，就是链接打不开，请联系作者。"
 ```
 
+Windows：打开 PowerShell，粘贴这一行（首版，尚未在真 Windows 上实测）。参数直接加在整行最后：
+
+```powershell
+& ([scriptblock]::Create((irm <作者发的链接>/raw/main/install.ps1))) <链接里的 账号/仓库名>
+```
+
 本地 AI 安装时把参数加在同一行命令里 `||` 的前面：`--answers <回答文件> --target ~/my-trade-os`；装完不留下载的源文件，不把它另存、打包或转发。安装需要 Python 3.9+，没有时请到 python.org 安装，工具不自动下载。链接只在约定时间开放。Windows 安装、同行 Muse 账号直接写电脑能力均未实测。零安装版仅供[先试试](docs/ZERO-INSTALL.md)，正式使用仍安装到本人电脑。
 
 个人五段对应、停用技能与叫法写在 `trade/我的系统配置.md`，升级不碰；配置变更须重导出、重传。命令和来源格式见 [个人配置](docs/ADAPT.md)。

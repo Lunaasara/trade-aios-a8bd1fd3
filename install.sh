@@ -6,7 +6,7 @@ umask 077
 
 stop() { printf '\n没有装成：%s\n' "$1" >&2; exit 1; }
 
-[ "$(uname -s)" = Darwin ] || stop '这个入口目前只支持 Mac。Windows 版还在测试，请等作者通知。'
+[ "$(uname -s)" = Darwin ] || stop '这个入口目前只支持 Mac。Windows 请打开 PowerShell，粘贴作者发的 Windows 那一行。'
 
 repo=${1:-}
 [ $# -gt 0 ] && shift

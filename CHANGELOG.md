@@ -1,7 +1,7 @@
 # 0.4.1-trade · 本地收件
 读者：两者。
 
-- 新安装 auto 一律本地正本；旧 authority 保留。新增 --simple 四题；Mac 从链接一行命令直接安装（install.sh），装完不留安装包；Windows 入口仍在测试。
+- 新安装 auto 一律本地正本；旧 authority 保留。新增 --simple 四题；Mac 从链接一行命令直接安装（install.sh），装完不留安装包；Windows 用 install.ps1 一行命令安装，首版尚未在真 Windows 上实测。
 - 新增 Muse交件、双击收件、内容去重、待确认与原件归档；复用原 inbox 全部入库检查，候选与规则不自动生效。
 - Mac 可选每小时 collect、锁与失败体检；GitHub 后台可临时取 gh 凭证，不落盘。Windows 与同行 Muse 直接写电脑未实测。
 - 文档统一本人电脑正本；知识自有卡隔部检索及导出；现有红线和旧升级保护保留。

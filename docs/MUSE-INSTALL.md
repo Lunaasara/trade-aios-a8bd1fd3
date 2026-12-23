@@ -55,6 +55,12 @@ Codex 用户可说：「收一下 Muse 的交件」「更新 Muse 的副本」�
 s=$(curl -fsSL <作者发的链接>/raw/main/install.sh) && sh -c "$s" trade <链接里的 账号/仓库名> || echo "没有装成。上面没有中文说明时，就是链接打不开，请联系作者。"
 ```
 
+Windows：打开 PowerShell，粘贴这一行（首版，尚未在真 Windows 上实测）。参数直接加在整行最后：
+
+```powershell
+& ([scriptblock]::Create((irm <作者发的链接>/raw/main/install.ps1))) <链接里的 账号/仓库名>
+```
+
 本地 AI 安装时把参数加在同一行命令里 `||` 的前面：`--answers <回答文件> --target ~/my-trade-os`；装完不留下载的源文件，不把它另存、打包或转发。
 
 先检查 Python 3.9+，没有就到 python.org 安装，不自动下载。电脑连不上 GitHub 时会直接说明，先用浏览器打开链接确认。安装器只问称呼、主营产品、主要市场、平时用哪些 AI；其余为安全默认，目标是 `~/my-trade-os`，已有目录即停，不覆盖。窗口保留安装结果。
