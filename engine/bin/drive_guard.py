@@ -79,7 +79,8 @@ headRevisionId；三者都不可比→显名「未判」并拒绝，不许默认
 4 CONFLICT 冲突（候选只保留本地＋报告，待人判）；5 DRIFT 源漂移/未判停手；6 用法错误。
 结论一律以 stdout 的 JSON 为准，退出码只是出口信号。
 """
-import fcntl
+from platform_compat import configure_output, lock_stream
+configure_output()
 import hashlib
 import json
 import os
@@ -131,7 +132,7 @@ def md5_file(path):
 
 
 def run_cli(args):
-    p = subprocess.run([CLI, "drive"] + args, capture_output=True, text=True)
+    p = subprocess.run([CLI, "drive"] + args, capture_output=True, text=True, encoding="utf-8")
     if p.returncode != 0:
         return None, (p.stderr or p.stdout or "").strip()
     out = (p.stdout or "").strip()
@@ -324,8 +325,8 @@ def main(argv):
     if cmd in ("save", "register-source", "update"):
         lock_path = os.path.abspath(record_path) + ".lock"
         os.makedirs(os.path.dirname(lock_path), exist_ok=True)
-        lock_fd = open(lock_path, "a+")
-        fcntl.flock(lock_fd, fcntl.LOCK_EX)
+        lock_fd = open(lock_path, "a+b")
+        lock_stream(lock_fd)
     record = load_json(record_path, {"sources": [], "saves": [], "events": []})
     state = load_json(state_path, {})
 

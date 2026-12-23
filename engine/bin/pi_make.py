@@ -162,10 +162,10 @@ def make(order, unit="trade"):
             ws.append(['DRAFT_ONLY / NOT_SENT'])
             xlsx=base.with_name(base.name+'.xlsx');rules=base.with_name(base.name+'.rules.json')
             rules.write_text(json.dumps({'assertions':[{'sheet':'PI 草稿','cell':'B'+str(len(items)+7),'equals':str(total)}],
-                'row_heights':[{'sheet':'PI 草稿','chars':60}]},ensure_ascii=False,indent=2)+'\n')
+                'row_heights':[{'sheet':'PI 草稿','chars':60}]},ensure_ascii=False,indent=2)+'\n', encoding="utf-8")
             wb.save(xlsx);wb.close()
             import subprocess
-            qa=subprocess.run([sys.executable,'-B',str(ROOT/'os/bin/workbook_qa.py'),'check',str(xlsx),'--rules',str(rules)],capture_output=True,text=True)
+            qa=subprocess.run([sys.executable,'-B',str(ROOT/'os/bin/workbook_qa.py'),'check',str(xlsx),'--rules',str(rules)],capture_output=True,text=True,encoding="utf-8")
             if qa.returncode:
                 xlsx.unlink();raise ValueError('PI 工作簿质量门未过：'+qa.stdout)
             print(xlsx)

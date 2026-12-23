@@ -4,8 +4,8 @@
 
 安装与上手只做知识库适配，不修改、删除或覆盖现有 Soul、记忆、动态指令和文件。三段设置只生成、由主人决定是否贴；不贴也能用知识库，但 Muse 不会因此长期记住习惯。主人明说「帮我贴」才先全文回读原设置、备份到私密目录并展示，再按授权操作；贴后回读一致才报已写入并核对一致。任何一步会改到现有内容，先停下来问。
 
-1. 使用 Python 3.9 及以上，运行 `python3 install/setup.py --target <新目录>`。无交互演示可加 `--answers examples/trade-answers.example.json`，示例为虚构数据，实际使用前换成本人信息。
-2. Muse 按 `docs/MUSE-INSTALL.md` 的有无电脑两条路执行；无电脑只先问三题并使用文档安全默认。默认 edition 为 trade，默认配置 Claude、Codex、Gemini、Muse、Grok 五家引擎（主人可取消不用的；Grok 分命令行与 App/bot 两种形态）。安装不等于 AI 已读到，要在目标目录打开 AI，要求复述称呼与红线并运行能力探测。
+1. 使用 Python 3.9 及以上，用作者发来的一行命令安装（可在 `||` 的前面加 `--target <新目录>`），不下载文件夹或压缩包。无交互演示可加 `--answers examples/trade-answers.example.json`，示例为虚构数据，实际使用前换成本人信息。
+2. Muse 按 `docs/MUSE-INSTALL.md` 陪本人在自己的电脑安装，只先问三题并使用安全默认；安装器另核实际使用哪些 AI。默认 edition 为 trade，默认配置 Claude、Codex、Gemini、Muse、Grok 五家引擎（主人可取消不用的；Grok 分命令行与 App/bot 两种形态）。安装不等于 AI 已读到，要在目标目录打开 AI，要求复述称呼与红线并运行能力探测。
 3. 确认前门、公司档案、`<当前业务部目录>/clients/README.md`、知识库与技能存在；运行 `python3 os/tests/selfcheck.py`，逐条看输出，不只看退出码。
 4. 说「开始上手」，按 `team-playbook.md` 从旧文件夹复制一份归类，原件不动、补档案四项、萃取思路、对到架构、首次对话末尾比较真询盘回复、安排早报和第七天复盘。
 5. 升级会更新现有系统，先说明影响、取得主人明确同意后才用原回答文件加 `--upgrade`；已有公司档案、流程卡与我的系统配置永不覆盖，后两者也不产生 `.new`。受管规则和知识若被本人改过，新版存 `.new` 待合并。客户资料和回答文件自行私密备份。

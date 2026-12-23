@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""读者：两者。十一项健康检查；只修派生物，不能自动改规则、技能和主人资料。"""
+"""读者：两者。十二项健康检查；只修派生物，不能自动改规则、技能和主人资料。"""
 import sys
 sys.dont_write_bytecode = True
 import argparse
@@ -17,7 +17,7 @@ from customer import parse_unit_args
 def probe(tool,*args):
     p=ROOT/'os/bin'/tool
     if not p.exists(): return False,'缺少执行件'
-    r=subprocess.run([sys.executable,'-B',str(p),*args],cwd=ROOT,capture_output=True,text=True,timeout=60)
+    r=subprocess.run([sys.executable,'-B',str(p),*args],cwd=ROOT,capture_output=True,text=True,encoding="utf-8",timeout=60)
     return r.returncode==0,(r.stdout+r.stderr)[-1200:]
 
 def exam_records(unit='trade'):
@@ -42,6 +42,11 @@ def measure(unit='trade'):
     item('Muse 渲染漂移',10 if not active or muse['status']=='READY' else 5 if muse['status']=='AWAITING_SETTINGS_ECHO' else 0,muse['status'])
     item('镜像新鲜度',10 if not active or sync['fresh'] else 0,('Muse 未启用' if not active else sync['label']+'；'+('26 小时内' if sync['fresh'] else '超过 26 小时或未同步')))
     pending=backlog(unit=unit); item('收件门积压',0 if pending['blocked'] else 10,'待审 '+str(pending['count'])+' 件'+('；报警：仅交心跳' if pending['blocked'] else ''))
+    from receive import health_status
+    received = health_status(unit)
+    item('本地收件', 5 if received['issues'] else 10,
+         f"待确认 {received['pending']} 件；最旧件时间 {received['oldest']}；上次收件 {received['last_collect']}" +
+         ('；黄灯：收件异常，请双击收件查看原因' if received['issues'] else ''))
     from correction import _cards
     cards=_cards(unit=unit)
     recent=sum((dt.datetime.now().timestamp()-p.stat().st_mtime)<30*86400 for p in cards)

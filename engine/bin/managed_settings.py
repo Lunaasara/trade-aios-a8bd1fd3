@@ -16,6 +16,7 @@ import re
 import stat
 import tempfile
 from pathlib import Path
+from platform_compat import FileBusyError, private_mode, replace_file
 from trade_common import ROOT, inside, main_guard, stamp
 
 FALLBACK = '停止更新；使用独立知识文件＋每次开工显式加载。Muse 云端待验证。'
@@ -40,10 +41,13 @@ def _path(value):
 
 def _read(path):
     path = _path(path)
+    initial = path.lstat()
     fd = os.open(path, os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0))
     with os.fdopen(fd, 'rb') as stream:
         before = os.fstat(stream.fileno())
-        if not stat.S_ISREG(before.st_mode) or before.st_nlink != 1:
+        if (not stat.S_ISREG(initial.st_mode) or not stat.S_ISREG(before.st_mode)
+                or before.st_nlink != 1
+                or (initial.st_dev, initial.st_ino) != (before.st_dev, before.st_ino)):
             raise ValueError('只接受无硬链接的普通本地文件')
         data = stream.read()
         after = os.fstat(stream.fileno())
@@ -90,15 +94,19 @@ def _replace_bytes(path, data, mode=0o600):
     fd, name = tempfile.mkstemp(prefix='.' + path.name + '-', dir=path.parent)
     try:
         with os.fdopen(fd, 'wb') as stream:
-            os.fchmod(stream.fileno(), mode)
+            if os.name != 'nt':
+                os.fchmod(stream.fileno(), mode)
             stream.write(data)
             stream.flush()
             os.fsync(stream.fileno())
         _path(path)
-        os.replace(name, path)
-    finally:
-        if os.path.exists(name):
-            os.unlink(name)
+        replace_file(name, path)
+    except FileBusyError:
+        # 占用失败保留完整候选；事务备份仍保留。
+        raise
+    except Exception:
+        if os.path.exists(name): os.unlink(name)
+        raise
 
 
 def _write(path, data, mode=0o600):
@@ -173,14 +181,14 @@ def verify(target, expected_version=None, complete_readback=True):
             raise ValueError('无法完整回读；截图未覆盖全文不能作为证明')
         target = _path(target)
         record = _json(_state(target))
-        if record.get('status') != 'active' or record.get('target') != str(target.relative_to(ROOT)):
+        if record.get('status') != 'active' or record.get('target') != target.relative_to(ROOT).as_posix():
             raise ValueError('没有有效托管登记')
         data = _read(target)
         outside, block, version = _parts(data)
         original = _read(ROOT / record['original_backup'])
         if sha(original) != record['outside_sha256']:
             raise ValueError('原基线备份损坏')
-        result.update(target=str(target.relative_to(ROOT)), version=version,
+        result.update(target=target.relative_to(ROOT).as_posix(), version=version,
                       body_sha256=record['body_sha256'], redlines_sha256=record['redlines_sha256'])
         result['outside_unchanged'] = outside == original and sha(outside) == record['outside_sha256']
         result['version_correct'] = version == record['version'] == (expected_version or _version())
@@ -240,7 +248,7 @@ def _existing(target, data):
         return None, data, None
     outside, block, version = _parts(data)
     # 允许主人编辑块外；旧基线必须完整、块内必须保持原样。
-    if (record.get('target') != str(target.relative_to(ROOT)) or record.get('status') != 'active'
+    if (record.get('target') != target.relative_to(ROOT).as_posix() or record.get('status') != 'active'
             or sha(block) != record['block_sha256'] or version != record['version']
             or sha(_read(ROOT / record['original_backup'])) != record['outside_sha256']):
         raise ValueError('块内手改或原基线备份损坏')
@@ -250,16 +258,16 @@ def _existing(target, data):
 def _backup(target, data):
     folder = _path(ROOT / 'os/state/managed-settings/backups')
     folder.mkdir(parents=True, exist_ok=True, mode=0o700)
-    os.chmod(folder, 0o700)
+    private_mode(folder, 0o700)
     path = _path(folder / (sha(str(target).encode())[:16] + '-' + stamp() + '.bin'))
     with path.open('xb') as stream:
-        os.chmod(path, 0o600)
+        private_mode(path, 0o600)
         stream.write(data)
         stream.flush()
         os.fsync(stream.fileno())
     if _read(path) != data:
         raise ValueError('全文备份回读失败；未修改设置')
-    return str(path.relative_to(ROOT))
+    return path.relative_to(ROOT).as_posix()
 
 
 def update(target, content_path=None, redlines_path=None, authorize=False, engine='muse',
@@ -294,16 +302,16 @@ def update(target, content_path=None, redlines_path=None, authorize=False, engin
     baseline = _backup(target, outside) if outside_changed else old['original_backup'] if old else backup
     def apply():
         _write(target, updated, stat.S_IMODE(target.stat().st_mode))
-        record = dict(status='active', target=str(target.relative_to(ROOT)), version=version,
+        record = dict(status='active', target=target.relative_to(ROOT).as_posix(), version=version,
                       original_backup=baseline, latest_backup=backup,
                       outside_sha256=sha(outside), block_sha256=sha(block), body_sha256=sha(body),
-                      redlines_sha256=sha(redlines), content_path=str(content_path.relative_to(ROOT)),
-                      redlines_path=str(redlines_path.relative_to(ROOT)), updated_at=stamp())
+                      redlines_sha256=sha(redlines), content_path=content_path.relative_to(ROOT).as_posix(),
+                      redlines_path=redlines_path.relative_to(ROOT).as_posix(), updated_at=stamp())
         # 重新接管不能使解除登记前的旧回显重新有效。
         if prior_state.get('abandoned_at'):
             record['abandoned_at'] = prior_state['abandoned_at']
         _save(_state(target), record)
-        new_reference = {'target': str(target.relative_to(ROOT)), 'scope': 'local-file-only'}
+        new_reference = {'target': target.relative_to(ROOT).as_posix(), 'scope': 'local-file-only'}
         if prior_reference.get('echo_invalidated_at'):
             new_reference['echo_invalidated_at'] = prior_reference['echo_invalidated_at']
         _save(reference, new_reference)
@@ -322,7 +330,7 @@ def _abandon_record(target, data, confirm_remaining_markers=False):
     path = _state(target)
     before = _read(path)
     record = _json(path)
-    if record.get('status') != 'active' or record.get('target') != str(target.relative_to(ROOT)):
+    if record.get('status') != 'active' or record.get('target') != target.relative_to(ROOT).as_posix():
         raise ValueError('没有可解除的有效托管登记')
     markers_remain = PREFIX in data or RED_PREFIX in data
     if markers_remain and not confirm_remaining_markers:

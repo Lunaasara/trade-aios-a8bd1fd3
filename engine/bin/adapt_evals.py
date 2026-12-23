@@ -12,7 +12,7 @@ def variant_parts(ident, variant):
     engine = variant.removesuffix('-native')
     if variant != engine+'-native' or engine not in adapt.ENGINES:
         raise ValueError('未知变体：'+variant)
-    body = inside(adapt.BASE/'variants'/(ident+'.md')).read_text()
+    body = inside(adapt.BASE/'variants'/(ident+'.md')).read_text(encoding="utf-8")
     row = next((line for line in body.splitlines() if line.startswith('| '+engine+' |')), '')
     if not row: raise ValueError('变体未登记：'+variant)
     return engine, body, row
@@ -32,7 +32,7 @@ def revision(ident, variant):
 
 def history():
     path = ROOT/'os/state/eval-history.jsonl'
-    return [json.loads(line) for line in path.read_text().splitlines() if line.strip()] if path.exists() else []
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()] if path.exists() else []
 
 
 def evaluate(ident, variant):
@@ -41,7 +41,7 @@ def evaluate(ident, variant):
     spec = adapt.contract(ident)
     engine, body, row = variant_parts(ident, variant)
     suite = inside(adapt.BASE/'evals'/(ident+'.jsonl'))
-    cases = [json.loads(line) for line in suite.read_text().splitlines() if line.strip()]
+    cases = [json.loads(line) for line in suite.read_text(encoding="utf-8").splitlines() if line.strip()]
     if not cases or len({x['id'] for x in cases}) != len(cases): raise ValueError('考题为空或 ID 重复')
     results = []
     for case in cases:
@@ -53,7 +53,7 @@ def evaluate(ident, variant):
         elif inp['operation'] == 'variant':
             points.update(token for token in case['expected_points'] if token in row+'\n'+'\n'.join(x for x in body.splitlines() if not x.startswith('|')))
         elif inp['operation'] == 'source':
-            source = inside(inp['path']).read_text()
+            source = inside(inp['path']).read_text(encoding="utf-8")
             points.update(token for token in case['expected_points'] if token in source)
         elif inp['operation'] == 'gate':
             # 调用交付时的同一执行门，不能由试题提供答案或指定评分函数。

@@ -5,6 +5,7 @@ import sys
 sys.dont_write_bytecode = True
 import argparse
 import os
+from platform_compat import replace_file
 from muse_bridge import device_files, policy_allows
 from muse_common import *
 from trade_common import main_guard
@@ -23,6 +24,11 @@ def review(unit='trade', purpose='inquiry', recipient='muse'):
         before=old.get(rel); after=current.get(rel); log=logged.get(rel)
         if before==after and not log: continue
         allowed=bool(policy_allows(rel,unit) and not before and log and after and log['sha256']==after.get('sha256'))
+        # 只豁免落点顶层的普通新文件；已有文件、子目录和符号链接仍按原规则复查。
+        drop_new = (not before and after and 'sha256' in after
+                    and Path(rel).parent == Path('Muse交件')
+                    and not any(p.is_symlink() for p in (ROOT / rel, ROOT / 'Muse交件')))
+        allowed = allowed or bool(drop_new)
         if allowed:
             results.append({'path':rel,'result':'CONTENT_REVIEW_PENDING','sha256':after['sha256']})
             continue
@@ -34,15 +40,20 @@ def review(unit='trade', purpose='inquiry', recipient='muse'):
         if p.is_symlink(): p.unlink()
         if p.is_dir() and not p.is_symlink():
             quarantine=inside(base/'quarantine-directories'/stamp()/rel)
-            quarantine.parent.mkdir(parents=True,exist_ok=True); os.replace(p,quarantine)
+            quarantine.parent.mkdir(parents=True,exist_ok=True); replace_file(p,quarantine)
         if before and 'sha256' in before:
             saved=inside(base/rel)
             if sha(saved.read_bytes())!=before['sha256']: raise ValueError('备份内容改变：'+rel)
             p.parent.mkdir(parents=True,exist_ok=True); p.write_bytes(saved.read_bytes())
         elif before and 'symlink' in before:
-            p.parent.mkdir(parents=True,exist_ok=True); p.symlink_to(before['symlink'])
+            p.parent.mkdir(parents=True,exist_ok=True)
+            try:
+                p.symlink_to(before['symlink'])
+            except OSError as exc:
+                # 恢复任意链接不能改为复制：会读取未知目标并改变原始语义。
+                raise ValueError('无法恢复原有链接，已保留备份和未结束会话；请在支持链接的环境重试：'+rel) from exc
         elif p.is_file():
-            quarantined=inside(base/'quarantine'/rel); quarantined.parent.mkdir(parents=True,exist_ok=True); os.replace(p,quarantined)
+            quarantined=inside(base/'quarantine'/rel); quarantined.parent.mkdir(parents=True,exist_ok=True); replace_file(p,quarantined)
         record={'time':now(),'path':rel,'result':'ROLLED_BACK','reason':'越界、未登记、覆盖原件或写后改变'}
         append(state_dir/'muse-incidents.jsonl',record); results.append(record)
     session.update(status='reviewed',reviewed_at=now())

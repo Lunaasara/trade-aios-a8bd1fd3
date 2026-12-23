@@ -2,6 +2,8 @@
 # -*- coding: utf-8 -*-
 """读者：两者。通用工作簿交付质量门：基线差分、链接、样式与派生断言；内容错误只报告。"""
 import argparse, json, re, sys
+from platform_compat import configure_output
+configure_output()
 sys.dont_write_bytecode = True
 try:
     from openpyxl import load_workbook
@@ -70,8 +72,8 @@ def main():
     ap.add_argument('--allow')
     a = ap.parse_args()
 
-    rules = json.load(open(a.rules)) if a.rules else {}
-    allow = json.load(open(a.allow)) if a.allow else {}
+    rules = json.load(open(a.rules, encoding='utf-8')) if a.rules else {}
+    allow = json.load(open(a.allow, encoding='utf-8')) if a.allow else {}
     allow_val = set(allow.get('value_changes', []))
     allow_link = set(allow.get('link_changes', []))
     allow_hyg = set(allow.get('target_hygiene_allow', []))

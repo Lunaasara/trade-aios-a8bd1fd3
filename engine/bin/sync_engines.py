@@ -38,7 +38,7 @@ def register_candidates():
     start, end = '<!-- settings-candidates:start -->', '<!-- settings-candidates:end -->'
     jp = inside(ROOT / 'os/pending-merges.json')
     mp = inside(ROOT / 'os/pending-merges.md')
-    entries = json.loads(jp.read_text()) if jp.exists() else []
+    entries = json.loads(jp.read_text(encoding="utf-8")) if jp.exists() else []
     prior = {r['new_file']: r for r in entries}
     entries = [r for r in entries if r.get('kind') != 'settings-candidate'
                and not r.get('new_file', '').startswith('os/local/settings-candidates/')]
@@ -120,46 +120,81 @@ def generate(preserve_existing=True):
 
 
 def fingerprint(folder):
-    return {str(p.relative_to(folder)): digest(p) for p in sorted(folder.rglob('*'))
+    return {p.relative_to(folder).as_posix(): digest(p) for p in sorted(folder.rglob('*'))
             if p.is_file() and '__pycache__' not in p.parts
             and p.relative_to(folder).parts[0] != 'shared'}  # shared 是 _vendor-shared 的兼容别名，内容已在真目录计入
 
 
+def _copy_skill_tree(src, dst, hashes, old, label):
+    for name, sha in hashes.items():
+        target = inside(dst / name)
+        if target.exists() and digest(target) not in (sha, old.get(name)):
+            raise ValueError('引擎副本有本地改动，拒绝覆盖：' + str(target))
+    for name in hashes:
+        target = inside(dst / name)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src / name, target)
+    for name in set(old) - set(hashes):
+        target = inside(dst / name)
+        if target.exists():
+            backup = unique(ROOT / 'os/state/skill-retired' / label / name)
+            backup.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(str(target), str(backup))
+
+
 def skills(mode='symlink'):
-    src = ROOT / 'os/skills'; hashes = fingerprint(src)
+    src = ROOT / 'os/skills'
+    hashes = fingerprint(src)
+    olddata = _load_state('skills-manifest.json')
+    old = olddata.get('files', {})
+    # 曾经因为权限不足退回复制的实例，重跑与升级继续使用复制。
+    if olddata.get('mode') == 'copy':
+        mode = 'copy'
+    actual_modes, aliases = {}, {}
     for rel in DESTS:
         dst = ROOT / rel
         inside(dst.parent)
         dst.parent.mkdir(parents=True, exist_ok=True)
-        if mode == 'symlink':
-            if dst.is_symlink():
-                if dst.resolve() == src.resolve(): continue
+        if dst.is_symlink():
+            if dst.resolve() != src.resolve():
                 raise ValueError('已有不同技能链接，先归并：' + rel)
-            if dst.exists(): raise ValueError('已有技能目录，使用 --mode copy 合并或先归并：' + rel)
-            dst.symlink_to(Path('../os/skills'), target_is_directory=True)
-        else:
-            if dst.is_symlink(): raise ValueError('已有技能链接，切换复制模式前先移走链接：' + rel)
-            oldpath = ROOT / 'os/state/skills-manifest.json'
-            old = json.loads(oldpath.read_text()).get('files', {}) if oldpath.exists() else {}
-            for name, sha in hashes.items():
-                target = inside(dst / name)
-                if target.exists() and digest(target) not in (sha, old.get(name)):
-                    raise ValueError('引擎副本有本地改动，拒绝覆盖：' + str(target))
-            for name in hashes:
-                target = inside(dst / name); target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(src / name, target)
-            for name in set(old) - set(hashes):
-                target = inside(dst / name)
-                if target.exists():
-                    backup = unique(ROOT / 'os/state/skill-retired' / Path(rel).parts[0] / name)
-                    backup.parent.mkdir(parents=True, exist_ok=True); shutil.move(str(target), str(backup))
+            actual_modes[rel] = 'symlink'
+            continue
+        if mode == 'symlink' and not dst.exists():
+            try:
+                dst.symlink_to(Path('../os/skills'), target_is_directory=True)
+                actual_modes[rel] = 'symlink'
+                continue
+            except OSError:
+                # Windows 未启用开发者模式时，创建链接可能无权限；复制仍可工作。
+                mode = 'copy'
+        if mode == 'symlink' and dst.exists() and olddata.get('target_modes', {}).get(rel) != 'copy':
+            raise ValueError('已有技能目录，使用 --mode copy 合并或先归并：' + rel)
+        _copy_skill_tree(src, dst, hashes, old, Path(rel).parts[0])
+        actual_modes[rel] = 'copy'
+        vendor = dst / '_vendor-shared'
         alias = dst / 'shared'
-        if mode == 'copy' and (src / '_vendor-shared').is_dir():
-            if alias.exists() or alias.is_symlink():
-                if not alias.is_symlink() or alias.resolve() != (dst / '_vendor-shared').resolve():
+        if vendor.is_dir():
+            if alias.is_symlink():
+                if alias.resolve() != vendor.resolve():
                     raise ValueError('shared 兼容入口有冲突：' + str(alias))
-            else: alias.symlink_to('_vendor-shared', target_is_directory=True)
-    save_json(ROOT / 'os/state/skills-manifest.json', {'mode': mode, 'targets': DESTS, 'files': hashes, 'time': stamp()})
+                aliases[rel] = 'symlink'
+            else:
+                if not alias.exists():
+                    try:
+                        alias.symlink_to('_vendor-shared', target_is_directory=True)
+                        aliases[rel] = 'symlink'
+                        continue
+                    except OSError:
+                        pass
+                shared_hashes = fingerprint(vendor)
+                shared_old = {name[len('_vendor-shared/'):]: digest for name, digest in old.items()
+                              if name.startswith('_vendor-shared/')}
+                _copy_skill_tree(vendor, alias, shared_hashes, shared_old, Path(rel).parts[0] + '-shared')
+                aliases[rel] = 'copy'
+    mode = 'copy' if 'copy' in actual_modes.values() else 'symlink'
+    save_json(ROOT / 'os/state/skills-manifest.json', {'mode': mode, 'target_modes': actual_modes,
+              'shared_modes': aliases, 'targets': DESTS, 'files': hashes, 'time': stamp()})
     print(f'技能已同步：{len(hashes)} 个文件，模式 {mode}')
 
 
@@ -211,6 +246,15 @@ def check():
         for rel in DESTS:
             dst = ROOT / rel
             if not dst.exists() or fingerprint(dst) != expected: errors.append(rel + ' 技能指纹不符')
+            alias, vendor = dst / 'shared', dst / '_vendor-shared'
+            if vendor.is_dir():
+                if alias.is_symlink():
+                    if alias.resolve() != vendor.resolve(): errors.append(rel + ' shared 链接目标不符')
+                elif not alias.is_dir() or fingerprint(alias) != fingerprint(vendor):
+                    errors.append(rel + ' shared 复制内容不符')
+        alias, vendor = ROOT / 'os/skills/shared', ROOT / 'os/skills/_vendor-shared'
+        if vendor.is_dir() and not alias.is_symlink() and (not alias.is_dir() or fingerprint(alias) != fingerprint(vendor)):
+            errors.append('os/skills/shared 复制内容不符')
     for e in errors: print('报警：' + e)
     if not errors: print('候选及技能指纹校验通过；入口状态以黄色告警及待采纳清单为准' if entry_warnings() else '前门共享块、专属块登记、三引擎技能指纹校验通过')
     return bool(errors)

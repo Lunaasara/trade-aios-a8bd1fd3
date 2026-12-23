@@ -7,3 +7,6 @@ local/
 denylist*.txt
 /manifest.json
 .tmp-test/
+Muse交件/
+os/state/receive/
+os/inbox/

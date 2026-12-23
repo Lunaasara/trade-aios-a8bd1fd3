@@ -188,10 +188,9 @@ def repair(name, detail, unit="trade"):
 
 def reconcile(unit="trade"):
     import adapt
-    import fcntl
-    lock=inside(unit_state_dir(unit,ROOT)/'reconcile.lock');lock.parent.mkdir(parents=True,exist_ok=True)
-    with lock.open('a') as stream:
-        fcntl.flock(stream,fcntl.LOCK_EX)
+    from platform_compat import file_lock
+    lock=inside(unit_state_dir(unit,ROOT)/'reconcile.lock')
+    with file_lock(lock):
         return _reconcile(adapt,unit=unit)
 
 

@@ -145,7 +145,7 @@ def suite(t, work):
     # health 可能因云端设置未回显扣分，直接验最终明细与百分制。
     t.run(instance,'health')
     report=json.loads((instance/'os/state/health-latest.json').read_text())
-    t.verify('体检配置有效项得分和百分制',len(report['items'])==11 and 0<=report['score']<=100 and next(x for x in report['items'] if x['name']=='我的系统配置')['score']==5)
+    t.verify('体检配置有效项得分和百分制',len(report['items'])==12 and any(x['name']=='本地收件' for x in report['items']) and 0<=report['score']<=100 and next(x for x in report['items'] if x['name']=='我的系统配置')['score']==5)
     config.unlink()
     t.run(instance,'health')
     report=json.loads((instance/'os/state/health-latest.json').read_text())
@@ -307,16 +307,16 @@ def extended_suite(t, work, instance):
     t.verify('半套确认拒绝保留候选',config.read_bytes()==before)
     t.expect('初次五段可一次确认',t.run(instance,'adapt_config','confirm','--index','1','2','3','4','5','--quote','确认以上五段（虚构）','--time','2026-12-19T12:00:00+08:00'))
     t.expect('初次确认后配置有效',t.run(instance,'adapt_config','check'))
-    # 文档中的无电脑 12 键原样走真实安装器。
+    # 文档中的本地正本 12 键原样走真实安装器。
     text=(ROOT/'docs/MUSE-INSTALL.md').read_text()
     answers=json.loads(re.search(r'```json\s*(.*?)```',text,re.S)[1])
     answers.update(owner='虚构耳机商',main_products='蓝牙耳机（虚构）',industry='蓝牙耳机（虚构）',market='虚构市场',target_markets='虚构市场')
     ap=work/'minimal.json';ap.write_text(json.dumps(answers,ensure_ascii=False))
     cloud=work/'minimal'
     command=[sys.executable,'-B',str(ROOT/'install/setup.py'),'--target',str(cloud),'--answers',str(ap)]
-    t.expect('无电脑十二键真实安装',subprocess.run(command,capture_output=True,text=True,timeout=180))
+    t.expect('Muse 本地正本十二键真实安装',subprocess.run(command,capture_output=True,text=True,timeout=180))
     saved=json.loads((cloud/'os/answers.json').read_text())
-    t.verify('无电脑默认闸门保持关闭',saved['muse_can_read_prices']=='否' and saved['schedules']=='否' and saved['muse_role']=='cloud-only')
+    t.verify('Muse 本地正本默认闸门保持关闭',saved['muse_can_read_prices']=='否' and saved['schedules']=='否' and saved['muse_role']=='local')
     (cloud/'trade/我的系统配置.md').unlink()
     t.expect('旧实例升级自动补配置',subprocess.run(command+['--upgrade'],capture_output=True,text=True,timeout=180))
     t.verify('补缺配置存在', (cloud/'trade/我的系统配置.md').is_file())

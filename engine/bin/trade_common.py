@@ -10,6 +10,9 @@ import os
 import re
 import shutil
 from pathlib import Path
+from platform_compat import configure_output, linklike, replace_file
+
+configure_output()
 
 ROOT = Path(__file__).resolve().parents[2]
 TEXT_SUFFIXES = {'.md', '.txt', '.csv', '.json', '.yaml', '.yml', '.html', '.xml', '.tsv'}
@@ -122,7 +125,7 @@ def inside(value, base=ROOT):
     p = Path(value).expanduser()
     p = p if p.is_absolute() else ROOT / p
     # Refuse symlink traversal even if the current link points inside.
-    if any(q.is_symlink() for q in (p, *p.parents)):
+    if any(linklike(q) for q in (p, *p.parents)):
         raise ValueError('目标路径不得经过符号链接：' + str(p))
     p = p.resolve()
     if p == base.resolve() or base.resolve() not in p.parents:
@@ -155,7 +158,7 @@ def save_json(path, value):
     with tmp.open('x', encoding='utf-8') as f:
         json.dump(value, f, ensure_ascii=False, indent=2)
         f.write('\n')
-    os.replace(tmp, path)
+    replace_file(tmp, path)
 
 
 def safe_name(value):
@@ -180,7 +183,7 @@ def _unit_path(relative, root):
     if p.is_absolute() or '..' in p.parts or not p.parts:
         raise ValueError('业务部目录必须是实例内的相对路径')
     candidate = root / p
-    if any(q.is_symlink() for q in (candidate, *candidate.parents)):
+    if any(linklike(q) for q in (candidate, *candidate.parents)):
         raise ValueError('业务部路径不得经过符号链接：' + str(relative))
     if root not in candidate.resolve().parents:
         raise ValueError('业务部目录越出实例')
@@ -264,7 +267,7 @@ def _unit_clues(row, root):
     products = set(_clue_terms(row.get('products', [])))
     if row['id'] == 'trade':
         answers_path = Path(root) / 'os/answers.json'
-        answers = json.loads(answers_path.read_text()) if answers_path.exists() else {}
+        answers = json.loads(answers_path.read_text(encoding="utf-8")) if answers_path.exists() else {}
         products.update(_clue_terms(answers.get('main_products', '')))
     clients = directory / 'clients'
     for path in clients.glob('*.md'):
@@ -355,7 +358,7 @@ def price_paths(root=ROOT):
         p = Path(value).expanduser()
         p = p if p.is_absolute() else root / p
         # 旧主部可显式配置 ../外部价目；保留该单部接口，但新部不得跳出。
-        if (ident != 'trade' and '..' in p.parts) or any(q.is_symlink() for q in (p, *p.parents)):
+        if (ident != 'trade' and '..' in p.parts) or any(linklike(q) for q in (p, *p.parents)):
             raise ValueError('新部价目不得含上级跳转，所有价目不得为符号链接')
         p = p.resolve()
         for other in rows:

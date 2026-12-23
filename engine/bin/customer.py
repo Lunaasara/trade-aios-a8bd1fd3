@@ -11,6 +11,7 @@ import re
 import sys
 import tempfile
 from pathlib import Path
+from platform_compat import FileBusyError, private_mode, replace_file
 from trade_common import unit_dir, unit_state_dir, unit_registry, resolve_unit, inside
 
 sys.dont_write_bytecode = True
@@ -177,11 +178,16 @@ def atomic_write(path, text):
             stream.flush()
             os.fsync(stream.fileno())
         if path.exists():
-            os.chmod(str(temporary), path.stat().st_mode & 0o777)
-        os.replace(str(temporary), str(path))
-    finally:
-        if temporary is not None and temporary.exists():
-            temporary.unlink()
+            private_mode(temporary, path.stat().st_mode & 0o777)
+        replace_file(temporary, path)
+        temporary = None
+    except FileBusyError:
+        # Windows 文件占用：原件和完整候选均保留，便于关闭程序后重试。
+        raise
+    except Exception:
+        # 写入未完成等普通失败仍清掉不可靠的临时件，保留原件。
+        if temporary is not None and temporary.exists(): temporary.unlink()
+        raise
 
 
 def save_card(path, data, body):

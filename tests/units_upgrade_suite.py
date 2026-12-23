@@ -85,7 +85,7 @@ def suite(t, work, baseline=None):
     managed_before = {str(p.relative_to(instance)): p.read_bytes() for p in managed_state.rglob('*') if p.is_file()}
     result = run_install(ROOT, instance, answers_path, True)
     t.expect('真实 0.3.2 升级当前版本', result)
-    t.verify('升级版本为 0.4.0', (instance / 'VERSION').read_text().strip() == '0.4.0-trade')
+    t.verify('升级版本为当前精确版本', (instance / 'VERSION').read_text().strip() == (ROOT / 'VERSION').read_text().strip())
     for name, path in protected.items():
         actual = fingerprint(path)
         t.verify('升级个人资料逐字节及 SHA-256 不变：' + name, actual[:2] == before[name][:2])

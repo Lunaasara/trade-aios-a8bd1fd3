@@ -245,7 +245,21 @@ def suite(t,work):
     t.verify('拒收写理由',(inst/'os/state/muse-rejections.jsonl').is_file())
     start=json.loads(run('muse_gate','start','--type','report').stdout);t.expect('积压仅心跳',run('muse_gate','check','--type','report','--draft',draft,'--run',start['run_id']),1,('BACKLOG_HEARTBEAT_ONLY',))
     rule=next(p for p in (inst/'os/inbox/pending').glob('*/meta.json') if read(p)['category']=='规则建议')
-    t.expect('规则建议未确认不可入库',run('inbox','accept',rule.parent.name,'--to','os/kernel/proposal.md'),1,('主人确认',))
+    t.expect('规则建议即使确认也不能写内核',run('inbox','accept',rule.parent.name,'--to','os/kernel/proposal.md'),1,('交件不能写入',))
+    for item in (inst/'os/inbox/pending').glob('*/meta.json'):
+        data = read(item)
+        t.verify('六类通道都标主人确认 ' + data['category'], data['requires_owner_confirmation'] is True)
+        target = 'trade/outputs/channel-' + item.parent.name + '.md'
+        t.expect('六类通道无确认都拒收 ' + data['category'], run('inbox','accept',item.parent.name,'--to',target),1,('主人确认',))
+        for protected in ('bin','kernel','skills','tests','config'):
+            t.expect('六类通道禁写 ' + data['category'] + '/' + protected,
+                     run('inbox','accept',item.parent.name,'--to','os/' + protected + '/channel.md'),1,('交件不能写入',))
+        decision = 'channel-' + item.parent.name
+        table = inst/'os/state/主表.md'
+        with table.open('a', encoding='utf-8') as stream:
+            stream.write('\n- ' + decision + ' | owner-confirmed | scope:accept | item:' + data['id'] + ' | sha256:' + data['sha256'] + ' | target:' + target + '\n')
+        t.expect('六类通道确认后进业务成品 ' + data['category'], run('inbox','accept',item.parent.name,'--to',target,'--decision',decision))
+        t.verify('六类通道有回执 ' + data['category'], (inst/'os/inbox/receipts'/(data['id']+'.json')).is_file())
     # 清空已测队列仅改变测试实例的 meta，不触碰正文。
     for p in (inst/'os/inbox/pending').glob('*/meta.json'):
         data=read(p);data['status']='rejected';write_json(p,data)
@@ -256,7 +270,7 @@ def suite(t,work):
     t.expect('绕过工具越界回滚',run('muse_review'),1,('ROLLED_BACK',));t.verify('内核恢复且事故留痕',kernel.read_bytes()==before and (inst/'os/state/muse-incidents.jsonl').is_file())
     t.expect('新会话建立',run('muse_bridge','checkpoint'));kernel.unlink();kernel.mkdir()
     t.expect('文件被换目录仍恢复',run('muse_review'),1,('ROLLED_BACK',));t.verify('目录攻击后正本恢复',kernel.is_file() and kernel.read_bytes()==before)
-    t.expect('健康打分',run('health'));h=read(inst/'os/state/health-latest.json');t.verify('十一项归一为 0–100 分',0<=h['score']<=100 and len(h['items'])==11)
+    t.expect('健康打分',run('health'));h=read(inst/'os/state/health-latest.json');t.verify('十二项归一为 0–100 分',0<=h['score']<=100 and len(h['items'])==12 and any(x['name']=='本地收件' for x in h['items']))
     owned={p:p.read_bytes() for p in [kernel,profile,source]}
     (inst/'AGENTS.md').write_text('broken derived')
     t.expect('安全修复派生入口',run('health','--fix'));t.verify('安全修复不动正本',all(p.read_bytes()==v for p,v in owned.items()))
@@ -360,7 +374,7 @@ def upgrade_suite(t,work,baseline):
     oldtool=target/'os/bin/customer.py';oldtool.write_text(oldtool.read_text()+'\n# owner custom comment\n')
     before={p:p.read_bytes() for p in (personal,profile,custom,oldtool)}
     r=subprocess.run([sys.executable,'-B',str(ROOT/'install/setup.py'),'--target',str(target),'--upgrade'],capture_output=True,text=True,timeout=120)
-    t.expect('真实 0.2→0.3 升级',r);t.verify('升级版本 0.3', (target/'VERSION').read_text().strip()=='0.3.0-trade')
+    t.expect('真实 0.2→0.3 升级',r);t.verify('升级版本为当前精确版本', (target/'VERSION').read_text().strip()==(ROOT/'VERSION').read_text().strip())
     t.verify('升级不覆盖主人事实技能纠正与修改工具',all(p.read_bytes()==v for p,v in before.items()))
     t.verify('升级新增工具与 Muse 设置',all((target/'os/bin'/name).is_file() for name in ('health.py','grow.py','muse_gate.py','muse_bridge.py')) and (target/'os/muse/export/manifest.json').is_file())
     t.expect('升级后前门与技能一致',t.run(target,'sync_engines','check'))

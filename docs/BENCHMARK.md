@@ -13,8 +13,8 @@
 | 11x | [11x 与 Artisan 比较资料](https://resources.rework.com/tools/ai-agents/11x-vs-artisan)；记录日期 2026-12-06；实际核验未完成 | 维护者判断：入站接待与外呼开发应分开设计；费用和部署能力本轮未核实。 |
 | Artisan | [11x 与 Artisan 比较资料](https://resources.rework.com/tools/ai-agents/11x-vs-artisan)；记录日期 2026-12-06；实际核验未完成 | 维护者判断：可借鉴序列与角色组织；本仓把实际发送留给主人，不能据此断言其他产品缺少审批。 |
 | Salesforce Agentforce SDR | [Salesforce Agentforce 官方入口](https://www.salesforce.com/agentforce/)；记录日期 2026-12-06；实际核验未完成 | 维护者判断：可研究既有客户系统内的角色分工；本轮未核实具体 SDR 功能、计费或前置购买要求，不能作采购依据。 |
-| iPythoning/b2b-sdr-agent-template | [项目仓库](https://github.com/iPythoning/b2b-sdr-agent-template)；记录日期 2026-12-06；实际核验未完成 | 维护者判断：全流程模板适合作检查清单；具体连接器、批准流程与协议风险须按版本读源码，不沿用未核实的负面判断。 |
-| louisblythe/Sales-Skills | [项目仓库](https://github.com/louisblythe/Sales-Skills)；记录日期 2026-12-06；实际核验未完成 | 维护者判断：可参考按岗位拆技能的组织形式；外贸型号、价格、认证和付款事实必须回本公司的证据。 |
+| iPythoning/b2b-sdr-agent-template | [项目仓库](邀请者发给你的链接)；记录日期 2026-12-06；实际核验未完成 | 维护者判断：全流程模板适合作检查清单；具体连接器、批准流程与协议风险须按版本读源码，不沿用未核实的负面判断。 |
+| louisblythe/Sales-Skills | [项目仓库](邀请者发给你的链接)；记录日期 2026-12-06；实际核验未完成 | 维护者判断：可参考按岗位拆技能的组织形式；外贸型号、价格、认证和付款事实必须回本公司的证据。 |
 | 销售与 GTM 技能工具综述 | [Composio 资料](https://composio.dev/content/best-sales-and-gtm-skils)；记录日期 2026-12-06；实际核验未完成 | 维护者判断：用作发现候选工具的索引；不把第三方测评等同于本仓验收。 |
 
 本仓当前边界：规则隔离（技能规则约束，不是系统权限）；预检是规则匹配，不核实所有商业事实；定时任务不自动安装。完整行为以代码、自测和真实安装回执为准。

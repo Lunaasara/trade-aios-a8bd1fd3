@@ -77,7 +77,11 @@ sys.exit(inbox.main_guard(inbox.main))
         t.verify('复制前必须先持久化 ' + stage, dest.exists() == (stage != 'prepare'))
         if stage != 'prepare':
             t.verify('恢复目标和哈希已登记 ' + stage, meta['target'] == rel and len(meta['sha256']) == 64)
-            t.expect('处理中可在待处理清单找到 ' + stage, t.run(instance, 'inbox', 'list'), includes=(folder.name,))
+            if stage == 'final':
+                listing = t.run(instance, 'inbox', 'list')
+                t.verify('已有回执不再列为待处理', listing.returncode == 0 and folder.name not in listing.stdout)
+            else:
+                t.expect('无回执处理中可在待处理清单找到 ' + stage, t.run(instance, 'inbox', 'list'), includes=(folder.name,))
             t.expect('处理中不允许更换目标 ' + stage, t.run(instance, 'inbox', 'accept', folder.name, '--to', rel + '.other'), 1, ('目标不得改变',))
         t.expect('中断后 CLI 恢复 ' + stage, t.run(instance, 'inbox', 'accept', folder.name, '--to', rel))
         receipt = json.loads((instance / 'os/inbox/receipts' / (folder.name + '.json')).read_text())

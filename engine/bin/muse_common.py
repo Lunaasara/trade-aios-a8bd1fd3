@@ -103,10 +103,20 @@ def fingerprint(unit='trade', purpose='inquiry', recipient='muse'):
 
 def backlog(unit='trade'):
     unit_dir(unit, root=ROOT)
-    rows = [read_json(p) for p in (ROOT / 'os/inbox/pending').glob('*/meta.json')]
+    rows = []
+    damaged = []
+    for p in (ROOT / 'os/inbox/pending').glob('*/meta.json'):
+        try:
+            row = read_json(inside(p, ROOT))
+            if not isinstance(row, dict):
+                raise ValueError('记录格式不正确')
+            rows.append(row)
+        except (OSError, ValueError, UnicodeError, TypeError):
+            damaged.append(p.parent.name)
+    # 单个旧记录损坏不能阻塞新件或体检；收件界面另逐条提示。
     rows = [r for r in rows if r.get('unit', 'trade') == unit and r.get('status') in ('pending', 'processing')]
     oldest = max([age(r.get('created_at', r.get('time'))) for r in rows] or [0])
-    return {'count': len(rows), 'oldest_hours': oldest, 'blocked': len(rows) >= 5 or oldest > 24}
+    return {'count': len(rows), 'oldest_hours': oldest, 'blocked': len(rows) >= 5 or oldest > 24, 'damaged_records': damaged}
 
 def sync_status(unit='trade', purpose='inquiry', recipient='muse'):
     data = read_json(export_state(unit, purpose, recipient) / 'SYNC-STATUS.json')

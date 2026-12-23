@@ -9,6 +9,7 @@ import re
 import shutil
 import sys
 from contextlib import contextmanager
+from platform_compat import file_lock
 from pathlib import Path
 from trade_common import (ROOT, unit_registry, unit_dir, resolve_unit, price_paths,
                           save_json, stamp, digest, main_guard, _unit_path, _clue_terms)
@@ -16,15 +17,9 @@ from trade_common import (ROOT, unit_registry, unit_dir, resolve_unit, price_pat
 
 @contextmanager
 def registry_lock(root):
-    import fcntl
     p = _unit_path('os/state/unit-registry.lock', root)
-    p.parent.mkdir(parents=True, exist_ok=True)
-    with p.open('a') as stream:
-        fcntl.flock(stream, fcntl.LOCK_EX)
-        try:
-            yield
-        finally:
-            fcntl.flock(stream, fcntl.LOCK_UN)
+    with file_lock(p):
+        yield
 
 
 def refresh_system_map(root=ROOT):
@@ -65,10 +60,9 @@ def upgrade_ready(root=ROOT):
     path = _unit_path('os/answers.json', root)
     answers = json.loads(path.read_text(encoding='utf-8')) if path.exists() else {}
     sync_path = _unit_path('os/state/SYNC-STATUS.json', root)
-    sync = json.loads(sync_path.read_text()) if sync_path.exists() else {}
+    sync = json.loads(sync_path.read_text(encoding="utf-8")) if sync_path.exists() else {}
     engines = [e for e in re.split(r'[,，、\s]+', answers.get('engines', '')) if e]
     if (sync.get('authority') in ('cloud-trial', 'cloud-copy')
-            or (answers.get('muse_role', 'auto') == 'auto' and engines == ['muse'])
             or answers.get('cloud_only') is True or answers.get('local_canonical') is False
             or answers.get('muse_role') == 'cloud-only'
             or answers.get('deployment') in ('cloud-only', 'cloud_only')

@@ -22,8 +22,8 @@ def extract(unit='trade'):
     rows, seen, skipped = [], set(), []
     def emit(label, value, path, number):
         value = str(value).strip().replace('|', '\\|').replace('\n', ' ')
-        if value and not scan_text(value) and not scan_text(str(path.relative_to(ROOT))):
-            rows.append(f'| {label} | {value} | {path.relative_to(ROOT)}:{number} | 待确认 |')
+        if value and not scan_text(value) and not scan_text(path.relative_to(ROOT).as_posix()):
+            rows.append(f'| {label} | {value} | {path.relative_to(ROOT).as_posix()}:{number} | 待确认 |')
     aliases = {'model':'型号', '型号':'型号', '型号/配置':'型号', '品名':'品名', '产品名称':'品名', 'product name':'品名',
                'moq':'起订量', '起订量':'起订量', '交期':'交期', 'lead time':'交期'}
     def table_candidates(table, path):
@@ -45,7 +45,7 @@ def extract(unit='trade'):
             if p in seen or any(x.startswith('_') for x in p.relative_to(ROOT / folder).parts): continue
             seen.add(p)
             if scan_path(p):
-                label = str(p.relative_to(ROOT))
+                label = p.relative_to(ROOT).as_posix()
                 if scan_text(label):
                     label = '一份资料（文件名含敏感写法）'
                 notice = label + '：扫描未通过或未读取，未提炼；请遮挡并转文字后重交'
@@ -54,8 +54,8 @@ def extract(unit='trade'):
                 continue
             text, tables, warning = read_document(p)
             if warning:
-                skipped.append(str(p.relative_to(ROOT)) + '：' + warning)
-                print(str(p.relative_to(ROOT)) + '：' + warning)
+                skipped.append(p.relative_to(ROOT).as_posix() + '：' + warning)
+                print(p.relative_to(ROOT).as_posix() + '：' + warning)
             for title, table in tables:
                 table_candidates(((f'{title}!{n}' if title else n, values) for n, values in table), p)
             if p.suffix.lower() == '.md':

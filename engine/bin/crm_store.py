@@ -12,16 +12,14 @@ from pathlib import Path
 from urllib.parse import urlsplit
 import customer as c
 from contextlib import contextmanager
+from platform_compat import file_lock
 from trade_common import unit_dir, unit_state_dir, unit_registry, inside
 
 @contextmanager
 def write_lock(unit='trade'):
-    import fcntl
-    p=unit_state_dir(unit, ROOT)/'crm.lock';p.parent.mkdir(parents=True,exist_ok=True)
-    with p.open('a') as f:
-        fcntl.flock(f,fcntl.LOCK_EX)
-        try:yield
-        finally:fcntl.flock(f,fcntl.LOCK_UN)
+    p=unit_state_dir(unit, ROOT)/'crm.lock'
+    with file_lock(p):
+        yield
 
 ROOT = c.ROOT
 FIELDS = list(zip('客户编号 公司 官网 国家/市场 客户类型 企业规模 联系人 角色 意向产品 来源渠道 ICP评分 价值 温度 阶段 阶段证据 意向类型 风险卡点 下一步 负责人 截止日 最近有效互动 球在谁 证据位置 复购动作 勿扰 备注'.split(),
@@ -220,7 +218,7 @@ def merge(base, local, remote):
         else: conflicts.append({'field':field,'base':b,'card':l,'table':r})
     return merged,conflicts
 
-def load_state(unit='trade'): return json.loads(state_path(unit).read_text()) if state_path(unit).exists() else {}
+def load_state(unit='trade'): return json.loads(state_path(unit).read_text(encoding="utf-8")) if state_path(unit).exists() else {}
 def save_state(state, unit='trade'):
     from trade_common import save_json
     save_json(state_path(unit),state)
@@ -287,10 +285,10 @@ def write_workbook(path, rows, registry=None):
     rules=path.with_suffix('.rules.json')
     specification={'row_heights':[{'sheet':name,'chars':60} for name in ('客户总表','客户登记台','字段说明')],
         'plaintext_urls':[{'sheet':name,'col':3} for name in ('客户总表','客户登记台')]}
-    if not rules.exists():rules.write_text(json.dumps(specification,ensure_ascii=False,indent=2)+'\n')
+    if not rules.exists():rules.write_text(json.dumps(specification,ensure_ascii=False,indent=2)+'\n', encoding="utf-8")
     qa=Path(__file__).with_name('workbook_qa.py')
     if qa.exists():
-        result=subprocess.run([sys.executable,'-B',str(qa),'check',str(temporary),'--rules',str(rules)],capture_output=True,text=True)
+        result=subprocess.run([sys.executable,'-B',str(qa),'check',str(temporary),'--rules',str(rules)],capture_output=True,text=True,encoding='utf-8')
         if result.returncode:
             temporary.unlink();raise ValueError('工作簿质量门未过：'+result.stdout)
     temporary.replace(path)
@@ -325,7 +323,7 @@ def export(path=None, force=False, unit='trade'):
         baseline={key(r):r for r in rows if key(r) not in skipped}
         baseline.update({k:v for k,v in state.get('baseline',{}).items() if k in skipped})
         state.update(last_export=dt.datetime.now(dt.timezone.utc).isoformat(),baseline=baseline,registry_baseline={key(r):r for r in registry});save_state(state, unit=unit)
-    return {'exported':len(rows),'file':str(path.relative_to(ROOT)) if path.is_relative_to(ROOT) else path.name,
+    return {'exported':len(rows),'file':path.relative_to(ROOT).as_posix() if path.is_relative_to(ROOT) else path.name,
             'skipped':list(skipped.values())}
 
 def sync(path=None, unit='trade'):

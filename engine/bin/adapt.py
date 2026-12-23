@@ -59,7 +59,7 @@ def capabilities(engine):
 def score(unit="trade"):
     state = unit_state_dir(unit, ROOT)
     path=state/'adapt-log.jsonl';stats={}
-    for line in path.read_text().splitlines() if path.exists() else []:
+    for line in path.read_text(encoding="utf-8").splitlines() if path.exists() else []:
         row=json.loads(line)
         if row.get('event')!='record':continue
         key=row['contract']+'/'+row['variant'];s=stats.setdefault(key,{'runs':0,'passed':0,'reworks':0})
@@ -70,7 +70,7 @@ def score(unit="trade"):
 
 def preferences(unit="trade"):
     path=unit_dir(unit, ROOT)/'流程卡.md'
-    body=path.read_text() if path.exists() else ''
+    body=path.read_text(encoding="utf-8") if path.exists() else ''
     blocks=re.findall(r'```engine_preference\s*\n(.*?)```',body,re.S)
     if len(blocks)>1:raise ValueError('engine_preference 只能有一个配置块')
     config={'quality_weight':1.0,'cost_weight':0.05,'execution':['gemini','codex','muse','grok','claude'],
@@ -153,7 +153,7 @@ def plan(ident,engine,expert=False,variant=None,unit="trade"):
             'send_gate':spec['send_gate'],'expert_required':expert or spec.get('expert_required',False),'time':now(),
             'status':'PASS' if target else 'BLOCKED',
             'contract_sha256':digest(BASE/'contracts'/(ident+'.yaml')),'variant_file':'os/adapt/variants/'+ident+'.md'}
-    variants=(BASE/'variants'/(ident+'.md')).read_text()
+    variants=(BASE/'variants'/(ident+'.md')).read_text(encoding="utf-8")
     result['method']=next((line.split('|')[2].strip() for line in variants.splitlines() if line.startswith('| '+str(target)+' |')),'底线等待补齐')
     result['native_primitives']=read(BASE/'engines'/(target+'.yaml'))['native_primitives'] if target else []
     if target:result['evaluation_revision']=chosen['evaluation_revision']
@@ -202,7 +202,7 @@ def verify(ident,evidence_path,unit="trade"):
             entries=e.get('kb',[])
             if not entries:return False
             for item in entries:
-                p=referenced(item['path']);n=int(item['line']);lines=p.read_text().splitlines()
+                p=referenced(item['path']);n=int(item['line']);lines=p.read_text(encoding="utf-8").splitlines()
                 if not 1<=n<=len(lines) or not item.get('quote') or item['quote'] not in lines[n-1]:return False
             return True
         if kind=='expert':return all(x in body for x in ('匹配了谁：','用了哪条判据：','改了哪一处：')) and assertion('independent_review')
@@ -211,7 +211,7 @@ def verify(ident,evidence_path,unit="trade"):
             if r.get('reviewer') in (e['engine'],plan_data['executor']) or r.get('reviewer') not in ENGINES or r.get('verdict')!='PASS' or r.get('artifact_sha256')!=artifact_hash:return False
             import muse_gate
             muse_gate.ENGINE=r['reviewer']
-            review_draft=referenced(r['review_draft']);review_text=review_draft.read_text()
+            review_draft=referenced(r['review_draft']);review_text=review_draft.read_text(encoding="utf-8")
             # 裁定与被审对象必须在 gate 绑定的正文内，不能靠可替换包装 JSON。
             expected={'artifact_sha256':artifact_hash,'plan_run_id':rid,'executor':plan_data['executor'],'verdict':'PASS','reviewer':r['reviewer']}
             if any(k+': '+str(v) not in review_text.splitlines() for k,v in expected.items()):return False
@@ -222,7 +222,7 @@ def verify(ident,evidence_path,unit="trade"):
             args=['--file',str(artifact),'--mode',e.get('mode','inquiry')]
             for key in ('client','to'):
                 if e.get(key):args+=['--'+key,e[key]]
-            result=subprocess.run([sys.executable,'-B',str(ROOT/'os/bin/pre_send_check.py'),'--unit',unit,*args],capture_output=True,text=True)
+            result=subprocess.run([sys.executable,'-B',str(ROOT/'os/bin/pre_send_check.py'),'--unit',unit,*args],capture_output=True,text=True,encoding="utf-8")
             return result.returncode==0
         if kind=='crm':
             import crm_store
@@ -251,7 +251,7 @@ def verify(ident,evidence_path,unit="trade"):
                 snapshot=referenced(readback['snapshot'])
                 if meta.get('sha256')!=digest(snapshot) or readback.get('enabled') is not True or readback.get('provider')!=provider:return False
             else:return False
-            review=read(referenced(e['review']));review_text=referenced(review['review_draft']).read_text().splitlines()
+            review=read(referenced(e['review']));review_text=referenced(review['review_draft']).read_text(encoding="utf-8").splitlines()
             if any(k+': '+digest(p) not in review_text for k,p in [('schedule_receipt_sha256',schedule_file),('schedule_readback_sha256',readback_file)]):return False
             return readback.get('task_id')==data['task_id'] and readback.get('run_id')==rid and readback.get('triggered_at')==data['triggered_at'] and assertion('independent_review')
         if kind=='sources':
@@ -280,7 +280,7 @@ def record(receipt_path,reworks=0,unit="trade"):
     for rel,h in r['files'].items():
         if not inside(rel).exists() or digest(inside(rel))!=h:raise ValueError('交付或证据已变，必须重验')
     previous=state/'adapt-log.jsonl'
-    if previous.exists() and any(json.loads(line).get('event')=='record' and json.loads(line).get('receipt_id')==rid for line in previous.read_text().splitlines()):raise ValueError('同一回执不能重复计分')
+    if previous.exists() and any(json.loads(line).get('event')=='record' and json.loads(line).get('receipt_id')==rid for line in previous.read_text(encoding="utf-8").splitlines()):raise ValueError('同一回执不能重复计分')
     row=dict(r,event='record',result=r['status'],reworks=reworks,time=now());log(row,unit=unit);return row
 
 def main():

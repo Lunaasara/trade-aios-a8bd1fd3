@@ -61,7 +61,7 @@ def validate_return(folder, meta, payload, unit="trade"):
     if not review_path.is_file():raise ValueError('缺非执行方签的回执')
     review=adapt.read(review_path); reviewer=review.get('source')
     if reviewer not in adapt.ENGINES or reviewer==task['executor'] or review.get('type')!='review':raise ValueError('回执须由非执行方签署')
-    draft=inside(meta.get('review_draft',''));lines=draft.read_text().splitlines()
+    draft=inside(meta.get('review_draft',''));lines=draft.read_text(encoding="utf-8").splitlines()
     binding={'delegation_id':did,'delegation_sha256':expected,'artifact_sha256':digest(payload),
              'executor':task['executor'],'reviewer':reviewer,'verdict':'PASS'}
     if any(k+': '+v not in lines for k,v in binding.items()):raise ValueError('审查正文未绑定委派单、成品及裁定')
@@ -72,12 +72,12 @@ def validate_return(folder, meta, payload, unit="trade"):
         muse_gate.ENGINE=reviewer
         if muse_gate.verify(review_path,draft,unit=unit,purpose=review.get('purpose','inquiry'),recipient=review.get('recipient','muse'))['verdict']!='PASS':raise ValueError('回执未登记、失效或被篡改')
     finally:muse_gate.ENGINE=old
-    return {'delegation_id':did,'reviewer':reviewer,'review_receipt':str(review_path.relative_to(ROOT))}
+    return {'delegation_id':did,'reviewer':reviewer,'review_receipt':review_path.relative_to(ROOT).as_posix()}
 
 
 def required_return(folder, meta, unit="trade"):
     # 即使元数据漏填或改 type，已分配的回交位置仍须走验收。
     for path in (unit_state_dir(unit,ROOT)/'delegations').glob('*.json'):
-        task=json.loads(path.read_text())
+        task=json.loads(path.read_text(encoding="utf-8"))
         if folder==inside(task['return_to']):return True
     return meta.get('type')=='delegation-return' or bool(meta.get('delegation_id'))

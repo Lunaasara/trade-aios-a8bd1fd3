@@ -9,6 +9,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import urllib.request
 import urllib.error
 from pathlib import PurePosixPath
@@ -59,6 +60,7 @@ def permitted(rel, prices=False, unit='trade', purpose='inquiry', recipient='mus
     if rel.startswith('os/memory/feedback/'):
         return path in {p.resolve() for p in scope_feedback(unit)}
     if rel.startswith('trade/knowledge/'):
+        if rel.startswith('trade/knowledge/own/') and unit != 'trade': return False
         return True
     if rel.startswith(('trade/', 'units/')):
         return rel in (current + '/流程卡.md', current + '/我的系统配置.md') or rel.startswith((current + '/company-profile/', current + '/knowledge/'))
@@ -85,7 +87,14 @@ class Remote:
             if repo.get('owner',{}).get('login') != user.get('login'): raise ValueError('仓库必须属于当前凭证主人')
     def api(self,path,method='GET',data=None,global_path=False):
         token=os.environ.get('GITHUB_TOKEN')
-        if not token: raise ValueError('通过安全环境变量提供 GITHUB_TOKEN；不写入文件')
+        if not token:
+            try:
+                result = subprocess.run(['gh', 'auth', 'token'], capture_output=True, text=True, timeout=15)
+                token = result.stdout.strip() if result.returncode == 0 else ''
+            except (OSError, subprocess.TimeoutExpired):
+                token = ''
+            if not token:
+                raise ValueError('无法取得 GitHub 登录凭证；请在终端运行 gh auth login，或临时提供 GITHUB_TOKEN。凭证不会写进文件。')
         url='https://api.github.com'+(path if global_path else '/repos/'+self.location+path)
         req=urllib.request.Request(url,method=method,headers={'Authorization':'Bearer '+token,'Accept':'application/vnd.github+json','User-Agent':'trade-os'}, data=None if data is None else json.dumps(data).encode())
         with urllib.request.urlopen(req,timeout=30) as response: return json.load(response)
@@ -192,14 +201,25 @@ def publish(remote, purpose='inquiry', include_prices=False, unit='trade', recip
     write_json(export_state(unit,purpose,recipient)/'SYNC-STATUS.json',state)
     return {'unit':unit,'recipient':recipient,'published':len(files),'purpose':purpose,'prices':prices,'notice':scope['notice'],'manifest':scope['manifest'],'marked_at':moment,'transport':'local-simulation' if remote.local and remote.channel=='github' else remote.channel,'sha256':sha(encoded)}
 
-def pull(remote, unit='trade', purpose='inquiry', recipient='muse'):
+def pull(remote, unit='trade', purpose='inquiry', recipient='muse', content_hashes=None, skip_other_units=False):
     export_identity(unit, purpose, recipient)
     state_dir = export_state(unit, purpose, recipient)
     ledger=read_json(state_dir/'muse-pull.json'); results=[]; reexport_hint=None
+    from receive import known_content, records
+    existing = {d['id']: d for _, d in records()}
+    if content_hashes is None: content_hashes = known_content()
     for rel in remote.items():
         try:
             raw=remote.read(rel); h=sha(raw)
-            if ledger.get(rel)==h: continue
+            if ledger.get(rel)==h:
+                # 未变的远端文件不是重新投递；只回显历史，不自动重开拒收项。
+                prior = existing.get(content_hashes.get(h, ''), {})
+                if prior:
+                    status = prior.get('status')
+                    message = ('这份之前已收' if status == 'accepted' else
+                               '这份之前已不收；如要重交，请使用新文件名' if status == 'rejected' else '这份已在待确认区')
+                    results.append({'file': rel, 'status': 'duplicate', 'id': prior['id'], 'message': message, 'unchanged': True})
+                continue
             if rel == challenge_ledger_rel(unit,purpose,recipient):
                 import kbpack
                 body=raw.decode('utf-8')
@@ -210,14 +230,29 @@ def pull(remote, unit='trade', purpose='inquiry', recipient='muse'):
                 continue
             if not rel.endswith('.md'): raise ValueError('只收 Markdown 文件')
             body=raw.decode('utf-8'); meta=validate_item(body)
+            if skip_other_units and meta.get('unit', 'trade') != unit:
+                continue
+            if skip_other_units and len(__import__('trade_common').unit_registry(ROOT)['units']) > 1 and not meta.get('unit'):
+                raise ValueError('多业务部交件必须注明 unit；或下载后拖入 Muse交件，由主人选择业务部')
             if meta.get('unit', 'trade') != unit or meta.get('purpose', 'inquiry') != purpose or meta.get('recipient', 'muse') != recipient:
                 raise ValueError('交件业务部、用途或接收方不一致')
+            previous = existing.get(content_hashes.get(h, ''), {})
+            message = None
+            if previous and previous.get('status') == 'rejected':
+                message = '这份之前已不收；本次重交已重新进入待确认区'
+            elif h in content_hashes:
+                ledger[rel] = h
+                results.append({'file': rel, 'status': 'duplicate', 'id': content_hashes[h],
+                                'message': '这份之前已收' if previous.get('status') == 'accepted' else '这份已在待确认区'})
+                continue
             ident=meta['source']+'-'+stamp(); folder=inside('os/inbox/pending/'+ident); folder.mkdir(parents=True)
             payload=folder/'payload.md'; payload.write_bytes(raw)
             if sha(payload.read_bytes())!=h: raise ValueError('收件回读失败')
-            record={'unit':unit,'purpose':purpose,'recipient':recipient,'id':ident,'source':meta['source'],'category':meta['category'],'created_at':now(),'time':stamp(),'status':'pending','payload':'payload.md','original_name':Path(rel).name,'sha256':h,'requires_owner_confirmation':meta['category'] in ('规则建议','学习记录','知识卡')}
+            record={'unit':unit,'purpose':purpose,'recipient':recipient,'id':ident,'source':meta['source'],'category':meta['category'],'created_at':now(),'time':stamp(),'status':'pending','payload':'payload.md','original_name':Path(rel).name,'sha256':h,'requires_owner_confirmation':True}
             write_json(folder/'meta.json',record)
-            ledger[rel]=h; results.append({'file':rel,'status':'pending','id':ident})
+            if content_hashes is not None: content_hashes[h] = ident
+            ledger[rel]=h; results.append({'file':rel,'status':'pending','id':ident, **({'message':message} if message else {})})
+            existing[ident] = record
             if meta['category']=='心跳':
                 match=re.search(r'```json\s*(.*?)```',body,re.S)
                 if match:
@@ -338,6 +373,11 @@ def device_files(unit='trade'):
     return result
 
 def checkpoint(unit='trade', purpose='inquiry', recipient='muse'):
+    from receive import lock
+    with lock():
+        return _checkpoint(unit, purpose, recipient)
+
+def _checkpoint(unit='trade', purpose='inquiry', recipient='muse'):
     state_dir = export_state(unit, purpose, recipient)
     existing=read_json(state_dir/'muse-directwrite-session.json')
     if existing.get('status')=='open': raise ValueError('已有待复查设备会话，先运行 muse_review.py')
@@ -379,22 +419,27 @@ def adopt(source):
     candidates=[]
     installed=read_json(ROOT/'os/.installed-hashes.json')
     cloud_installed=read_json(source/'os/.installed-hashes.json')
+    baseline=read_json(ROOT/'os/state/install-baseline.json')
+    if 'files' in cloud_installed: cloud_installed=cloud_installed['files']
     if 'files' in installed: installed=installed['files']
     for p in source.rglob('*'):
         rel=p.relative_to(source); name=rel.as_posix()
         if any(x.startswith('.') or x=='__pycache__' for x in rel.parts) and name not in ('os/.installed-hashes.json','os/.seeds-installed.json'): continue
         if SENSITIVE.search(name) and name!='trade/company-profile/price-tiers.md': continue
-        if name.startswith(('os/local/','os/state/backup/')): continue
+        if name.startswith(('os/local/','os/state/backup/','os/state/engine-backups/')): continue
+        if name in ('os/state/install-baseline.json', 'os/state/install.log', 'os/state/upgrade-in-progress.json',
+                    'os/state/skills-manifest.json', 'os/state/entry-origins.json', 'os/state/preserved-settings.json'):
+            continue
         if p.is_symlink():
             if name=='os/skills/shared' and str(p.readlink())=='_vendor-shared': continue
             raise ValueError('接管源不接受符号链接：'+name)
         if not p.is_file() or name=='os/state/SYNC-STATUS.json': continue
         dst=inside(rel)
         if dst.exists() and dst.read_bytes()!=p.read_bytes():
-            oldhash=installed.get(name)
+            oldhash=installed.get(name) or baseline.get(name)
             if isinstance(oldhash,dict): oldhash=oldhash.get('sha256')
             # 已安装模板未被主人改过的可从云端接管；工具与衍生入口保留本地新版。
-            if name in ('AGENTS.md','CLAUDE.md','GEMINI.md','VERSION','os/.installed-hashes.json'):
+            if name in ('AGENTS.md','CLAUDE.md','GEMINI.md','MUSE.md','GROKBOT.md','VERSION','os/.installed-hashes.json'):
                 continue
             if name.startswith(('os/bin/','os/kernel/','os/skills/')):
                 # 云端仍是原模板时保留本地新版；云端主人改稿只能覆盖本地未改模板。
@@ -413,7 +458,11 @@ def adopt(source):
         dst.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(p,dst)
         if sha(dst.read_bytes())!=sha(p.read_bytes()): raise ValueError('接管回读失败')
     alias=ROOT/'os/skills/shared'
-    if (ROOT/'os/skills/_vendor-shared').is_dir() and not alias.exists(): alias.symlink_to('_vendor-shared',target_is_directory=True)
+    if (ROOT/'os/skills/_vendor-shared').is_dir() and not alias.exists():
+        try:
+            alias.symlink_to('_vendor-shared',target_is_directory=True)
+        except OSError:
+            shutil.copytree(ROOT/'os/skills/_vendor-shared', alias)
     state.update(authority='local',adopted_at=now(),marked_at=None,backup_source='cloud-trial-export')
     write_json(STATE/'SYNC-STATUS.json',state)
     return {'adopted':len(candidates),'authority':'本地唯一正本','cloud_action':'云端停止写正本；改 cloud-copy 后刷新镜像；未确认停写前不得双边作业'}

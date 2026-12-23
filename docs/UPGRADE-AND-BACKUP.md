@@ -3,7 +3,7 @@
 先私密备份整个实例，包括隐藏文件、`os/memory/`、`os/state/`、`os/inbox/`、`os/local/`、`os/answers.json`、升级与种子账本、所有 `trade/` 与 `units/` 内容、`os/config/units.json`。`unit_price_files` 各部外部价目（主部兼容 price_file）单独备份。不要把 Git 忽略规则当作完整备份机制。
 
 ```bash
-python3 install/setup.py --target ~/my-trade-os --upgrade
+s=$(curl -fsSL <作者发的链接>/raw/main/install.sh) && sh -c "$s" trade <链接里的 账号/仓库名> --upgrade --target ~/my-trade-os
 ```
 
 安装器保留实例已有回答，新字段补默认。显式 `--reconfigure --answers <文件>` 才重配。流程卡允许直接修改，升级不覆盖它。
@@ -26,3 +26,7 @@ python3 install/setup.py --target ~/my-trade-os --upgrade
 0.3.2 升级 0.4.0 不创建业务部登记表，主业务部仍为 trade；个人配置、手改流程、档案、自建技能及已有设置保留。已有多部时 units/ 与登记表也保留，系统模板只更新未手改部分。升级中断会保留 os/state/upgrade-in-progress.json；先备份后重跑 --upgrade 恢复，成功才解除标记，不手工删标记冒充完成。有未合并 .new 或自定义受管技能冲突不得新增部；默认零写入产生的 settings-candidate 是可选设置候选，本身不构成文件升级冲突。
 
 新增业务部途中失败时，让 AI 运行 `python3 os/bin/unit.py repair`；先核对本次目录和登记，只清本次新建的空目录或纯模板，用户资料保留。完整规则见[业务部恢复附录](UNITS.md#附录-b新增中断后的恢复)。
+
+## 0.4.1 本地收件
+
+升级补 `收件.command`、`收件.bat` 与 `Muse交件/`，主人改过的入口不覆盖，官方稿另存 .new。已有 authority 不因 auto 新默认而翻转；旧云端实例可用 adopt 收回本地。完整备份包括 Muse交件（含已收）、os/inbox（含待确认与回执）、os/state/receive（账本及收件状态）、os/memory/signal-candidates.md；Git 镜像、知识包和报价包均不代替完整备份。

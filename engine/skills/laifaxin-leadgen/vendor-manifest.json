@@ -22,7 +22,7 @@
   {
     "path": "references/backup-continuity-spec.md",
     "source_sha256": "089ffae1e7ae28be1944d7693a8a3a8dc975400c28de0249a731a494bb924f8f",
-    "installed_sha256": "089ffae1e7ae28be1944d7693a8a3a8dc975400c28de0249a731a494bb924f8f"
+    "installed_sha256": "f2f0a3f831146ed6ddd326e45d670cd128215751050e5f7ccf536d442b966bc9"
   },
   {
     "path": "references/beginner-guide.md",
@@ -42,7 +42,7 @@
   {
     "path": "references/governance.md",
     "source_sha256": "7603f701c7581b12d4dcd23aa6fda5710bf8f806d0b4f8576ae231dd8b59d7fb",
-    "installed_sha256": "5231db357ae38b9140ad08cfd5ac285064cfab0abe7efac91b79eeeb1a766192"
+    "installed_sha256": "1ac35d2bcc4f791f87cde9b459d25b6dbc310857eb5af9b9b39857889d8114a7"
   },
   {
     "path": "references/installation-update.md",

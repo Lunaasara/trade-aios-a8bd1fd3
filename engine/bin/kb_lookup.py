@@ -21,6 +21,7 @@ def lookup(query, layer='all', n=5, unit='trade'):
     for folder in folders:
         for path in sorted(folder.rglob('*.md')):
             if path.is_symlink() or any(p.is_symlink() for p in path.parents): continue
+            if unit != 'trade' and (ROOT / 'trade/knowledge/own') in path.parents: continue
             text = path.read_text(encoding='utf-8'); lines = text.splitlines()
             if not scope_applies(document_scope(text), unit): continue
             title = next((l.lstrip('# ').strip() for l in lines if l.startswith('# ')), path.stem)

@@ -10,7 +10,7 @@
 
 
 正式入口：os/muse/MUSE.md、os/muse/MUSE-CORE.md。开工先读取，不以平台会话记忆替代。
-本地实例唯一正本，Muse 工作副本；无电脑时 cloud-trial 临时正本，每周备份提醒，有电脑后 adopt。
+新安装以本人电脑实例为唯一正本，Muse 为工作副本；旧 cloud-trial 保留身份，可用 adopt 收回本地。
 
 - os/bin/muse_setup.py：render 三层设置、status 核来源与设置回显、train 训练包。
 - os/bin/muse_gate.py：start、check、verify、selftest、status、heartbeat；自查不算独立审查。

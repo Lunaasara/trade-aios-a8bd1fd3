@@ -24,20 +24,20 @@ def limits(unit="trade"):
     result=dict(DEFAULTS);p=unit_dir(unit, crm.ROOT)/'流程卡.md'
     if p.exists():
         for k in result:
-            m=re.search(r'^- '+k+r'[:：]\s*(\d+)\s*$',p.read_text(),re.M)
+            m=re.search(r'^- '+k+r'[:：]\s*(\d+)\s*$',p.read_text(encoding="utf-8"),re.M)
             if m: result[k]=int(m.group(1))
     return result
 
 def touches(unit="trade"):
     p=unit_state_dir(unit, crm.ROOT)/'touches.jsonl'
-    return [json.loads(line) for line in p.read_text().splitlines() if line.strip()] if p.exists() else []
+    return [json.loads(line) for line in p.read_text(encoding="utf-8").splitlines() if line.strip()] if p.exists() else []
 
 def record_touch(account,email='',date=None,new=False,evidence='',channel='email',unit='trade'):
     p=unit_state_dir(unit, crm.ROOT)/'touches.jsonl';p.parent.mkdir(parents=True,exist_ok=True)
     row={'date':date or dt.date.today().isoformat(),'account_name':account,'email':email,'new':new,'evidence':evidence,'channel':channel}
     identity=lambda r:(r['date'],r['account_name'].casefold(),r.get('email','').casefold(),r.get('evidence',''),r.get('channel','email'))
     if not any(identity(r)==identity(row) for r in touches(unit)):
-        with p.open('a') as f:f.write(json.dumps(row,ensure_ascii=False)+'\n')
+        with p.open('a', encoding='utf-8') as f:f.write(json.dumps(row,ensure_ascii=False)+'\n')
 
 def check_row(row,today=None,events=None,unit="trade"):
     today=today or dt.date.today();errors=[];out={'account':row.get('account_name',''),'口径':'计龄＝今天−基点；逾期＝今天−下次日期'}

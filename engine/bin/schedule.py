@@ -14,11 +14,11 @@ from trade_common import ROOT, stamp, save_json, main_guard
 PREFIX = 'local.tradeos.' + hashlib.sha256(str(ROOT).encode()).hexdigest()[:12]
 SPECS = {'reconcile': {'Hour':7,'Minute':45}, 'morning': {'Hour':8,'Minute':30}, 'backup': {'Hour':23,'Minute':30},
          'review': {'Weekday':1,'Hour':9,'Minute':0},
-         'growth': {'Weekday':1,'Hour':9,'Minute':15}, 'prune': {'Day':1,'Hour':9,'Minute':30}}
+         'growth': {'Weekday':1,'Hour':9,'Minute':15}, 'prune': {'Day':1,'Hour':9,'Minute':30}, 'collect': {'Minute': 0}}
 
 
 def command(*args):
-    return subprocess.run(['launchctl', *args], capture_output=True, text=True)
+    return subprocess.run(['launchctl', *args], capture_output=True, text=True, encoding="utf-8")
 
 def active(job):
     """验收时只读复查实际调度器；登记文件不等于任务已加载。"""
@@ -31,6 +31,8 @@ def main():
     state=ROOT/'os/state'; state.mkdir(parents=True,exist_ok=True)
     if a.action == '_run':
         if not a.job: raise ValueError('缺少 job')
+        if a.job == 'collect':
+            return subprocess.run([sys.executable, '-B', str(ROOT/'os/bin/receive.py'), 'collect', '--background']).returncode
         print(stamp(), flush=True)
         if a.job == 'morning':
             for tool in ['morning_brief.py','dashboard.py']:
@@ -46,6 +48,10 @@ def main():
         else: print('每周纠正复盘提醒：运行 exam.py list，选纠正卡回放并登记结果。')
         return
     domain='gui/'+str(os.getuid()); agents=Path.home()/'Library/LaunchAgents'
+    if a.action == 'enable' and a.job in (None, 'collect'):
+        protected = [Path.home() / name for name in ('Desktop', 'Documents', 'Downloads', 'Library/Mobile Documents')]
+        if any(ROOT == p or p in ROOT.parents for p in protected):
+            print('提醒：此实例在桌面、文稿、下载或 iCloud 中，系统可能拦截后台读取。建议先放到家目录下的新文件夹；出现权限错误时请双击收件处理。')
     results={}
     for job,calendar in SPECS.items():
         if a.action == 'enable' and not a.job and job in ('growth','prune','reconcile'): continue
@@ -57,6 +63,7 @@ def main():
             agents.mkdir(parents=True,exist_ok=True)
             payload={'Label':label,'ProgramArguments':[sys.executable,'-B',str(Path(__file__).resolve()),'_run',job],
                      'WorkingDirectory':str(ROOT),'StartCalendarInterval':calendar,
+                     'EnvironmentVariables': {'PATH': '/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin'},
                      'StandardOutPath':str(state/(job+'.log')),'StandardErrorPath':str(state/(job+'.error.log'))}
             if path.exists() and plistlib.loads(path.read_bytes()).get('ProgramArguments') != payload['ProgramArguments']:
                 raise ValueError('已有不同任务，拒绝覆盖：'+str(path))

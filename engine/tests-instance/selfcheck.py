@@ -8,6 +8,11 @@
 """
 from __future__ import annotations
 
+import sys
+sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1] / "bin"))
+import platform_compat
+platform_compat.configure_output()
+
 import datetime as _dt
 import json
 from pathlib import Path
@@ -78,7 +83,7 @@ if not _guard.exists():
 else:
     try:
         _r = subprocess.run([sys.executable, str(_guard)],
-                            capture_output=True, text=True, timeout=30)
+                            capture_output=True, text=True, encoding="utf-8", timeout=30)
         if _r.returncode == 6 and "回存守卫" in (_r.stdout or ""):
             notes.append("回存守卫在、能响应。")
         else:
@@ -97,7 +102,7 @@ else:
     except Exception:
         problems.append("母版登记表读不出来，可能损坏了，找邀请你的人看。")
 
-_sync = subprocess.run([sys.executable, "-B", str(OS / "bin/sync_engines.py"), "check"], capture_output=True, text=True)
+_sync = subprocess.run([sys.executable, "-B", str(OS / "bin/sync_engines.py"), "check"], capture_output=True, text=True, encoding="utf-8")
 if _sync.returncode:
     problems.append("前门或技能指纹校验失败：" + _sync.stdout.strip())
 else:

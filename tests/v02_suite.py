@@ -188,17 +188,18 @@ def command(*args):
 m.command=command
 with patch.object(sys,'platform','darwin'),patch.object(Path,'home',return_value=Path.cwd()/'fake-home'):
     sys.argv=['schedule.py','enable']; m.main()
-    files=list((Path.home()/'Library/LaunchAgents').glob('*.plist'));assert len(files)==3
+    files=list((Path.home()/'Library/LaunchAgents').glob('*.plist'));assert len(files)==4
     specs=[plistlib.loads(f.read_bytes()) for f in files]
     assert any(x['StartCalendarInterval']=={'Hour':8,'Minute':30} for x in specs)
     assert any(x['StartCalendarInterval']=={'Hour':23,'Minute':30} for x in specs)
     assert any(x['StartCalendarInterval'].get('Weekday')==1 for x in specs)
-    sys.argv=['schedule.py','disable','morning'];m.main();assert len(active)==2
-    assert len(list((Path.home()/'Library/LaunchAgents').glob('*.plist')))==2
+    assert any(x['StartCalendarInterval']=={'Minute':0} and x['ProgramArguments'][-1]=='collect' for x in specs)
+    sys.argv=['schedule.py','disable','morning'];m.main();assert len(active)==3
+    assert len(list((Path.home()/'Library/LaunchAgents').glob('*.plist')))==3
     sys.argv=['schedule.py','disable'];m.main();assert not active
-print('三个任务时刻正确；单任务停用不影响其余任务')
+print('四个任务时刻正确；单任务停用不影响其余任务')
 """
-    expect('schedule 三任务生成和启停隔离',subprocess.run([sys.executable,'-B','-c',code],cwd=instance,env=env,capture_output=True,text=True),includes=('单任务停用不影响其余任务',))
+    expect('schedule 四任务生成和启停隔离',subprocess.run([sys.executable,'-B','-c',code],cwd=instance,env=env,capture_output=True,text=True),includes=('单任务停用不影响其余任务',))
     checkdir=instance/'kb-check-test';checkdir.mkdir()
     (checkdir/'a.md').write_text('---\ndoc_id: a\ntitle: 题\ndescription: 说明\nstatus: draft\nupdated: 2026-12-06\n---\n# 标题\n[文档](b.md)\n{{OWNER}}\n')
     expect('kb_check 断链及泄漏',run(instance,'kb_check',str(checkdir),'--strict-frontmatter'),1,('断链','未替换模板占位符'))

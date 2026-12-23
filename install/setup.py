@@ -12,6 +12,8 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
+import os
 import datetime as _dt
 import hashlib
 import json
@@ -19,6 +21,8 @@ import re
 import sys
 import subprocess
 import shutil
+import tempfile
+import time
 from pathlib import Path
 
 if sys.version_info < (3, 9):
@@ -56,14 +60,14 @@ QUESTIONS = [
     ("sample_policy", "样品政策（收费、运费、返还条件）", "逐单确认，不默认免费", False),
     ("team_size", "团队人数", "1", False),
     ("deal_stages", "成交阶段（用箭头或逗号分隔，可修改）", "lead→inquiry→quoted→sample→negotiation→won→repeat", False),
-    ("schedules", "启用 macOS 定时早报与提醒？是/否", "否", False),
+    ("schedules", "启用 macOS 定时任务？每天 08:30 早报、23:30 备份提醒、每周一 09:00 纠正复盘提醒、每小时收件（只进待确认，不入库）；是/否", "否", False),
     ("automation_level", "自动化级别（L0+L2 / L0+L1+L2 / L2-only）", "L0+L2", True),
     ("signature", "你的邮件签名档，分号隔开（例：业务员；岗位；电话 138xxxx；www.example.com；可留空）", "", False),
     ("personal_habits", "你自己的工作习惯或偏好，分号隔开（例：报价先报结论；可留空，之后用人话跟 AI 说也能改）", "", False),
     ("primary_language", "AI 回复你时用什么语言", "中文", True),
     ("timezone", "你的时区（在中国直接回车就行；不在中国写 Asia/Tokyo、Europe/Lisbon 这样的标准时区名）", "Asia/Shanghai", False),
     ("style", "你喜欢的回复风格（例：结论先行、短句、少客套）", "结论先行，短句，先人话后细节", False),
-    ("engines", "你在哪个 App 里用 AI（逗号分隔，可选 " + "、".join(ENGINE_BY_ID) + "；claude 也可以填中文叫法「克劳德」；只在手机上用的一般填 muse）", DEFAULT_ENGINES_STR, True),
+    ("engines", "你在哪个 App 里用 AI（逗号分隔，可选 " + "、".join(ENGINE_BY_ID) + "；claude 也可以填中文叫法「克劳德」；只用 Muse 就填 muse）", DEFAULT_ENGINES_STR, True),
     ("muse_channel", "Muse 同步通道（github/folder/device/none）", "none", False),
     ("crm_target", "客户总表落地（excel/csv/feishu/gsheets/own_crm）", "excel", False),
     ("muse_can_read_prices", "允许 Muse 读取 price-tiers 价目？是/否", "否", False),
@@ -151,6 +155,67 @@ def _onboarding_seed(data: dict) -> str:
     return "\n".join(lines)
 
 
+def _atomic_bytes(path: Path, data: bytes):
+    """同目录先写完整临时文件，再原子替换；强杀不会截断上一版。"""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.is_symlink():
+        raise ValueError('写入目标不能是符号链接：' + str(path))
+    fd, temporary = tempfile.mkstemp(prefix='.trade-os-write-', suffix='.tmp', dir=str(path.parent))
+    try:
+        with os.fdopen(fd, 'wb') as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+        for attempt in range(5):
+            try:
+                os.replace(temporary, path)
+                break
+            except PermissionError:
+                if attempt == 4:
+                    raise
+                time.sleep(0.05 * (attempt + 1))
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+    return len(data)
+
+
+def _atomic_text(path: Path, text: str, encoding='utf-8'):
+    return _atomic_bytes(path, text.encode(encoding))
+
+
+def _recover_simple_state(target, marker):
+    """仅在本安装器的有效续装标记下，保全半写登记并按保守默认重建。"""
+    states = {
+        HASHES: {}, 'os/state/install-baseline.json': {}, 'os/answers.json': marker['answers'],
+        'os/.seeds-installed.json': {}, 'os/pending-merges.json': [],
+        'os/state/skills-manifest.json': {}, 'os/state/entry-origins.json': {},
+        'os/state/preserved-settings.json': {}, 'os/state/SYNC-STATUS.json': {},
+    }
+    for relative, fallback in states.items():
+        path = target / relative
+        if any(part.is_symlink() for part in (path, *path.parents) if part == target or target in part.parents):
+            raise ValueError('安装登记路径不能是符号链接：' + relative)
+        if not path.exists():
+            continue
+        try:
+            value = json.loads(path.read_text(encoding='utf-8'))
+            if not isinstance(value, type(fallback)):
+                raise ValueError('登记格式不完整')
+        except (ValueError, UnicodeError):
+            backup = target / 'os/state/install-recovery' / (path.name + '.' + _dt.datetime.now().strftime('%Y%m%dT%H%M%S%f') + '.broken')
+            if any(part.is_symlink() for part in (backup, *backup.parents) if part == target or target in part.parents):
+                raise ValueError('恢复备份路径不能是符号链接')
+            _atomic_bytes(backup, path.read_bytes())
+            if relative == 'os/state/skills-manifest.json':
+                copied = any((target / rel).is_dir() and not (target / rel).is_symlink()
+                             for rel in ('.claude/skills', '.agents/skills', '.gemini/skills'))
+                fallback = {'mode': 'copy' if copied else 'symlink', 'files': {}}
+            _atomic_text(path, json.dumps(fallback, ensure_ascii=False) + '\n')
+            print('已保全中断留下的登记并重新建立：' + relative + '；主人文件保持原样。')
+
+
 def _preserve_new(path: Path, data: bytes):
     """待合并稿已有不同内容时加时间戳，任何留存稿都不覆盖。"""
     if path.exists():
@@ -161,7 +226,7 @@ def _preserve_new(path: Path, data: bytes):
         while path.exists():
             path = path.with_name(path.stem + "-1" + path.suffix)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(data)
+    _atomic_bytes(path, data)
     return path
 
 
@@ -192,7 +257,7 @@ def _seed_refresh(target: Path):
         else:
             dst.parent.mkdir(parents=True, exist_ok=True)
             if not dst.exists() or dst.read_bytes() != data_b:
-                dst.write_bytes(data_b)
+                _atomic_bytes(dst, data_b)
             new_state[sid] = {"sha256": h, "target": entry["target"]}
     for sid, prev in state.items():
         if sid in seen:
@@ -205,7 +270,7 @@ def _seed_refresh(target: Path):
                 print(f"  已停止维护种子 {sid}：保留用户正文 {prev['target']}")
                 new_state[sid] = prev
     state_f.parent.mkdir(parents=True, exist_ok=True)
-    state_f.write_text(json.dumps(new_state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    _atomic_text(state_f, json.dumps(new_state, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 CONTENT_OPS_POINTER = """### 可选外贸内容工作区
@@ -374,6 +439,16 @@ NO_WORDS = {"否", "不", "不要", "不用", "n", "no", "false", "0", "non", "n
 CONTENT_LIKE = ("内容", "自媒体", "社媒", "新媒体", "social", "redes", "content", "contenido", "conteúdo", "sns", "コンテンツ", "メディア")
 
 
+def _timezone(name):
+    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+    try:
+        return ZoneInfo(name)
+    except (ZoneInfoNotFoundError, KeyError):
+        if name == "Asia/Shanghai":
+            return _dt.timezone(_dt.timedelta(hours=8), name="UTC+08:00")
+        raise
+
+
 def _check(key: str, val: str, data: dict):
     """返回 (规范化后的值, 错误说明或 None)。空值一律先套默认值（交互和回答文件同一套规则）。"""
     default = next(d for k, _, d, _ in QUESTIONS if k == key)
@@ -412,10 +487,9 @@ def _check(key: str, val: str, data: dict):
         if val in tz_alias:
             val = tz_alias[val]
         try:
-            from zoneinfo import ZoneInfo
-            ZoneInfo(val)
+            _timezone(val)
         except Exception:
-            return val, f"时区没认出来：{val!r}。在中国大陆直接填 Asia/Shanghai 就行（全国一个时区，成都、上海、北京都填这个）；不在中国，写成 Asia/Shanghai、Europe/Lisbon 这样的格式"
+            return val, f"系统缺少这个时区的数据或名称无效；中国时区可填 Asia/Shanghai（固定 +08:00）。其他时区请安装 tzdata 后重试。时区没认出来：{val!r}。在中国大陆直接填 Asia/Shanghai 就行（全国一个时区，成都、上海、北京都填这个）；不在中国，写成 Asia/Shanghai、Europe/Lisbon 这样的格式"
     if key == "engines":
         aliases = {"克劳德": "claude", "缪斯": "muse"}
         names = [aliases.get(e.strip().lower(), e.strip().lower()) for e in re.split(r"[,，、\s]+", val) if e.strip()]
@@ -423,10 +497,10 @@ def _check(key: str, val: str, data: dict):
         if bad:
             if len(names) > 2:
                 return val, ("这题只填 App 名字就行，不用写一句话。你在哪个 App 里跟 AI 说话，就填哪个："
-                             + "、".join(ENGINE_BY_ID) + "（可多选，用逗号隔开）；只在手机上用、朋友让你装 Muse 的，填 muse；"
+                             + "、".join(ENGINE_BY_ID) + "（可多选，用逗号隔开）；只用 Muse 的，填 muse；"
                              "微信是聊天软件、不是 AI 本身，不能填微信")
             _ns = "ChatGPT 接入请走 chatgpt-bridge 技能，需实测能力，不作为本地安装引擎"
-            return val, f"暂不支持：{'、'.join(bad)}。这题问的是你在哪个 App 里用 AI（不是微信）。目前支持 {'、'.join(ENGINE_BY_ID)}（可多选，用逗号隔开）；只在手机上用的一般填 muse；{_ns}"
+            return val, f"暂不支持：{'、'.join(bad)}。这题问的是你在哪个 App 里用 AI（不是微信）。目前支持 {'、'.join(ENGINE_BY_ID)}（可多选，用逗号隔开）；只用 Muse 就填 muse；{_ns}"
         val = ", ".join(names)
         if not names:
             return val, "至少选一个（填 App 名，如 muse、codex）"
@@ -497,6 +571,24 @@ def _edition_skills(edition: str):
     for merge in ov.get("merges", []):
         out.difference_update(merge.get("absorbed", []))
     return out
+
+
+def ask_simple():
+    """只问四件事；旧回答文件仍由原问答验证器处理。"""
+    raw = {key: default for key, _, default, _ in QUESTIONS}
+    raw.update(role='外贸业务', muse_role='local', schedules='否',
+               muse_can_read_prices='否', automation_level='L0+L2')
+    print('请在你自己的电脑上安装。只问四件事，其余以后再补。')
+    for key in ('owner', 'main_products', 'target_markets', 'engines'):
+        _, question, default, _ = next(row for row in QUESTIONS if row[0] == key)
+        while True:
+            value, error = _check(key, _input(question + (f' [{default}]' if default else '') + '：'), raw)
+            if not error and str(value).strip():
+                raw[key] = value
+                break
+            print(error or '这项请先填写。')
+    raw.update(industry=raw['main_products'], market=raw['target_markets'])
+    return ask(raw_answers=raw)
 
 
 def ask(answers_file=None, raw_answers=None):
@@ -660,7 +752,7 @@ flowchart TD
 
 | 代号 | 名称 | 目录 | 状态 |
 |---|---|---|---|
-""" + unit_rows + "\n<!-- UNIT-MAP:END -->\n\n新增业务部仅有电脑和本地正本可用；单部不生成 os/config/units.json。开工先定部，工具显式 --unit。\n"
+""" + unit_rows + "\n<!-- UNIT-MAP:END -->\n\n新增业务部使用本地正本；单部不生成 os/config/units.json。开工先定部，工具显式 --unit。\n"
 
 
 def red_lines_md(text: str) -> str:
@@ -757,15 +849,15 @@ class Writer:
         self.kept = []
 
     def put(self, path: Path, data: bytes):
-        rel = str(path.relative_to(self.target))
+        rel = path.relative_to(self.target).as_posix()
         if rel in ('SOUL.md', '.gemini/settings.json') and (path.exists() or path.is_symlink() or any(parent.is_symlink() for parent in path.parents if parent != self.target and self.target in parent.parents)):
             self.new.pop(rel, None)
             candidate = self.target / 'os/local/settings-candidates' / rel
             if any(part.is_symlink() for part in (candidate, *candidate.parents)):
                 raise ValueError('候选路径禁止符号链接')
             candidate.parent.mkdir(parents=True, exist_ok=True)
-            candidate.write_bytes(data)
-            self.kept.append((rel, str(candidate.relative_to(self.target))))
+            _atomic_bytes(candidate, data)
+            self.kept.append((rel, candidate.relative_to(self.target).as_posix()))
             print('保留主人现有设置，另存待采纳候选：' + rel)
             return
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -785,9 +877,9 @@ class Writer:
                 print(f"  已确认你合并过上一份更新：{rel}（旧 .new 已清掉）")
             if self.old.get(rel) != cur:
                 side = _preserve_new(side, data)
-                self.kept.append((rel, str(side.relative_to(self.target))))
+                self.kept.append((rel, side.relative_to(self.target).as_posix()))
                 return
-        path.write_bytes(data)
+        _atomic_bytes(path, data)
         self.new[rel] = _sha(data)
         print(f"  写入 {rel}")
 
@@ -804,7 +896,7 @@ class Writer:
 
     def close(self):
         self.hpath.parent.mkdir(parents=True, exist_ok=True)
-        self.hpath.write_text(json.dumps(self.new, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+        _atomic_text(self.hpath, json.dumps(self.new, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
         for rel, side in self.kept:
             print(f"  保留你的改动：{rel}（新版放在 {side}，自己对比后决定要不要合并）")
         self._write_pending_registry()
@@ -865,14 +957,14 @@ class Writer:
             if original.parent.is_dir():
                 for side in original.parent.iterdir():
                     if side.is_file() and pattern.fullmatch(side.name):
-                        mappings[str(side.relative_to(self.target))] = frel
+                        mappings[side.relative_to(self.target).as_posix()] = frel
         mappings.update({side: rel for rel, side in self.kept})
         for rel in ('AGENTS.md', 'CLAUDE.md', 'GEMINI.md', 'MUSE.md', 'GROKBOT.md', 'SOUL.md', '.gemini/settings.json'):
             candidate = self.target / 'os/local/settings-candidates' / rel
             current = self.target / rel
             linked = any(p.is_symlink() for p in (current, *current.parents))
             if candidate.is_file() and (linked or not current.is_file() or current.read_bytes() != candidate.read_bytes()):
-                mappings[str(candidate.relative_to(self.target))] = rel
+                mappings[candidate.relative_to(self.target).as_posix()] = rel
         entries = []
         for srel, frel in sorted(mappings.items()):
             side = self.target / srel
@@ -892,7 +984,7 @@ class Writer:
                 "first_seen": prev.get(srel) or today,
             })
         jpath.parent.mkdir(parents=True, exist_ok=True)
-        jpath.write_text(json.dumps(entries, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        _atomic_text(jpath, json.dumps(entries, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
         nsec = sum(1 for e in entries if e["security"])
         lines = ["# 待合并更新清单（读者：两者）", "",
                  "升级时你改过的文件不会被覆盖，新版放在同名 `.new` 文件里，都登记在这张清单上。", ""]
@@ -907,7 +999,7 @@ class Writer:
             lines.append("现在没有待合并的更新，全部文件都是最新版。")
         if flow_conflict:
             lines.extend(['', '- [ ] 【重配核对】trade/流程卡.md 已保留；os/answers.json 已按本次回答更新，两者尚未核对一致。请主人确认后手工对齐，再重跑升级刷新清单；不生成个人文件 .new。'])
-        (self.target / self.PENDING_MD).write_text("\n".join(lines) + "\n", encoding="utf-8")
+        _atomic_text(self.target / self.PENDING_MD, "\n".join(lines) + "\n", encoding="utf-8")
         if entries:
             print(f"  待合并更新 {len(entries)} 份（其中安全类 {nsec} 份），已登记在 {self.PENDING_MD}——安全类不合并，修复不会生效，请尽快说一句「合并更新」逐份处理。")
 
@@ -992,13 +1084,58 @@ def migrate_02(target, data):
     oldmap = target / '系统地图.md'
     if oldmap.exists():
         shutil.copy2(oldmap, state / '系统地图-0.1.md')
-        oldmap.write_text(_system_map(data), encoding='utf-8')
+        _atomic_text(oldmap, _system_map(data), encoding='utf-8')
         entries.append('- 旧系统地图保全到 `os/state/系统地图-0.1.md`')
     if data.get('price_file') == 'company-profile/price-tiers.md':
         data['price_file'] = 'trade/company-profile/price-tiers.md'
         entries.append('- 默认价目配置改为 `trade/company-profile/price-tiers.md`；外部自定义价目路径保留')
-    record.write_text('# 0.2 迁移清单（读者：两者）\n\n旧位置全部保留，仅作历史备份。新工作在 os/ 控制塔与 trade/ 外贸舱进行；冲突文件未覆盖。\n\n' + '\n'.join(entries) + '\n', encoding='utf-8')
+    _atomic_text(record, '# 0.2 迁移清单（读者：两者）\n\n旧位置全部保留，仅作历史备份。新工作在 os/ 控制塔与 trade/ 外贸舱进行；冲突文件未覆盖。\n\n' + '\n'.join(entries) + '\n', encoding='utf-8')
     print('已迁移旧目录（复制、不删除）：os/state/migration-0.2.md')
+
+
+def _run_install_command(args, check=True):
+    result = subprocess.run(args, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if result.stdout:
+        print(result.stdout, end="")
+    if result.stderr:
+        print(result.stderr, end="", file=sys.stderr)
+    if check:
+        result.check_returncode()
+    return result
+
+
+def _file_snapshot(target):
+    return {p.relative_to(target).as_posix(): _sha(p.read_bytes())
+            for p in target.rglob("*") if p.is_file() and not p.is_symlink()
+            and not any(q.is_symlink() for q in p.parents if q != target)
+            and "__pycache__" not in p.parts and not p.name.startswith(".trade-os-write-")}
+
+
+def _settings_export_unmodified(target, engine):
+    folder = target / 'os' / engine / 'export'
+    baseline_file = target / 'os/state/install-baseline.json'
+    baseline = json.loads(baseline_file.read_text(encoding='utf-8')) if baseline_file.exists() else {}
+    for path in folder.rglob('*') if folder.exists() else ():
+        if path.is_file() and baseline.get(path.relative_to(target).as_posix()) != _sha(path.read_bytes()):
+            print('保留已有设置稿：' + str(folder) + '；本次不重新生成，核对后可单独生成。')
+            return False
+    return True
+
+
+def _simple_done(target, already=False, open_folder=True):
+    print(("已经装好了。" if already else "装好了。") + "文件夹在：" + str(target))
+    print("Muse 的东西放进：" + str(target / "Muse交件"))
+    print("收件时双击里面的「" + ("收件.bat" if os.name == "nt" else "收件.command") + "」。")
+    print("电脑上的 AI：打开这个文件夹，说「开始上手」。只有 Muse：把里面的 MUSE.md 发给它，再说「开始上手」。")
+    print("本系统作者 Sharon，版权所有；仅限获得作者分享的本人自用，禁止转售、用于售卖课程或二次分发（详见 LICENSE）。")
+    if open_folder and sys.stdin.isatty() and sys.stdout.isatty():
+        try:
+            if sys.platform == "darwin":
+                subprocess.run(["open", str(target)], check=True, capture_output=True)
+            elif os.name == "nt":
+                os.startfile(str(target))
+        except (OSError, subprocess.CalledProcessError):
+            print("文件夹未能自动打开，请按上面的路径打开。")
 
 
 def install(data: dict, target: Path, reconfigure=False, original=None):
@@ -1008,14 +1145,17 @@ def install(data: dict, target: Path, reconfigure=False, original=None):
         if base.is_symlink():
             raise ValueError("实例数据根不能是符号链接：" + str(base))
         for candidate in base.rglob("*") if base.exists() else ():
-            if candidate.is_symlink() and str(candidate.relative_to(target)) != "os/skills/shared":
+            if candidate.is_symlink() and candidate.relative_to(target).as_posix() != "os/skills/shared":
                 raise ValueError("实例受管目录含符号链接，先核对后迁移：" + str(candidate))
     migrate_02(target, data)
+    before = _file_snapshot(target)
+    baseline_path = target / "os/state/install-baseline.json"
+    baseline = json.loads(baseline_path.read_text(encoding="utf-8")) if baseline_path.exists() else {}
     w = Writer(target)
     # 异常中断保留标记；只有受管文件、账本与 pending-merges 均完成后解除。
     install_marker = target / "os/state/upgrade-in-progress.json"
     install_marker.parent.mkdir(parents=True, exist_ok=True)
-    install_marker.write_text(json.dumps({"version": VERSION, "started_at": _dt.datetime.now(_dt.timezone.utc).isoformat()}, ensure_ascii=False) + "\n", encoding="utf-8")
+    _atomic_text(install_marker, json.dumps({"version": VERSION, "started_at": _dt.datetime.now(_dt.timezone.utc).isoformat()}, ensure_ascii=False) + "\n", encoding="utf-8")
     try:
         if new_install:
             # 首次安装先留版本与账本，后续中断仍可识别并经显式 --upgrade 恢复。
@@ -1024,6 +1164,14 @@ def install(data: dict, target: Path, reconfigure=False, original=None):
     finally:
         # 即使中途出错，也记下已经写出的文件，之后加 --upgrade 重跑即可接着装
         w.close()
+        # 仅记录本安装器新建的文件，或仍符合上次安装基线的文件；不认领主人改稿。
+        after = _file_snapshot(target)
+        for rel, digest in after.items():
+            if rel not in before or (rel in baseline and before[rel] == baseline[rel]):
+                baseline[rel] = digest
+        baseline.pop("os/state/install-baseline.json", None)
+        baseline.pop("os/state/install.log", None)
+        _atomic_text(baseline_path, json.dumps(baseline, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     install_marker.unlink()
 
 
@@ -1061,7 +1209,7 @@ def _install(data: dict, target: Path, w: "Writer", reconfigure=False, original=
     w.tree(ENGINE / "bin", osdir / "bin")
     w.tree(ENGINE / 'adapt', osdir / 'adapt')
     for src in (ENGINE/'grok').rglob('*.md'):
-        w.text(osdir/'grok'/src.relative_to(ENGINE/'grok'),render(src.read_text(),ctx_base))
+        w.text(osdir/'grok'/src.relative_to(ENGINE/'grok'),render(src.read_text(encoding="utf-8"),ctx_base))
     for src in sorted((ENGINE / "muse").rglob("*")):
         if not src.is_file() or "__pycache__" in src.parts or src.name == "boot-checklist.md":
             continue
@@ -1095,15 +1243,15 @@ def _install(data: dict, target: Path, w: "Writer", reconfigure=False, original=
             dst = target / "trade" / "company-profile" / src.relative_to(_cp)
             if not dst.exists() and not dst.is_symlink():
                 dst.parent.mkdir(parents=True, exist_ok=True)
-                dst.write_bytes(src.read_bytes())
+                _atomic_bytes(dst, src.read_bytes())
                 print(f"  补入 {dst.relative_to(target)}")
-            w.new.pop(str(dst.relative_to(target)), None)
+            w.new.pop(dst.relative_to(target).as_posix(), None)
     # 守卫登记表使用实例自己的档案，已有配置同样保留。
     _reg = target / "trade" / "company-profile" / "drive-master-registry.json"
     _cfg = osdir / "config" / "drive-master-registry.json"
     if _reg.exists() and not _cfg.exists() and not _cfg.is_symlink():
         _cfg.parent.mkdir(parents=True, exist_ok=True)
-        _cfg.write_bytes(_reg.read_bytes())
+        _atomic_bytes(_cfg, _reg.read_bytes())
     w.new.pop("os/config/drive-master-registry.json", None)
     # 受管知识随版本升级；主人改过的照 Writer 机制保留并另存 .new。
     for layer in ("playbooks", "cards", "course-methods", "cases", "scenes"):
@@ -1117,7 +1265,7 @@ def _install(data: dict, target: Path, w: "Writer", reconfigure=False, original=
     clients = target / "trade" / "clients"
     clients.mkdir(parents=True, exist_ok=True)
     if not (clients / "README.md").exists():
-        (clients / "README.md").write_text(
+        _atomic_text(clients / "README.md",
             "# 客户卡（读者：两者）\n\n"
             "用 `python3 os/bin/customer.py --help` 查看客户卡工具。通过 new 建卡、show 读卡、log 记真实触点、promise 记承诺；字段和文件格式以工具生成结果为准。\n"
             "每客户一张卡，包含公司与联系人、主渠道、阶段、最近往来、下一步和日期、承诺与证据来源；收到退订记录 do_not_contact。未知字段标待核，不编写。\n"
@@ -1134,13 +1282,18 @@ def _install(data: dict, target: Path, w: "Writer", reconfigure=False, original=
                         if f.is_file():
                             dst = osdir / "skills" / _sk.name / f.relative_to(_sk)
                             if not dst.exists():
-                                dst.parent.mkdir(parents=True, exist_ok=True); dst.write_bytes(f.read_bytes())
+                                dst.parent.mkdir(parents=True, exist_ok=True); _atomic_bytes(dst, f.read_bytes())
                 else:
                     w.tree(_sk, osdir / "skills" / _sk.name)
         w.tree(ENGINE / "skills/_vendor-shared", osdir / "skills/_vendor-shared")
         shared_link = osdir / "skills/shared"
         if not shared_link.exists() and not shared_link.is_symlink():
-            shared_link.symlink_to("_vendor-shared", target_is_directory=True)
+            try:
+                shared_link.symlink_to("_vendor-shared", target_is_directory=True)
+            except OSError:
+                w.tree(osdir / "skills/_vendor-shared", shared_link)
+        elif shared_link.is_dir() and not shared_link.is_symlink():
+            w.tree(osdir / "skills/_vendor-shared", shared_link)
         _template_skills = {p.name for p in (ENGINE / "skills").iterdir() if p.is_dir()}
         _skdir = osdir / "skills"
         if _skdir.exists():
@@ -1190,7 +1343,7 @@ def _install(data: dict, target: Path, w: "Writer", reconfigure=False, original=
     capf = osdir / "memory" / "engine-capabilities.md"
     if not capf.exists():
         capf.parent.mkdir(parents=True, exist_ok=True)
-        capf.write_text("# 引擎能力表（读者：两者）\n\n开工时由 AI 按 `os/kernel/engine-adapter.md` 实测后填写，标「已实测 + 日期」。\n\n" + "\n".join(caps) + "\n", encoding="utf-8")
+        _atomic_text(capf, "# 引擎能力表（读者：两者）\n\n开工时由 AI 按 `os/kernel/engine-adapter.md` 实测后填写，标「已实测 + 日期」。\n\n" + "\n".join(caps) + "\n", encoding="utf-8")
 
     # 4. 画像种子（改过的不覆盖）与私有记忆目录（纠正卡永不覆盖）
     prof = (ENGINE / "templates" / "profile.md.tmpl").read_text(encoding="utf-8")
@@ -1200,11 +1353,11 @@ def _install(data: dict, target: Path, w: "Writer", reconfigure=False, original=
     (fb / ".keep").touch()
     p = osdir / "memory" / "commitments.md"
     if not p.exists():
-        p.write_text("# 承诺（读者：两者）\n\n| 承诺 | 对象 | 日期 | 来源 |\n|---|---|---|---|\n", encoding="utf-8")
+        _atomic_text(p, "# 承诺（读者：两者）\n\n| 承诺 | 对象 | 日期 | 来源 |\n|---|---|---|---|\n", encoding="utf-8")
     # M2 日志层播种：onboarding.md 只在不存在时播种（起步定版事项＋个人区变更记录段），升级永不覆盖。
     ob = osdir / "memory" / "onboarding.md"
     if not ob.exists():
-        ob.write_text(_onboarding_seed(data), encoding="utf-8")
+        _atomic_text(ob, _onboarding_seed(data), encoding="utf-8")
     # 交接指向：交接内容已并入 os/state/主表.md 下段，本文件只留指向防旧引用断链。
     # 新装直接写指向；老装若还是没人动过的空壳，一并换成指向；主人写过内容的原样保留。
     handoff_pointer = ("# 交接（读者：AI）\n\n"
@@ -1212,20 +1365,20 @@ def _install(data: dict, target: Path, w: "Writer", reconfigure=False, original=
                        "续接时读os/state/主表.md，不要再往本文件里写；本文件只留这个指向，防止旧规则引用断链。\n")
     hp = osdir / "memory" / "HANDOFF.md"
     if not hp.exists() or hp.read_text(encoding="utf-8") == "# 交接（读者：AI）\n\n（空）\n":
-        hp.write_text(handoff_pointer, encoding="utf-8")
+        _atomic_text(hp, handoff_pointer, encoding="utf-8")
     # 主线、待办、决定只有一张活跃主表。
     state = osdir / "state"
     state.mkdir(parents=True, exist_ok=True)
     main = state / "主表.md"
     if not main.exists():
-        main.write_text((ENGINE / "skills/_skeleton/control-templates/主表.md").read_text(encoding="utf-8"), encoding="utf-8")
+        _atomic_text(main, (ENGINE / "skills/_skeleton/control-templates/主表.md").read_text(encoding="utf-8"), encoding="utf-8")
 
     # 知识库层目录（红队 P3-1）：memory-layers.md 把 trade/knowledge/ 归为知识库层，安装器就得真建，
     # 系统地图也列了它——不许规则里有、盘上没有。通用知识已按受管机制复制；此处仅在源没有 README 时补说明。
     (target / "trade" / "knowledge").mkdir(parents=True, exist_ok=True)
     _kb = target / "trade" / "knowledge" / "README.md"
     if not _kb.exists():
-        _kb.write_text("# 知识库层（读者：两者）\n\n读书卡、蒸馏沉淀件放这里（归层口径见 `os/kernel/memory-layers.md`）。原料先进实例根的 `trade/原始资料/` 或部门 resources/，过蒸馏或主人确认后才进这一层，不许把原料直接搬进来冒充沉淀。\n", encoding="utf-8")
+        _atomic_text(_kb, "# 知识库层（读者：两者）\n\n读书卡、蒸馏沉淀件放这里（归层口径见 `os/kernel/memory-layers.md`）。原料先进实例根的 `trade/原始资料/` 或部门 resources/，过蒸馏或主人确认后才进这一层，不许把原料直接搬进来冒充沉淀。\n", encoding="utf-8")
     (osdir / "local").mkdir(exist_ok=True)
     w.text(osdir / "local" / "README.md",
            "# 本机私密覆盖（读者：两者）\n\n放密钥（secrets.env）、真实业务资料、只属于这台机器的设置。本目录被 .gitignore 排除，永不提交。\n")
@@ -1234,10 +1387,10 @@ def _install(data: dict, target: Path, w: "Writer", reconfigure=False, original=
             legacy = osdir / 'memory/methods' / _pf.name
             canonical = osdir / 'profile' / _pf.name
             if not canonical.exists() and legacy.is_file():
-                old_hash = w.old.get(str(legacy.relative_to(target)))
+                old_hash = w.old.get(legacy.relative_to(target).as_posix())
                 if old_hash != _sha(legacy.read_bytes()):
                     canonical.parent.mkdir(parents=True, exist_ok=True)
-                    canonical.write_bytes(legacy.read_bytes())
+                    _atomic_bytes(canonical, legacy.read_bytes())
             w.text(osdir / 'profile' / _pf.name, render(_pf.read_text(encoding='utf-8'), ctx_base))
             w.text(osdir / 'memory/methods' / _pf.name,
                    '# 专家表入口（读者：AI）\n\n专家表正本在 `os/profile/expert-map.md`。本文件仅为旧路径兼容入口，不维护第二份专家表。\n')
@@ -1268,9 +1421,9 @@ def _install(data: dict, target: Path, w: "Writer", reconfigure=False, original=
         if src.is_file():
             dst=target/'trade/clients'/src.relative_to(ENGINE/'templates/crm')
             if not dst.exists():
-                dst.parent.mkdir(parents=True,exist_ok=True);dst.write_bytes(src.read_bytes())
+                dst.parent.mkdir(parents=True,exist_ok=True);_atomic_bytes(dst, src.read_bytes())
     if not (target/'trade/clients/客户总表.xlsx').exists():
-        subprocess.run([sys.executable,'-B',str(osdir/'bin/customer.py'),'export'],check=True)
+        _run_install_command([sys.executable,'-B',str(osdir/'bin/customer.py'),'export'],check=True)
     w.tree(TEMPLATE_ROOT/'docs', target/'docs')
     # 外贸舱的两份个人文件只补缺，不登记受管哈希，不生成 .new。
     # 旧版本曾登记流程卡：迁出账本，但已有正文和历史待合并稿都保留。
@@ -1290,7 +1443,7 @@ def _install(data: dict, target: Path, w: "Writer", reconfigure=False, original=
                 old_content = None
             if not owned.is_symlink() and old_content is not None and owned.read_bytes() == old_content:
                 if owned.read_bytes() != content.encode('utf-8'):
-                    owned.write_text(content, encoding='utf-8')
+                    _atomic_text(owned, content, encoding='utf-8')
                     print('  流程卡未手改，已按本次回答刷新')
             else:
                 w.flow_reconfigure_conflict = True
@@ -1311,7 +1464,7 @@ def _install(data: dict, target: Path, w: "Writer", reconfigure=False, original=
     rawdir.mkdir(parents=True, exist_ok=True)
     rawreadme = rawdir / "README.md"
     if not rawreadme.exists():
-        rawreadme.write_text(
+        _atomic_text(rawreadme,
             "# 原始资料（读者：两者）\n\n"
             "这里存放老资料的**副本**：电脑里已有的文件夹、课程、报告、业务资料，复制一份归类，原件不动。源文件只读，不改名、不改内容；这里的保全副本也不直接对外用。\n\n"
             "- 放进来之后走 `intake`（资料融入）分诊：盘点、四态标注、主人确认，确认后才登记副本分类、进事实层；没确认的只算待分，不算事实。\n"
@@ -1326,23 +1479,35 @@ def _install(data: dict, target: Path, w: "Writer", reconfigure=False, original=
     # 6. 保存回答，便于重跑；.gitignore 守住燃料
     save = {k: v for k, v in data.items() if k != "engines_list"}
     save["edition"] = data.get("edition", "trade")  # 版本要存下来，升级重跑保持外贸版
-    (osdir / "answers.json").write_text(json.dumps(save, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    _atomic_text(osdir / "answers.json", json.dumps(save, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     gi = target / ".gitignore"
-    rules = ["trade/", "units/", "os/config/units.json", "SOUL.md", "os/memory/", "os/state/", "os/inbox/", "os/local/",
+    rules = ["Muse交件/", "trade/", "units/", "os/config/units.json", "SOUL.md", "os/memory/", "os/state/", "os/inbox/", "os/local/",
              "os/answers.json", "os/.installed-hashes.json", "os/.seeds-installed.json", "*.env", "*.new", ".DS_Store"]
     existing = gi.read_text(encoding="utf-8").splitlines() if gi.exists() else []
-    gi.write_text("\n".join(existing + [r for r in rules if r not in existing]) + "\n", encoding="utf-8")
+    _atomic_text(gi, "\n".join(existing + [r for r in rules if r not in existing]) + "\n", encoding="utf-8")
+    # 使用现有受管写入器：安装、升级补入口，主人手改版只生成 .new。
+    drop = target / 'Muse交件'
+    if drop.is_symlink():
+        raise ValueError('Muse交件目录不能是符号链接')
+    drop.mkdir(exist_ok=True)
+    for name in ('收件.command', '收件.bat'):
+        launcher = target / name
+        if launcher.is_symlink():
+            raise ValueError('收件入口不能是符号链接')
+        w.put(launcher, (ENGINE / 'templates/launchers' / name).read_bytes())
+        if name.endswith('.command') and _sha(launcher.read_bytes()) == w.new.get(name):
+            launcher.chmod(launcher.stat().st_mode | 0o111)
     skills_manifest = osdir / "state/skills-manifest.json"
-    sync_mode = json.loads(skills_manifest.read_text()).get("mode", "symlink") if skills_manifest.exists() else "symlink"
+    sync_mode = json.loads(skills_manifest.read_text(encoding="utf-8")).get("mode", "symlink") if skills_manifest.exists() else "symlink"
     for command in ("generate", "skills", "check"):
         args = ["--mode", sync_mode] if command == "skills" else ["--preserve-existing"] if command == "generate" else []
-        subprocess.run([sys.executable, "-B", str(osdir / "bin/sync_engines.py"), command, *args], check=True)
+        _run_install_command([sys.executable, "-B", str(osdir / "bin/sync_engines.py"), command, *args], check=True)
     sync_file = osdir / "state/SYNC-STATUS.json"
     role_changed = old_answers.get("muse_role", "auto") != data.get("muse_role", "auto")
     if not sync_file.exists() or role_changed:
         old_sync = json.loads(sync_file.read_text(encoding="utf-8")) if sync_file.exists() else {}
         role = data.get("muse_role", "auto")
-        if role == "auto": role = "cloud-only" if data["engines_list"] == ["muse"] else "local"
+        if role == "auto": role = "local"
         authority = {"cloud-only": "cloud-trial", "cloud-copy": "cloud-copy"}.get(role, "local")
         if role_changed and old_sync:
             log = osdir / "state/muse-role-changes.jsonl"
@@ -1351,16 +1516,18 @@ def _install(data: dict, target: Path, w: "Writer", reconfigure=False, original=
         old_sync.update(authority=authority, channel=data.get("muse_channel", "none"),
             marked_at=_dt.datetime.now(_dt.timezone.utc).isoformat() if authority == "cloud-trial" else None)
         old_sync.setdefault("backup_exported_at", None)
-        sync_file.write_text(json.dumps(old_sync, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    if "muse" in data["engines_list"]:
-        subprocess.run([sys.executable, "-B", str(osdir / "bin/muse_setup.py"), "render"], check=True)
+        _atomic_text(sync_file, json.dumps(old_sync, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if json.loads(sync_file.read_text(encoding='utf-8')).get('authority') == 'cloud-trial':
+        print('此旧实例仍保留原云端正本身份，升级不会翻转正本。可在自己的电脑新装后用 muse_bridge.py adopt 收回本地。')
+    if "muse" in data["engines_list"] and _settings_export_unmodified(target, "muse"):
+        _run_install_command([sys.executable, "-B", str(osdir / "bin/muse_setup.py"), "render"], check=True)
         print("Muse 三段设置已生成、待你决定是否贴；不贴也能用知识库，但 Muse 不会因此长期记住你的习惯。AI 不自动写设置；只有你明说「帮我贴」才先全文回读备份到私密目录并展示，再按授权操作。贴后真实回读一致才称已写入并核对一致；客户稿仍须原核验门。")
-    if "grok" in data["engines_list"]:
-        subprocess.run([sys.executable,'-B',str(osdir/'bin/engine_setup.py'),'render','--engine','grok'],check=True)
+    if "grok" in data["engines_list"] and _settings_export_unmodified(target, "grok"):
+        _run_install_command([sys.executable,'-B',str(osdir/'bin/engine_setup.py'),'render','--engine','grok'],check=True)
         print('Grok 三段设置已生成、待你决定是否贴；不自动改已有设置，选择贴后仍须 App 回显与能力实测。')
     if _yes(data.get("schedules")):
         if sys.platform == "darwin":
-            subprocess.run([sys.executable, "-B", str(osdir / "bin/schedule.py"), "enable"], check=True)
+            _run_install_command([sys.executable, "-B", str(osdir / "bin/schedule.py"), "enable"], check=True)
         else:
             print("不支持：定时任务仅支持 macOS，本次未启用；其他安装步骤完成。")
 
@@ -1400,8 +1567,8 @@ def to_overlay(target: Path, rel: str) -> int:
               "下面是你改过的地方（- 官方版 / + 你的版本）。请把真正想长期保留的改法整理成条目：\n"
               "「原来怎么规定 → 改成什么 → 为什么」，删掉不要的；整理完这一节草稿就可以删。\n"
               "注意：与红线冲突的改法不会生效，以前门红线为准。\n\n```diff\n")
-    ov.write_text(header + "\n".join(diff) + "\n```\n", encoding="utf-8")
-    cur_p.write_bytes(official)
+    _atomic_text(ov, header + "\n".join(diff) + "\n```\n", encoding="utf-8")
+    _atomic_bytes(cur_p, official)
     side = cur_p.with_name(cur_p.name + ".new")
     if side.exists() and side.read_bytes() == official:
         side.unlink()
@@ -1473,8 +1640,15 @@ def verify_package() -> None:
 
 
 def main(argv=None) -> int:
+    # Windows 旧代码页与重定向输出都统一使用 UTF-8；不改变交互确认条件。
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, 'reconfigure'):
+            stream.reconfigure(encoding='utf-8', errors='replace')
+    os.environ['PYTHONIOENCODING'] = 'utf-8'  # 安装时调用的子工具同样用 UTF-8
     ap = argparse.ArgumentParser(description="Sharon AIOS · 外贸通用版安装问答")
-    ap.add_argument("--target", required=True, help="安装到哪个目录（建议一个新目录）")
+    ap.add_argument("--target", help="安装到哪个新目录；--simple 默认 ~/my-trade-os")
+    ap.add_argument("--simple", action="store_true", help="只问称呼、主营产品、主要市场、常用 AI；安全默认、本地正本")
+    ap.add_argument("--no-open", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("--reconfigure", action="store_true", help="显式允许以 --answers 覆盖实例配置；未给文件时重新问答")
     ap.add_argument("--answers", help="用 JSON 文件代替交互问答")
     ap.add_argument("--force", "--upgrade", dest="force", action="store_true",
@@ -1482,9 +1656,33 @@ def main(argv=None) -> int:
     ap.add_argument("--ack-merge", metavar="REL", help="承认已逐字合进正文的合并：REL 是正文相对路径；按清单匹配普通或时间戳 .new，仅清理与正文完全一致的稿件")
     ap.add_argument("--to-overlay", metavar="REL", help="把一份改过的官方文件搬进覆盖层：正本恢复官方版，改法以差异草稿存进 os/local/overrides/，以后不再产生 .new（支持 os/kernel/、os/skills/、os/bin/）")
     a = ap.parse_args(argv)
+    if not a.target:
+        if not a.simple:
+            ap.error('请填写 --target，或用 --simple 安装到 ~/my-trade-os')
+        a.target = '~/my-trade-os'
+    if a.simple and (a.force or a.reconfigure or a.ack_merge or a.to_overlay or a.answers):
+        ap.error('--simple 只用于首次交互安装，不能和升级、重配置或回答文件一起使用')
     verify_package()
-    target = Path(a.target).expanduser().resolve()
-    if not (a.force or a.ack_merge or a.to_overlay) and (target.exists() or Path(a.target).expanduser().is_symlink()):
+    raw_target = Path(a.target).expanduser().absolute()
+    if raw_target.is_symlink():
+        sys.exit("停手：安装目标不能是符号链接，请选一个普通新文件夹。")
+    target = raw_target.resolve()
+    simple_marker = target / ".trade-os-installing.json"
+    resume = None
+    if a.simple and target.exists():
+        if simple_marker.is_file() and not simple_marker.is_symlink():
+            try:
+                resume = json.loads(simple_marker.read_text(encoding="utf-8"))
+                if resume.get("installer") != "trade-os-simple-v1" or resume.get("target") != str(target) or not isinstance(resume.get("answers"), dict):
+                    raise ValueError("标记不匹配")
+            except (ValueError, OSError):
+                sys.exit("停手：未完成安装标记无法核对，已有文件保持原样，请另选新文件夹。")
+            _recover_simple_state(target, resume)
+            print("上次安装没有结束，正在接着安装；你改过的文件会保留。")
+        elif all((target / rel).is_file() and not (target / rel).is_symlink() for rel in ("VERSION", HASHES, "os/answers.json", "os/bin/receive.py")) and not (target / "os/state/upgrade-in-progress.json").exists():
+            _simple_done(target, already=True, open_folder=not a.no_open)
+            return 0
+    if not (a.force or a.ack_merge or a.to_overlay or resume) and (target.exists() or Path(a.target).expanduser().is_symlink()):
         sys.exit("停手：首次安装只允许使用尚不存在的新目录，不动已有文件夹；请换一个新路径。已有实例升级会改动内容，须主人明确要求后再用 --upgrade。")
     if a.ack_merge:
         rel = a.ack_merge.replace("\\", "/").lstrip("/")
@@ -1508,7 +1706,7 @@ def main(argv=None) -> int:
             sys.exit("无法承认合并：正文与清单中的普通、时间戳 .new 或设置候选均非逐字一致；混合版保留待处理，不删除任何留存稿。")
         hashes = json.loads(hpath.read_text(encoding="utf-8"))
         hashes[rel] = _sha(fpath.read_bytes())
-        hpath.write_text(json.dumps(hashes, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+        _atomic_text(hpath, json.dumps(hashes, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
         for spath in matching:
             spath.unlink()
         w = Writer(target)
@@ -1547,8 +1745,11 @@ def main(argv=None) -> int:
             reconfigured["unit_price_files"] = dict(original.get("unit_price_files", {}))
             reconfigured["unit_price_files"]["trade"] = supplied["price_file"]
         data = ask(raw_answers=reconfigured)
+    elif resume:
+        current_answers = json.loads(answers_path.read_text(encoding="utf-8")) if answers_path.exists() else resume["answers"]
+        data = ask(raw_answers=current_answers)
     else:
-        data = ask(a.answers)
+        data = ask_simple() if a.simple else ask(a.answers)
     if not (target / HASHES).exists() and any((target / f).exists() for f in ("AGENTS.md", "CLAUDE.md")):
         # 账本重建路（红队 P1-4）：以前这里直接停手，让小白「先把 AGENTS.md 移走」——等于让他亲手
         # 挪走规则正本，是死胡同。现在给恢复路：Writer 在账本为空时，对已存在且内容不同的文件
@@ -1556,18 +1757,29 @@ def main(argv=None) -> int:
         # 官方版另存 .new 供逐份对比，缺的文件照常补装，装完账本自动重建。
         print(f"注意：{target} 里已有 AGENTS.md 或 CLAUDE.md，但没有升级账本（{HASHES}）。")
         print("按「账本重建」继续装：现有文件一份都不会被覆盖（官方新版另存同名 .new 文件供你对比合并），缺的文件照常补上；装完账本自动重建，下次升级就分得清了。")
-    if (target / HASHES).exists() and not a.force:
+    if (target / HASHES).exists() and not (a.force or resume):
         sys.exit(f"{target} 里已经装过；要重跑或升级请加 --upgrade（只更新你没改过的文件）")
     print(f"== 安装到 {target}（模板 {VERSION}）==")
+    if a.simple and not resume:
+        target.mkdir(parents=True)
+        _atomic_text(simple_marker, json.dumps({"installer": "trade-os-simple-v1", "target": str(target), "answers": data}, ensure_ascii=False) + "\n", encoding="utf-8")
     try:
+        if a.simple:
+            log = target / "os/state/install.log"
+            log.parent.mkdir(parents=True, exist_ok=True)
+            with log.open("a", encoding="utf-8") as stream, contextlib.redirect_stdout(stream), contextlib.redirect_stderr(stream):
+                install(data, target, reconfigure=a.reconfigure, original=original)
+            simple_marker.unlink()
+            _simple_done(target, open_folder=not a.no_open)
+            return 0
         install(data, target, reconfigure=a.reconfigure, original=original)
     except Exception as e:  # 已写出的文件已记下，修正后加 --upgrade 重跑即可接着装
-        sys.exit(f"安装中途出错：{e}\n修正问题后，加 --upgrade 重跑同一条命令即可接着装。")
+        sys.exit(f"安装中途出错：{e}\n" + ("请再粘贴一次同一行安装命令，会接着装；完整过程在 os/state/install.log。" if a.simple else "修正问题后，加 --upgrade 重跑同一条命令即可接着装。"))
     for d, s in _renamed_depts(data):
         print(f"说明：部门「{d}」的文件夹名是 {s}（空格等字符换成了连字符）")
     checks = []
     if "muse" in data["engines_list"]:
-        checks.append("Muse 打开 Muse 能正常对话，并能打开刚装好的这个文件夹")
+        checks.append("打开 Muse，确认能正常对话；按 docs/MUSE-INSTALL.md 连接本地资料或下载交件")
     if "claude" in data["engines_list"]:
         checks.append("Claude Code 运行 `claude --version` 并能正常对话")
     if "codex" in data["engines_list"]:
@@ -1592,7 +1804,7 @@ def main(argv=None) -> int:
         print("一周复盘的日期不按装机日算：上手第 6 步会把「一周复盘日期」写进 os/memory/onboarding.md；没有定时能力时，可按该日期设置本人日历提醒。没有定时任务的 AI 不会主动提醒你，复盘靠开工播报带出，或你想起来时说一句「上手复盘」。")
     print("本系统作者 Sharon，版权所有；仅限获得作者分享的本人自用，禁止转售、用于售卖课程或二次分发（详见 LICENSE）。")
     print("系统自检放在 os/tests/：升级后或改完规矩，跟 AI 说一句「跑一次健康自检」就行（它会跑 os/tests/selfcheck.py 把结果念给你听）；里面还有 5 个注入自测场景，每月挑一个发给它，验它会不会被外面的话带偏。")
-    print("备份提醒：请将整个实例目录私密备份到加密盘或私有网盘，包含 trade/company-profile/、trade/clients/、os/memory/、os/local/、os/answers.json、两份隐藏账本、os/state/主表.md、trade/campaigns/、trade/原始资料/ 及 trade/outputs/。Git 默认忽略核心私密目录，不是完整备份；units/ 下所有业务部、os/config/units.json 登记表与 unit_price_files 中外部价目另备份；恢复按安装包中的 docs/UPGRADE-AND-BACKUP.md 逐项核对。")
+    print("备份提醒：请将整个实例目录私密备份到加密盘或私有网盘，包含 trade/company-profile/、trade/clients/、os/memory/、os/local/、os/answers.json、两份隐藏账本、os/state/主表.md、trade/campaigns/、trade/原始资料/、trade/outputs/、Muse交件/（含已收）、os/inbox/ 与 os/state/receive/。Git 默认忽略核心私密目录，不是完整备份；units/ 下所有业务部、os/config/units.json 登记表与 unit_price_files 中外部价目另备份；恢复按安装包中的 docs/UPGRADE-AND-BACKUP.md 逐项核对。")
     print("还有一本账也要一起备份：os/.installed-hashes.json（升级账本）和 os/pending-merges.json/.md（待合并清单）。账本在，升级才分得清哪些文件是你改过的、最省事；万一丢了也不怕，经主人明确同意后用 --upgrade 重跑安装会走账本重建（现有文件全按你的版本保留、官方新版另存 .new，缺的照常补），只是每份都要逐份对比合并，多花功夫。")
     return 0
 

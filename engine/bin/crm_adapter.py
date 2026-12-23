@@ -174,7 +174,7 @@ def main():
         s=sub.add_parser(name);s.add_argument('--target',choices=TARGETS,required=True)
     a=parse_unit_args(p);unit=a.unit
     if a.cmd=='export':
-        answers=crm.ROOT/'os/answers.json';default=json.loads(answers.read_text()).get('crm_target','excel') if answers.exists() else 'excel'
+        answers=crm.ROOT/'os/answers.json';default=json.loads(answers.read_text(encoding="utf-8")).get('crm_target','excel') if answers.exists() else 'excel'
         result=export(a.target or default,a.out, unit=unit)
     elif a.cmd=='import':result=import_file(a.file,a.target,a.kind, unit=unit)
     else:result=online(a.target,a.cmd, unit=unit)

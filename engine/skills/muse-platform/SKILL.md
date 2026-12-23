@@ -29,7 +29,7 @@ description: "Muse 安装、同步、设置渲染、回显核验、心跳训练�
 3. 本地 os/bin/muse_bridge.py publish 默认 inquiry、生成 mirror.json；独立报价资料包须明确使用 --purpose quote --include-prices、生成 quote-mirror.json，两包目录不是权限隔离，报价包不得 refresh 入询盘副本；Muse 工作副本 refresh；交件放 outbox，本地 pull 校六类并收进 pending。投递不等于入库。
 4. 每次任务 os/bin/muse_gate.py start、check；本地 verify。设备配对先 checkpoint、write 后本地 os/bin/muse_review.py。
 5. 建建议任务按 os/muse/cron.md，现场回读任务 ID 与启用状态。L2-only 不建发送任务，全部只读与起草。
-6. 每周 train、自测结果随 heartbeat 回交，独立复核后才计入正式成绩。没有电脑时每周提醒完整备份，有电脑后 adopt。
+6. 每周 train、自测结果随 heartbeat 回交，独立复核后才计入正式成绩。本人电脑为正本并做完整备份；旧云端实例用 adopt 收回本地。
 
 旧参考文件仅作平台呈现与连接器补充，不得扩大新开工卡边界。缺工具、设置权限或远端授权时如实降级，不报告已接通。
 
@@ -48,3 +48,5 @@ python3 os/bin/engine_setup.py status --unit b --purpose inquiry --recipient mus
 ```
 
 B 部询盘包在 `os/muse/packs/muse/b/inquiry/`；同部报价另用 `quote`，不同接收方换代号。默认主部 trade＋inquiry＋muse 继续兼容 `os/muse/kbpack/`；主部 mirror.json/quote-mirror.json 保留，其他部镜像清单按 `mirrors/<接收方>/<业务部>/<用途>.json` 区分。按工具返回的实际路径加载，不能沿用其他部固定路径。独立报价发布还须明确 `--purpose quote --include-prices`，只放本部获批价目；任何部价目不进询盘包。纯云端无本地正本仍不支持新增业务部，先用产品线标签。
+
+客户结论、草稿、主人当场纠正必须当场成文件交件：可直写本人电脑时只新增到实例根 `Muse交件/`，否则走通道 outbox；都做不到就提供下载文件让本人拖入。写后回读；聊天记录不会自动回落，写进聊天不等于已回落本地。collect 只进待确认区，本人确认且有 accept 回执才算入库；学习记录缺原话标候选，不冒充主人逐字原话。

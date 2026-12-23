@@ -13,7 +13,7 @@ def statuses(unit='trade'):
     skills=fingerprint(ROOT/'os/skills');result=[]
     for engine,entry,skilldir in [('claude','CLAUDE.md','.claude/skills'),('codex','AGENTS.md','.agents/skills'),('gemini','GEMINI.md','.gemini/skills'),('muse','MUSE.md',None),('grok','GROKBOT.md','.claude/skills')]:
         active=engine in selected
-        p=ROOT/entry;entry_ok=p.exists() and p.read_text()==expected[entry]
+        p=ROOT/entry;entry_ok=p.exists() and p.read_text(encoding="utf-8")==expected[entry]
         skill_ok=(not skilldir or fingerprint(ROOT/skilldir)==skills)
         setup='LOCAL';heartbeat='不适用'
         if engine in ('muse','grok'):

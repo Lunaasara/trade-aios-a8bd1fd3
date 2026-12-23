@@ -71,7 +71,8 @@
       "muse_setup.py",
       "muse_gate.py",
       "muse_bridge.py",
-      "muse_review.py"
+      "muse_review.py",
+      "receive.py"
     ],
     "maintenance": [
       "health.py",

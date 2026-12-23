@@ -18,7 +18,7 @@ class ManagedSettingsTests(unittest.TestCase):
         self.root = Path(self.temp.name).resolve()
         (self.root / 'os/bin').mkdir(parents=True)
         (self.root / 'os/muse/export').mkdir(parents=True)
-        for name in ('managed_settings.py', 'trade_common.py'):
+        for name in ('managed_settings.py', 'trade_common.py', 'platform_compat.py'):
             shutil.copy2(REPO / 'engine/bin' / name, self.root / 'os/bin' / name)
         (self.root / 'VERSION').write_text('0.3.2-trade\n')
         self.body = self.root / 'os/muse/export/instructions.md'
